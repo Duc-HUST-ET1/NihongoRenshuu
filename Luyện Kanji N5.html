@@ -1,0 +1,742 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Luyện Kanji N5</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Klee+One:wght@400;600&display=swap">
+<style>
+:root {
+  /* Layout: one column on genko-yoshi paper. A ruled kanji cell is the focal object; settings, feedback and results are plain rows around it. */
+  --paper: #F1F3EE;
+  --card: #FAFBF8;
+  --ink: #17202C;
+  --ink-2: #506070;
+  --line: #D3D9D0;
+  --grid: #8FB5A6;
+  --accent: #2C4A94;
+  --on-accent: #FFFFFF;
+  --accent-soft: #E3E9F7;
+  --good: #276C42;
+  --good-soft: #DCEFE2;
+  --bad: #A8362B;
+  --bad-soft: #F6DFDB;
+  --f-body: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-kanji: "Klee One", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "MS Mincho", serif;
+  --f-mixed: "Be Vietnam Pro", "Klee One", system-ui, "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #10151C; --card: #18202A; --ink: #E7EAEE; --ink-2: #9AA6B4; --line: #2A3441;
+    --grid: #3F6A5E; --accent: #8CA6EE; --on-accent: #0E1522; --accent-soft: #1F2B4A;
+    --good: #6CC48A; --good-soft: #173324; --bad: #F0877A; --bad-soft: #3A1E1B;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #10151C; --card: #18202A; --ink: #E7EAEE; --ink-2: #9AA6B4; --line: #2A3441;
+  --grid: #3F6A5E; --accent: #8CA6EE; --on-accent: #0E1522; --accent-soft: #1F2B4A;
+  --good: #6CC48A; --good-soft: #173324; --bad: #F0877A; --bad-soft: #3A1E1B;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: 16px;
+  line-height: 1.55;
+  padding-block: 20px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 760px; margin-inline: auto; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(1.6rem, 5vw, 2.2rem); line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; margin-bottom: 10px; }
+h2 { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
+
+.top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 14px; margin-bottom: 28px; border-bottom: 1px solid var(--line); font-size: .875rem; color: var(--ink-2); }
+.brand { font-weight: 700; color: var(--ink); letter-spacing: .01em; }
+
+/* Kanji cell (practice-paper square with dashed crosshair) */
+.cell {
+  position: relative;
+  width: min(100%, 15rem);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--grid);
+  border-radius: 2px;
+  font-family: var(--f-kanji);
+  font-size: clamp(4.5rem, 24vw, 8.5rem);
+  line-height: 1;
+  color: var(--ink);
+  background:
+    repeating-linear-gradient(to bottom, var(--grid) 0 5px, transparent 5px 10px) center / 1px 100% no-repeat,
+    repeating-linear-gradient(to right, var(--grid) 0 5px, transparent 5px 10px) center / 100% 1px no-repeat,
+    var(--card);
+}
+.cell.small { width: 9rem; font-size: 5rem; }
+.cell.is-text {
+  background: var(--card);
+  font-family: var(--f-body);
+  font-size: clamp(1.25rem, 5vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.3;
+  padding: 16px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Start */
+.hero { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; }
+.sample { margin: 0; display: grid; gap: 8px; justify-items: center; }
+.sample figcaption { font-size: .8125rem; color: var(--ink-2); text-align: center; }
+.intro { flex: 1 1 280px; min-width: 0; }
+.intro p { color: var(--ink-2); max-width: 46ch; }
+.panel { margin-top: 28px; display: grid; gap: 20px; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 8px; font-size: .8125rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { position: relative; }
+.chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.chip span { display: block; padding: 9px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); font-size: .9375rem; font-weight: 500; }
+.chip:hover span { border-color: var(--accent); }
+.chip input:checked + span { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent); }
+.chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.btn { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 10px 18px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn:focus-visible, .opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
+.btn.ghost:hover { color: var(--ink); border-color: var(--line); }
+.btn.big { justify-self: start; padding: 13px 24px; font-size: 1rem; }
+
+.hist { margin-top: 44px; }
+.hist-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.hist-sum { font-size: .875rem; color: var(--ink-2); margin-bottom: 6px; }
+.hist ul { list-style: none; margin: 0; padding: 0; }
+.hist li { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.hist li .when { color: var(--ink-2); min-width: 7.5rem; }
+.hist li .mode { flex: 1 1 8rem; min-width: 0; }
+.hist li .sc { font-weight: 700; }
+
+/* Quiz */
+.qhead { display: flex; align-items: center; gap: 16px; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.qcount { font-weight: 600; }
+.qscore { margin-right: auto; color: var(--ink-2); }
+.bar { height: 4px; margin: 10px 0 24px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s; }
+.stage { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 28px; align-items: start; }
+.stage > div { min-width: 0; }
+.prompt { margin-bottom: 12px; font-size: 1.0625rem; font-weight: 600; outline: none; }
+.opts { display: grid; gap: 10px; }
+.opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 12px 14px; font: inherit; font-size: 1.0625rem; text-align: left; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); cursor: pointer; }
+.opt:hover { border-color: var(--accent); }
+.opt .key { flex: none; width: 1.6rem; height: 1.6rem; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 4px; font-size: .8125rem; font-weight: 600; color: var(--ink-2); }
+.opt .txt { flex: 1; min-width: 0; }
+.opt .mark { flex: none; width: 1.2rem; text-align: center; font-weight: 700; }
+.opts.kanji { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.opts.kanji .txt { font-family: var(--f-kanji); font-size: 2.25rem; line-height: 1.1; text-align: center; }
+.opts.done .opt { cursor: default; }
+.opts.done .opt:not(.is-correct):not(.is-wrong) { opacity: .55; }
+.opt.is-correct { border-color: var(--good); background: var(--good-soft); color: var(--good); }
+.opt.is-wrong { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+.opt.is-correct .key, .opt.is-wrong .key { border-color: currentColor; color: inherit; }
+
+.fb { margin-top: 22px; padding: 16px 18px; border: 1px solid; border-radius: 6px; }
+.fb.good { border-color: var(--good); background: var(--good-soft); }
+.fb.bad { border-color: var(--bad); background: var(--bad-soft); }
+.fb-title { margin-bottom: 10px; font-weight: 700; }
+.fb.good .fb-title { color: var(--good); }
+.fb.bad .fb-title { color: var(--bad); }
+.fb-body { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.fb-k { font-family: var(--f-kanji); font-size: 3.25rem; line-height: 1; }
+.fb dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; margin: 0; font-size: .9375rem; }
+.fb dt { color: var(--ink-2); }
+.fb dd { margin: 0; font-weight: 500; font-family: var(--f-mixed); }
+.fb dl { flex: 1 1 16rem; }
+.fb-struct { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-family: var(--f-mixed); font-size: .9375rem; line-height: 1.6; }
+.fb-struct strong { display: block; margin-bottom: 2px; font-size: .8125rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+.actions { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-top: 18px; min-height: 44px; }
+.hint { margin-right: auto; font-size: .8125rem; color: var(--ink-2); }
+@media (hover: none) { .hint { display: none; } }
+
+/* Result */
+.eyebrow { margin-bottom: 6px; font-size: .8125rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.big { font-size: clamp(3.5rem, 14vw, 6rem); font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.big small { margin-left: .15em; font-size: .4em; font-weight: 500; color: var(--ink-2); }
+.res-bar { margin: 16px 0 14px; max-width: 28rem; }
+.res-msg { max-width: 46ch; color: var(--ink-2); }
+.row-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 40px; }
+.wl { list-style: none; margin: 0; padding: 0; }
+.wl li { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.wk { flex: none; width: 4rem; height: 4rem; display: grid; place-items: center; border: 1px solid var(--grid); background: var(--card); font-family: var(--f-kanji); font-size: 2.25rem; line-height: 1; }
+.wi { min-width: 0; display: grid; gap: 2px; }
+.wi strong { font-size: 1.0625rem; }
+.wi span { font-size: .875rem; color: var(--ink-2); font-family: var(--f-mixed); }
+
+@media (max-width: 639px) {
+  .stage { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .stage .cell { justify-self: center; }
+  .cell { width: min(100%, 12rem); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<main class="wrap">
+  <header class="top">
+    <span class="brand">Luyện Kanji N5</span>
+    <span id="total-label"></span>
+  </header>
+
+  <section id="v-start">
+    <div class="hero">
+      <figure class="sample">
+        <div class="cell small" lang="ja" id="sample-k"></div>
+        <figcaption id="sample-cap"></figcaption>
+      </figure>
+      <div class="intro">
+        <h1>Kiểm tra nghĩa Kanji N5</h1>
+        <p id="intro-p"></p>
+      </div>
+    </div>
+
+    <form id="cfg" class="panel">
+      <fieldset>
+        <legend>Số câu</legend>
+        <div class="chips" id="g-count"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Kiểu câu hỏi</legend>
+        <div class="chips" id="g-dir"></div>
+      </fieldset>
+      <button type="submit" class="btn primary big" id="start-btn">Bắt đầu làm bài</button>
+    </form>
+
+    <section class="hist" id="hist" hidden>
+      <div class="hist-head">
+        <h2>Các lần làm gần đây</h2>
+        <button type="button" class="btn ghost" id="clear-hist">Xóa lịch sử</button>
+      </div>
+      <p class="hist-sum" id="hist-sum"></p>
+      <ul id="hist-list"></ul>
+    </section>
+  </section>
+
+  <section id="v-quiz" hidden>
+    <div class="qhead">
+      <span class="qcount" id="qcount"></span>
+      <span class="qscore" id="qscore"></span>
+      <button type="button" class="btn ghost" id="quit">Dừng</button>
+    </div>
+    <div class="bar" id="bar" role="progressbar" aria-label="Tiến độ" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="bar-i"></i></div>
+    <div class="stage">
+      <div class="cell" id="qcell"></div>
+      <div>
+        <p class="prompt" id="prompt" tabindex="-1"></p>
+        <div class="opts" id="opts" role="group" aria-label="Các đáp án"></div>
+      </div>
+    </div>
+    <div class="fb" id="fb" aria-live="polite" hidden></div>
+    <div class="actions">
+      <span class="hint">Phím 1 đến 4 để chọn, Enter để sang câu tiếp</span>
+      <button type="button" class="btn primary" id="next" hidden>Câu tiếp</button>
+    </div>
+  </section>
+
+  <section id="v-result" hidden>
+    <p class="eyebrow">Kết quả</p>
+    <div class="big" id="r-score"></div>
+    <div class="bar res-bar" aria-hidden="true"><i id="r-bar"></i></div>
+    <p class="res-msg" id="r-msg"></p>
+    <div class="row-actions">
+      <button type="button" class="btn primary" id="again">Làm bộ câu hỏi mới</button>
+      <button type="button" class="btn" id="retry">Ôn lại câu sai</button>
+      <button type="button" class="btn ghost" id="home">Đổi cài đặt</button>
+    </div>
+    <section id="wrong-sec">
+      <h2>Những chữ cần ôn</h2>
+      <ul class="wl" id="wrong-list"></ul>
+    </section>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  // kanji → [bộ thủ, cấu tạo]
+  var STRUCT = {
+    '日': ['日 (nhật)', 'Chữ tượng hình: hình mặt trời, chỉ có một bộ duy nhất.'],
+    '一': ['一 (nhất)', 'Một nét ngang duy nhất, chỉ số một.'],
+    '国': ['囗 (vi)', '囗 (vi: khung biên giới) bao quanh 玉 (ngọc: báu vật). Một vùng đất được biên giới bao quanh là một quốc gia.'],
+    '人': ['人 (nhân)', 'Chữ tượng hình: hình người đang đứng, nhìn nghiêng.'],
+    '年': ['干 (can)', 'Dạng cổ gồm 禾 (hòa: cây lúa) + 人 (nhân: người). Một mùa lúa chín là một năm.'],
+    '大': ['大 (đại)', 'Chữ tượng hình: người dang rộng hai tay hai chân, nên có nghĩa to lớn.'],
+    '十': ['十 (thập)', 'Hình chữ thập, một nét ngang cắt một nét dọc, chỉ số mười.'],
+    '二': ['二 (nhị)', 'Hai nét ngang, chỉ số hai.'],
+    '本': ['木 (mộc)', '木 (mộc: cây) + một nét ngang ở gốc. Chỉ vào gốc cây, từ đó có nghĩa gốc, nguồn gốc, và cả quyển sách.'],
+    '中': ['丨 (cổn)', '口 (khung) bị nét sổ dọc 丨 xuyên qua đúng giữa, nên có nghĩa ở giữa.'],
+    '長': ['長 (trường)', 'Chữ tượng hình: người già tóc dài chống gậy, nên có nghĩa dài và người đứng đầu.'],
+    '出': ['凵 (khảm)', 'Hình giống hai chữ 山 (sơn) chồng lên nhau. Nguồn gốc cổ là bàn chân bước ra khỏi hang.'],
+    '三': ['一 (nhất)', 'Ba nét ngang, chỉ số ba.'],
+    '時': ['日 (nhật)', '日 (nhật: mặt trời) + 寺 (tự: chùa, cũng là phần chỉ âm). Mặt trời di chuyển giúp đo thời gian.'],
+    '行': ['行 (hành)', 'Chữ tượng hình: ngã tư đường, nơi người ta đi qua.'],
+    '見': ['見 (kiến)', '目 (mục: mắt) + 儿 (nhân đi: đôi chân người). Người có đôi mắt đang nhìn.'],
+    '月': ['月 (nguyệt)', 'Chữ tượng hình: mặt trăng khuyết.'],
+    '後': ['彳 (xích)', '彳 (xích: bước chân) + 幺 (yêu: sợi chỉ nhỏ) + 夂 (tri: đi chậm). Bước chân bị kéo chậm lại nên ở phía sau.'],
+    '前': ['刂 (đao)', 'Phần trên là 丷 + 一, ở giữa là 月 (nguyệt), bên phải là 刂 (đao: con dao).'],
+    '生': ['生 (sinh)', 'Chữ tượng hình: mầm cây nhú lên từ mặt đất, nên có nghĩa sống, sinh ra.'],
+    '五': ['二 (nhị)', 'Nét ngang ở trên và ở dưới, giữa có nét chéo gập, chỉ số năm.'],
+    '間': ['門 (môn)', '門 (môn: cổng) + 日 (nhật: mặt trời). Ánh nắng lọt qua khe cổng nên có nghĩa khoảng giữa.'],
+    '上': ['一 (nhất)', 'Một nét ngang là mặt đất, nét ngắn nằm phía trên nét ngang, chỉ phía trên.'],
+    '東': ['木 (mộc)', '木 (mộc: cây) + 日 (nhật: mặt trời). Mặt trời mọc lên sau ngọn cây nên là phía đông.'],
+    '四': ['囗 (vi)', '囗 (vi: khung) bao bên ngoài 儿 (nhân đi: đôi chân).'],
+    '今': ['人 (nhân)', 'Phần trên là 亼 (hình cái nắp úp xuống), phần dưới là một nét gập.'],
+    '金': ['金 (kim)', '亼 (nắp) + 土 (thổ: đất) + hai chấm nhỏ. Những hạt kim loại nằm trong lòng đất.'],
+    '九': ['乙 (ất)', 'Hai nét: một nét phẩy và một nét gập có móc, chỉ số chín.'],
+    '入': ['入 (nhập)', 'Chữ tượng hình: mũi nhọn đâm vào, nên có nghĩa đi vào.'],
+    '学': ['子 (tử)', 'Phần mũ phía trên (hình hai bàn tay đưa kiến thức) + 冖 (mịch: mái nhà) + 子 (tử: đứa trẻ). Đứa trẻ dưới mái nhà tiếp nhận kiến thức là học.'],
+    '高': ['高 (cao)', 'Chữ tượng hình: tòa lầu cao có mái nhọn, có cổng và nền.'],
+    '円': ['冂 (quynh)', 'Khung 冂 (quynh) bao quanh nét ngang và nét sổ ở giữa. Là dạng giản lược của 圓 (viên: hình tròn).'],
+    '子': ['子 (tử)', 'Chữ tượng hình: đứa bé quấn tã, dang hai tay.'],
+    '外': ['夕 (tịch)', '夕 (tịch: buổi tối) + 卜 (bốc: bói toán).'],
+    '八': ['八 (bát)', 'Hai nét tách ra hai phía, mang ý chia tách, mượn để chỉ số tám.'],
+    '六': ['八 (bát)', '亠 (đầu: cái nắp) phía trên + 八 (bát) phía dưới.'],
+    '下': ['一 (nhất)', 'Một nét ngang là mặt đất, nét ngắn nằm phía dưới nét ngang, chỉ phía dưới.'],
+    '来': ['木 (mộc)', 'Dạng giản lược của 來 (cây lúa mì). Thân là 木 (mộc: cây), các nét nhỏ hai bên là hạt.'],
+    '気': ['气 (khí)', 'Dạng giản lược của 氣, gồm 气 (khí: hơi) + 米 (mễ: gạo). Hơi bốc lên từ nồi cơm.'],
+    '小': ['小 (tiểu)', 'Chữ tượng hình: một nét sổ giữa và hai chấm hai bên, như những hạt nhỏ.'],
+    '七': ['一 (nhất)', 'Nét ngang bị một nét gập cắt qua, chỉ số bảy.'],
+    '山': ['山 (sơn)', 'Chữ tượng hình: ba ngọn núi, ngọn giữa cao nhất.'],
+    '話': ['言 (ngôn)', '言 (ngôn: lời nói) + 舌 (thiệt: cái lưỡi). Lời nói phát ra từ lưỡi nên có nghĩa nói chuyện.'],
+    '女': ['女 (nữ)', 'Chữ tượng hình: người phụ nữ ngồi quỳ, hai tay đặt trước ngực.'],
+    '北': ['匕 (chủy)', 'Chữ tượng hình: hai người quay lưng vào nhau. Nghĩa phía bắc là nghĩa mượn.'],
+    '午': ['十 (thập)', 'Chữ tượng hình: cái chày giã gạo. Nghĩa giữa trưa là nghĩa mượn.'],
+    '百': ['白 (bạch)', '一 (nhất) + 白 (bạch), chỉ số một trăm.'],
+    '書': ['曰 (viết)', '聿 (duật: bàn tay cầm bút) + 日 (nhật) ở phía dưới. Cầm bút để viết.'],
+    '先': ['儿 (nhân đi)', 'Phần dưới là 儿 (nhân đi: đôi chân người), phần trên là bàn chân đặt phía trước. Đi trước người khác.'],
+    '名': ['口 (khẩu)', '夕 (tịch: buổi tối) + 口 (khẩu: miệng). Trời tối không nhìn thấy mặt nhau nên phải dùng miệng xưng tên.'],
+    '川': ['川 (xuyên)', 'Chữ tượng hình: ba dòng nước chảy.'],
+    '千': ['十 (thập)', 'Một nét phẩy ở trên + 十 (thập), chỉ số nghìn.'],
+    '水': ['水 (thủy)', 'Chữ tượng hình: dòng nước chảy ở giữa, các tia nước bắn ra hai bên.'],
+    '半': ['十 (thập)', '丷 (bát: chia ra) + 牛 (ngưu: con bò). Chia đôi con bò nên có nghĩa một nửa.'],
+    '男': ['田 (điền)', '田 (điền: ruộng) + 力 (lực: sức mạnh). Người dùng sức làm việc ngoài ruộng là đàn ông.'],
+    '西': ['襾 (á)', 'Chữ tượng hình: cái tổ chim. Chim về tổ lúc mặt trời lặn nên chỉ phía tây.'],
+    '電': ['雨 (vũ)', '雨 (vũ: mưa) + 申 (thân: tia chớp kéo dài). Tia chớp trong cơn mưa nên có nghĩa là điện.'],
+    '校': ['木 (mộc)', '木 (mộc: cây, gỗ) + 交 (giao: giao nhau, cũng là phần chỉ âm).'],
+    '語': ['言 (ngôn)', '言 (ngôn: lời nói) + 吾 (ngô: tôi, phần chỉ âm).'],
+    '土': ['土 (thổ)', 'Chữ tượng hình: cục đất nhô lên trên mặt đất.'],
+    '木': ['木 (mộc)', 'Chữ tượng hình: cái cây có thân và cành ở trên, rễ ở dưới.'],
+    '聞': ['耳 (nhĩ)', '門 (môn: cổng) + 耳 (nhĩ: tai). Áp tai vào cổng để nghe.'],
+    '食': ['食 (thực)', 'Chữ tượng hình: cái bát đựng thức ăn có nắp đậy (亼 ở phía trên).'],
+    '車': ['車 (xa)', 'Chữ tượng hình: chiếc xe nhìn từ trên xuống, thùng xe ở giữa, có trục và hai bánh.'],
+    '何': ['亻 (nhân đứng)', '亻 (nhân đứng: người) + 可 (khả, phần chỉ âm).'],
+    '南': ['十 (thập)', '十 (thập) ở phía trên, khung 冂 (quynh) bao phần phía dưới.'],
+    '万': ['一 (nhất)', 'Giản lược của 萬 (vạn: hình con bọ cạp), mượn để chỉ số mười nghìn.'],
+    '毎': ['毋 (vô)', 'Một nét phẩy ở trên + 母 (mẫu: mẹ).'],
+    '白': ['白 (bạch)', 'Giống chữ 日 (nhật) thêm một nét phẩy ở trên, chỉ màu trắng.'],
+    '天': ['大 (đại)', '一 (nhất: nét ngang chỉ bầu trời) + 大 (đại: người dang tay). Phần phía trên đầu người là trời.'],
+    '母': ['毋 (vô)', 'Biến thể của 女 (nữ) thêm hai chấm chỉ bầu ngực, hình ảnh người mẹ cho con bú.'],
+    '火': ['火 (hỏa)', 'Chữ tượng hình: ngọn lửa bốc lên với các tia lửa hai bên.'],
+    '右': ['口 (khẩu)', 'ナ (hình bàn tay phải) + 口 (khẩu: miệng). Tay phải đưa thức ăn lên miệng.'],
+    '読': ['言 (ngôn)', '言 (ngôn: lời nói) + 売 (mại: bán, phần chỉ âm).'],
+    '友': ['又 (hựu)', 'ナ (bàn tay) + 又 (hựu: bàn tay). Hai bàn tay nắm lấy nhau là bạn bè.'],
+    '左': ['工 (công)', 'ナ (hình bàn tay trái) + 工 (công: dụng cụ). Tay trái cầm dụng cụ.'],
+    '休': ['亻 (nhân đứng)', '亻 (nhân đứng: người) + 木 (mộc: cây). Người dựa vào cây để nghỉ ngơi.'],
+    '父': ['父 (phụ)', 'Chữ tượng hình: bàn tay cầm cây rìu đá.'],
+    '雨': ['雨 (vũ)', 'Chữ tượng hình: nét ngang là bầu trời, khung 冂 là đám mây, bốn chấm là hạt mưa rơi.'],
+    '会': ['人 (nhân)', '人 (nhân: người, ở dạng mái che) + 云 (vân: mây). Người tụ lại như mây thành cuộc gặp gỡ, hội họp.'],
+    '社': ['示 (thị)', '礻 (thị: thần linh, bàn thờ) + 土 (thổ: đất). Nơi thờ thần đất, sau mở rộng thành tổ chức, công ty.'],
+    '分': ['刀 (đao)', '八 (bát: chia ra) + 刀 (đao: con dao). Dao chia vật ra làm hai nên có nghĩa phần, phút, hiểu rõ.'],
+    '新': ['斤 (cân)', '立 (lập: đứng) + 木 (mộc: cây) + 斤 (cân: cái rìu). Dùng rìu đốn cây nên là gỗ mới, nghĩa mới.'],
+    '立': ['立 (lập)', '大 (đại: người dang tay) đứng trên một nét ngang là mặt đất. Người đứng trên đất nên có nghĩa đứng, dựng lên.'],
+    '手': ['手 (thủ)', 'Chữ tượng hình: bàn tay có các ngón.'],
+    '目': ['目 (mục)', 'Chữ tượng hình: con mắt xoay dọc, có tròng mắt ở giữa.'],
+    '言': ['言 (ngôn)', 'Miệng 口 (khẩu) ở dưới phát ra lời nói. Chữ này làm bộ Ngôn trong 話, 語, 読.'],
+    '多': ['夕 (tịch)', 'Hai chữ 夕 (tịch: buổi tối) chồng lên nhau. Ngày qua ngày chồng chất nên có nghĩa nhiều.'],
+    '安': ['宀 (miên)', '宀 (miên: mái nhà) + 女 (nữ: phụ nữ). Người phụ nữ ở yên trong nhà nên có nghĩa yên ổn, an toàn; nghĩa rẻ là nghĩa mở rộng.'],
+    '道': ['辵 (sước)', '辶 (sước: bước đi) + 首 (thủ: cái đầu). Đi theo hướng đầu nên có nghĩa con đường.'],
+    '口': ['口 (khẩu)', 'Chữ tượng hình: cái miệng há ra.'],
+    '少': ['小 (tiểu)', '小 (tiểu: nhỏ) thêm một nét phẩy. Bớt đi một phần của vật nhỏ nên có nghĩa ít.'],
+    '空': ['穴 (huyệt)', '穴 (huyệt: cái hang) + 工 (công, phần chỉ âm). Bên trong hang trống rỗng nên có nghĩa trống không, bầu trời.'],
+    '足': ['足 (túc)', '口 (hình đầu gối) ở trên + 止 (chỉ: bàn chân) ở dưới. Từ đầu gối đến bàn chân là cái chân.'],
+    '店': ['广 (nghiễm)', '广 (nghiễm: mái nhà) + 占 (chiếm, phần chỉ âm). Căn nhà bày hàng hóa nên là cửa hàng.'],
+    '古': ['口 (khẩu)', '十 (thập: mười) + 口 (khẩu: miệng). Lời truyền miệng qua mười đời nên có nghĩa xưa, cũ.'],
+    '買': ['貝 (bối)', '罒 (võng: cái lưới) + 貝 (bối: vỏ sò, tiền xưa). Dùng lưới vớt tiền vỏ sò nên có nghĩa mua.'],
+    '週': ['辵 (sước)', '辶 (sước: bước đi) + 周 (chu: vòng quanh, cũng là phần chỉ âm). Đi hết một vòng là một tuần.'],
+    '花': ['艸 (thảo)', '艹 (thảo: cỏ, cây) + 化 (hóa: biến đổi). Cây cỏ biến hóa nở thành hoa.'],
+    '駅': ['馬 (mã)', '馬 (mã: con ngựa) + 尺 (xích, phần chỉ âm). Nơi đổi ngựa thời xưa nên nay là nhà ga.'],
+    '飲': ['食 (thực)', '飠 (thực: ăn) + 欠 (khiếm: há miệng). Há miệng để ăn uống nên có nghĩa uống.'],
+    '魚': ['魚 (ngư)', 'Chữ tượng hình: con cá, phần trên là đầu, giữa là thân, bốn chấm bên dưới là đuôi.'],
+    '耳': ['耳 (nhĩ)', 'Chữ tượng hình: cái tai.']
+  };
+
+  // [kanji, Hán Việt, nghĩa, âm On, âm Kun]
+  var DATA = [
+    ['日','Nhật','Ngày; mặt trời','ニチ・ジツ','ひ・か'],
+    ['一','Nhất','Một','イチ・イツ','ひと(つ)'],
+    ['国','Quốc','Đất nước; quốc gia','コク','くに'],
+    ['人','Nhân','Người','ジン・ニン','ひと'],
+    ['年','Niên','Năm','ネン','とし'],
+    ['大','Đại','To; lớn','ダイ・タイ','おお(きい)'],
+    ['十','Thập','Mười','ジュウ','とお'],
+    ['二','Nhị','Hai','ニ','ふた(つ)'],
+    ['本','Bản','Sách; gốc; đơn vị đếm vật dài','ホン','もと'],
+    ['中','Trung','Giữa; bên trong','チュウ','なか'],
+    ['長','Trường','Dài; người đứng đầu','チョウ','なが(い)'],
+    ['出','Xuất','Ra; xuất hiện','シュツ','で(る)・だ(す)'],
+    ['三','Tam','Ba','サン','みっ(つ)'],
+    ['時','Thời','Giờ; lúc','ジ','とき'],
+    ['行','Hành','Đi','コウ・ギョウ','い(く)'],
+    ['見','Kiến','Nhìn; thấy','ケン','み(る)'],
+    ['月','Nguyệt','Tháng; mặt trăng','ゲツ・ガツ','つき'],
+    ['後','Hậu','Sau; phía sau','ゴ・コウ','のち・うし(ろ)・あと'],
+    ['前','Tiền','Trước; phía trước','ゼン','まえ'],
+    ['生','Sinh','Sống; sinh ra','セイ・ショウ','い(きる)・う(まれる)'],
+    ['五','Ngũ','Số năm (5)','ゴ','いつ(つ)'],
+    ['間','Gian','Khoảng giữa; quãng','カン・ケン','あいだ・ま'],
+    ['上','Thượng','Trên; đi lên','ジョウ','うえ・あ(がる)'],
+    ['東','Đông','Phía đông','トウ','ひがし'],
+    ['四','Tứ','Bốn','シ','よん・よっ(つ)'],
+    ['今','Kim','Bây giờ; hiện tại','コン・キン','いま'],
+    ['金','Kim','Vàng; tiền; kim loại','キン・コン','かね'],
+    ['九','Cửu','Chín','キュウ・ク','ここの(つ)'],
+    ['入','Nhập','Vào','ニュウ','い(れる)・はい(る)'],
+    ['学','Học','Học; việc học','ガク','まな(ぶ)'],
+    ['高','Cao','Cao; đắt','コウ','たか(い)'],
+    ['円','Viên','Yên (đơn vị tiền Nhật); hình tròn','エン','まる(い)'],
+    ['子','Tử','Con; đứa trẻ','シ・ス','こ'],
+    ['外','Ngoại','Bên ngoài','ガイ・ゲ','そと'],
+    ['八','Bát','Tám','ハチ','やっ(つ)'],
+    ['六','Lục','Sáu','ロク','むっ(つ)'],
+    ['下','Hạ','Dưới; đi xuống','カ・ゲ','した・さ(がる)'],
+    ['来','Lai','Đến','ライ','く(る)'],
+    ['気','Khí','Khí; tinh thần; không khí','キ・ケ','—'],
+    ['小','Tiểu','Nhỏ','ショウ','ちい(さい)・こ'],
+    ['七','Thất','Bảy','シチ','なな(つ)'],
+    ['山','Sơn','Núi','サン','やま'],
+    ['話','Thoại','Nói chuyện; câu chuyện','ワ','はな(す)・はなし'],
+    ['女','Nữ','Phụ nữ; nữ','ジョ・ニョ','おんな'],
+    ['北','Bắc','Phía bắc','ホク','きた'],
+    ['午','Ngọ','Giữa trưa','ゴ','—'],
+    ['百','Bách','Một trăm','ヒャク','—'],
+    ['書','Thư','Viết; chữ viết','ショ','か(く)'],
+    ['先','Tiên','Đi trước; trước đó','セン','さき'],
+    ['名','Danh','Tên; danh tiếng','メイ・ミョウ','な'],
+    ['川','Xuyên','Sông','セン','かわ'],
+    ['千','Thiên','Một nghìn','セン','ち'],
+    ['水','Thủy','Nước','スイ','みず'],
+    ['半','Bán','Một nửa','ハン','なか(ば)'],
+    ['男','Nam','Đàn ông; nam','ダン・ナン','おとこ'],
+    ['西','Tây','Phía tây','セイ・サイ','にし'],
+    ['電','Điện','Điện','デン','—'],
+    ['校','Hiệu','Trường (học)','コウ','—'],
+    ['語','Ngữ','Ngôn ngữ; từ ngữ','ゴ','かた(る)'],
+    ['土','Thổ','Đất','ド・ト','つち'],
+    ['木','Mộc','Cây; gỗ','モク・ボク','き'],
+    ['聞','Văn','Nghe; hỏi','ブン・モン','き(く)'],
+    ['食','Thực','Ăn; thức ăn','ショク','た(べる)・く(う)'],
+    ['車','Xa','Xe; xe cộ','シャ','くるま'],
+    ['何','Hà','Cái gì; gì','カ','なに・なん'],
+    ['南','Nam','Phía nam','ナン','みなみ'],
+    ['万','Vạn','Mười nghìn','マン・バン','—'],
+    ['毎','Mỗi','Mỗi; hằng','マイ','—'],
+    ['白','Bạch','Trắng','ハク・ビャク','しろ(い)'],
+    ['天','Thiên','Trời; bầu trời','テン','あめ・あま'],
+    ['母','Mẫu','Mẹ','ボ','はは'],
+    ['火','Hỏa','Lửa','カ','ひ'],
+    ['右','Hữu','Bên phải','ウ・ユウ','みぎ'],
+    ['読','Độc','Đọc','ドク','よ(む)'],
+    ['友','Hữu','Bạn bè','ユウ','とも'],
+    ['左','Tả','Bên trái','サ','ひだり'],
+    ['休','Hưu','Nghỉ ngơi','キュウ','やす(む)'],
+    ['父','Phụ','Cha; bố','フ','ちち'],
+    ['雨','Vũ','Mưa','ウ','あめ'],
+    ['会','Hội','Gặp gỡ; hội họp','カイ・エ','あ(う)'],
+    ['社','Xã','Công ty; đền thờ','シャ','やしろ'],
+    ['分','Phân','Phút; phần; hiểu','ブン・フン・ブ','わ(ける)・わ(かる)'],
+    ['新','Tân','Mới','シン','あたら(しい)'],
+    ['立','Lập','Đứng; dựng lên','リツ・リュウ','た(つ)・た(てる)'],
+    ['手','Thủ','Tay','シュ','て'],
+    ['目','Mục','Mắt','モク・ボク','め'],
+    ['言','Ngôn','Nói; lời nói','ゲン・ゴン','い(う)・こと'],
+    ['多','Đa','Nhiều','タ','おお(い)'],
+    ['安','An','Rẻ; yên ổn','アン','やす(い)'],
+    ['道','Đạo','Đường; con đường','ドウ','みち'],
+    ['口','Khẩu','Miệng','コウ・ク','くち'],
+    ['少','Thiểu','Ít; một chút','ショウ','すく(ない)・すこ(し)'],
+    ['空','Không','Bầu trời; trống rỗng','クウ','そら・あ(く)・から'],
+    ['足','Túc','Chân; đủ','ソク','あし・た(りる)'],
+    ['店','Điếm','Cửa hàng; tiệm','テン','みせ'],
+    ['古','Cổ','Cũ','コ','ふる(い)'],
+    ['買','Mãi','Mua','バイ','か(う)'],
+    ['週','Chu','Tuần','シュウ','—'],
+    ['花','Hoa','Hoa','カ','はな'],
+    ['駅','Dịch','Nhà ga','エキ','—'],
+    ['飲','Ẩm','Uống','イン','の(む)'],
+    ['魚','Ngư','Cá','ギョ','さかな・うお'],
+    ['耳','Nhĩ','Tai','ジ','みみ']
+  ].map(function (a) {
+    var s = STRUCT[a[0]] || ['', ''];
+    return { k: a[0], hv: a[1], m: a[2], on: a[3], kun: a[4], bo: s[0], ct: s[1] };
+  });
+
+  // Cặp chữ có nghĩa gần nhau, không đặt chung một câu hỏi để tránh đáp án gây nhầm.
+  var CONFLICT = [['先','前'],['時','間'],['語','話'],['学','校'],['年','五'],['中','間'],['金','円'],['行','出'],['空','天'],['分','半'],['言','話'],['言','語']];
+  var conflictSet = {};
+  CONFLICT.forEach(function (p) { conflictSet[p[0] + p[1]] = true; conflictSet[p[1] + p[0]] = true; });
+
+  var COUNTS = [[10, '10 câu'], [20, '20 câu'], [40, '40 câu'], [0, 'Tất cả (' + DATA.length + ')']];
+  var DIRS = [['k2m', 'Kanji → nghĩa'], ['m2k', 'Nghĩa → Kanji'], ['mix', 'Trộn cả hai']];
+  var DIR_LABEL = { k2m: 'Kanji → nghĩa', m2k: 'Nghĩa → Kanji', mix: 'Trộn cả hai' };
+
+  var KEY = 'luyen-kanji-n5';
+  var st = { cfg: { count: 20, dir: 'k2m' }, qs: [], i: 0, score: 0, locked: false, wrong: [], lastWrong: [], retry: false, hist: [] };
+
+  function $(id) { return document.getElementById(id); }
+
+  function rand() {
+    try { var a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; }
+    catch (e) { return Math.random(); }
+  }
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(rand() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function loadStore() {
+    try {
+      var o = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
+      if (o.cfg && typeof o.cfg === 'object') {
+        if (COUNTS.some(function (c) { return c[0] === o.cfg.count; })) st.cfg.count = o.cfg.count;
+        if (DIRS.some(function (d) { return d[0] === o.cfg.dir; })) st.cfg.dir = o.cfg.dir;
+      }
+      if (Array.isArray(o.hist)) st.hist = o.hist.slice(0, 30);
+    } catch (e) {}
+  }
+  function saveStore() {
+    try { localStorage.setItem(KEY, JSON.stringify({ cfg: st.cfg, hist: st.hist })); } catch (e) {}
+  }
+
+  function showView(name) {
+    ['start', 'quiz', 'result'].forEach(function (n) { $('v-' + n).hidden = n !== name; });
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+
+  function chips(host, name, items, value) {
+    host.textContent = '';
+    items.forEach(function (it) {
+      var l = document.createElement('label'); l.className = 'chip';
+      var inp = document.createElement('input');
+      inp.type = 'radio'; inp.name = name; inp.value = String(it[0]); inp.id = name + '-' + it[0];
+      inp.checked = String(it[0]) === String(value);
+      var s = document.createElement('span'); s.textContent = it[1];
+      l.appendChild(inp); l.appendChild(s); host.appendChild(l);
+    });
+  }
+
+  function renderStart() {
+    var s = DATA[Math.floor(rand() * DATA.length)];
+    $('sample-k').textContent = s.k;
+    $('sample-cap').textContent = 'Ví dụ: ' + s.hv + ' · ' + s.m;
+    $('total-label').textContent = DATA.length + ' chữ Kanji';
+    $('intro-p').textContent = DATA.length + ' chữ Kanji N5. Mỗi lần làm, thứ tự câu hỏi và vị trí đáp án đều được xáo ngẫu nhiên, nên bạn làm lại bao nhiêu lần cũng được. Sau mỗi câu có giải thích bộ thủ và cấu tạo của chữ.';
+    chips($('g-count'), 'count', COUNTS, st.cfg.count);
+    chips($('g-dir'), 'dir', DIRS, st.cfg.dir);
+    renderHist();
+    showView('start');
+  }
+
+  function renderHist() {
+    var h = st.hist;
+    $('hist').hidden = !h.length;
+    if (!h.length) return;
+    var best = 0;
+    h.forEach(function (x) { best = Math.max(best, Math.round(x.s / x.n * 100)); });
+    $('hist-sum').textContent = 'Đã làm ' + h.length + ' lần · Điểm cao nhất ' + best + '%';
+    var ul = $('hist-list'); ul.textContent = '';
+    h.slice(0, 5).forEach(function (x) {
+      var li = document.createElement('li');
+      var when = document.createElement('span'); when.className = 'when';
+      try { when.textContent = new Date(x.t).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { when.textContent = ''; }
+      var mode = document.createElement('span'); mode.className = 'mode'; mode.textContent = DIR_LABEL[x.d] || '';
+      var sc = document.createElement('span'); sc.className = 'sc'; sc.textContent = x.s + ' / ' + x.n + ' (' + Math.round(x.s / x.n * 100) + '%)';
+      li.appendChild(when); li.appendChild(mode); li.appendChild(sc); ul.appendChild(li);
+    });
+  }
+
+  function makeQ(item) {
+    var dir = st.cfg.dir === 'mix' ? (rand() < 0.5 ? 'k2m' : 'm2k') : st.cfg.dir;
+    var cands = DATA.filter(function (d) { return d !== item && !conflictSet[item.k + d.k]; });
+    var opts = shuffle([item].concat(shuffle(cands).slice(0, 3)));
+    return { item: item, dir: dir, opts: opts };
+  }
+
+  function startQuiz(pool, retry) {
+    var n = st.cfg.count === 0 || retry ? pool.length : Math.min(st.cfg.count, pool.length);
+    st.qs = shuffle(pool).slice(0, n).map(makeQ);
+    st.retry = retry; st.i = 0; st.score = 0; st.wrong = [];
+    showView('quiz');
+    renderQ();
+  }
+
+  function renderQ() {
+    var q = st.qs[st.i];
+    st.locked = false;
+    $('qcount').textContent = 'Câu ' + (st.i + 1) + ' / ' + st.qs.length;
+    $('qscore').textContent = 'Đúng ' + st.score;
+    setBar(st.i / st.qs.length);
+    var cell = $('qcell');
+    var k2m = q.dir === 'k2m';
+    cell.textContent = k2m ? q.item.k : q.item.m;
+    cell.className = k2m ? 'cell' : 'cell is-text';
+    cell.lang = k2m ? 'ja' : 'vi';
+    $('prompt').textContent = k2m ? 'Nghĩa của chữ này là gì?' : 'Chọn chữ Kanji có nghĩa này.';
+    var opts = $('opts');
+    opts.textContent = '';
+    opts.className = 'opts' + (k2m ? '' : ' kanji');
+    q.opts.forEach(function (o, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'opt';
+      var key = document.createElement('span'); key.className = 'key'; key.textContent = String(i + 1);
+      var t = document.createElement('span'); t.className = 'txt'; t.textContent = k2m ? o.m : o.k;
+      if (!k2m) t.lang = 'ja';
+      var mk = document.createElement('span'); mk.className = 'mark'; mk.setAttribute('aria-hidden', 'true');
+      b.appendChild(key); b.appendChild(t); b.appendChild(mk);
+      b.addEventListener('click', function () { answer(i); });
+      opts.appendChild(b);
+    });
+    $('fb').hidden = true;
+    $('next').hidden = true;
+    $('prompt').focus({ preventScroll: true });
+  }
+
+  function setBar(frac) {
+    var p = Math.round(frac * 100);
+    $('bar-i').style.width = p + '%';
+    $('bar').setAttribute('aria-valuenow', String(p));
+  }
+
+  function answer(idx) {
+    if (st.locked) return;
+    st.locked = true;
+    var q = st.qs[st.i];
+    var ok = q.opts[idx] === q.item;
+    if (ok) st.score++; else st.wrong.push({ item: q.item, picked: q.opts[idx], dir: q.dir });
+
+    var box = $('opts');
+    box.classList.add('done');
+    Array.prototype.forEach.call(box.children, function (b, i) {
+      b.setAttribute('aria-disabled', 'true');
+      var mk = b.querySelector('.mark');
+      if (q.opts[i] === q.item) { b.classList.add('is-correct'); mk.textContent = '✓'; }
+      else if (i === idx) { b.classList.add('is-wrong'); mk.textContent = '✗'; }
+    });
+
+    var it = q.item;
+    var fb = $('fb');
+    fb.className = 'fb ' + (ok ? 'good' : 'bad');
+    fb.innerHTML =
+      '<p class="fb-title">' + (ok ? '✓ Chính xác' : '✗ Chưa đúng') + '</p>' +
+      '<div class="fb-body"><span class="fb-k" lang="ja">' + it.k + '</span>' +
+      '<dl><dt>Âm Hán Việt</dt><dd>' + it.hv + '</dd>' +
+      '<dt>Nghĩa</dt><dd>' + it.m + '</dd>' +
+      '<dt>Âm On</dt><dd lang="ja">' + it.on + '</dd>' +
+      '<dt>Âm Kun</dt><dd lang="ja">' + it.kun + '</dd>' +
+      '<dt>Bộ thủ</dt><dd>' + it.bo + '</dd></dl></div>' +
+      '<p class="fb-struct"><strong>Cấu tạo</strong>' + it.ct + '</p>';
+    fb.hidden = false;
+
+    $('qscore').textContent = 'Đúng ' + st.score;
+    setBar((st.i + 1) / st.qs.length);
+    var nb = $('next');
+    nb.textContent = st.i + 1 >= st.qs.length ? 'Xem kết quả' : 'Câu tiếp';
+    nb.hidden = false;
+    nb.focus({ preventScroll: true });
+    try { nb.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+  }
+
+  function next() {
+    if (!st.locked) return;
+    if (st.i + 1 >= st.qs.length) finish();
+    else { st.i++; renderQ(); }
+  }
+
+  function finish() {
+    var total = st.qs.length;
+    var pct = Math.round(st.score / total * 100);
+    st.lastWrong = st.wrong.map(function (w) { return w.item; });
+    if (!st.retry) {
+      st.hist.unshift({ t: Date.now(), s: st.score, n: total, d: st.cfg.dir });
+      st.hist = st.hist.slice(0, 30);
+      saveStore();
+    }
+    $('r-score').innerHTML = st.score + '<small>/ ' + total + ' · ' + pct + '%</small>';
+    $('r-bar').style.width = pct + '%';
+    var msg;
+    if (!st.wrong.length) msg = 'Đúng hết. Không có chữ nào cần ôn.';
+    else if (pct >= 90) msg = 'Rất tốt. Bạn nhớ gần như toàn bộ.';
+    else if (pct >= 70) msg = 'Khá tốt. Ôn lại vài chữ sai là chắc.';
+    else if (pct >= 50) msg = 'Tạm ổn. Làm thêm một lượt nữa để nhớ chắc hơn.';
+    else msg = 'Chưa chắc. Xem danh sách bên dưới rồi làm lại.';
+    $('r-msg').textContent = msg;
+
+    var has = st.wrong.length > 0;
+    $('retry').hidden = !has;
+    $('wrong-sec').hidden = !has;
+    $('retry').textContent = 'Ôn lại ' + st.wrong.length + ' câu sai';
+    var ul = $('wrong-list'); ul.textContent = '';
+    st.wrong.forEach(function (w) {
+      var li = document.createElement('li');
+      var k = document.createElement('span'); k.className = 'wk'; k.lang = 'ja'; k.textContent = w.item.k;
+      var info = document.createElement('div'); info.className = 'wi';
+      var m = document.createElement('strong'); m.textContent = w.item.m;
+      var r = document.createElement('span'); r.textContent = 'Hán Việt: ' + w.item.hv + ' · On: ' + w.item.on + ' · Kun: ' + w.item.kun;
+      var p = document.createElement('span'); p.textContent = 'Bạn chọn: ' + (w.dir === 'k2m' ? w.picked.m : w.picked.k);
+      var c = document.createElement('span'); c.textContent = 'Bộ thủ ' + w.item.bo + ' · ' + w.item.ct;
+      info.appendChild(m); info.appendChild(r); info.appendChild(c); info.appendChild(p);
+      li.appendChild(k); li.appendChild(info); ul.appendChild(li);
+    });
+    showView('result');
+  }
+
+  $('cfg').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = new FormData($('cfg'));
+    st.cfg.count = Number(f.get('count'));
+    st.cfg.dir = String(f.get('dir'));
+    saveStore();
+    startQuiz(DATA, false);
+  });
+  $('next').addEventListener('click', next);
+  $('quit').addEventListener('click', renderStart);
+  $('home').addEventListener('click', renderStart);
+  $('again').addEventListener('click', function () { startQuiz(DATA, false); });
+  $('retry').addEventListener('click', function () {
+    var seen = [], pool = [];
+    st.lastWrong.forEach(function (it) { if (seen.indexOf(it) < 0) { seen.push(it); pool.push(it); } });
+    if (pool.length) startQuiz(pool, true);
+  });
+  $('clear-hist').addEventListener('click', function () { st.hist = []; saveStore(); renderHist(); });
+
+  document.addEventListener('keydown', function (e) {
+    if ($('v-quiz').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^[1-4]$/.test(e.key) && !st.locked) {
+      var i = Number(e.key) - 1;
+      if (i < st.qs[st.i].opts.length) answer(i);
+    } else if (e.key === 'Enter' && st.locked && !(e.target instanceof HTMLButtonElement)) {
+      next();
+    }
+  });
+
+  loadStore();
+  renderStart();
+})();
+</script>
+
+</body></html>

@@ -1,16 +1,21 @@
-# Frontend Web
+# Kotoba React Prototype
 
-## Responsibility
-The web client provides the responsive interface for Japanese learning, learner progress, and administrative workflows as those are defined.
+This frontend is a standalone React, TypeScript, and Vite prototype. It uses local mock content and persists learner preferences, review items, progress, and assessment history in `localStorage`. No backend or real authentication is connected.
 
-## UI/UX organization
-Shared visual components, layouts, pages, routes, styles, and common client utilities belong in their corresponding `src` areas. Keep presentation concerns organized so the interface can evolve consistently.
+## Run locally
 
-## Feature organization
-Kanji, vocabulary, grammar, listening, quizzes, and dashboard concerns are grouped under `src/features`. Feature folders organize the client experience; they do not own backend business rules.
+```sh
+npm install
+npm run dev
+```
 
-## Backend communication
-The frontend communicates with backend services through the API boundary and shared API contracts. It must not import internal backend source code.
+Create a production build with `npm run build` and serve it with `npm run preview`.
 
-## Responsive design
-All user-facing screens must support responsive use across phone, tablet, and desktop viewport sizes.
+## Prototype coverage
+
+- Mock login, registration, and onboarding for JLPT target and daily study goal.
+- Responsive dashboard, content library, and N5/N4 sample content across Kanji, vocabulary, grammar, and listening.
+- Lesson details with interactive ruby furigana, review list, flashcards, and quiz review.
+- Custom quizzes, section-based and full mock-test flows, results, progress, and preferences.
+
+Listening lessons use a mock player because no audio assets are included. N3–N1 remain selectable for future content; sample learning data currently covers N5 and N4. The client data types and mock-data layer are isolated so API services can replace them later.

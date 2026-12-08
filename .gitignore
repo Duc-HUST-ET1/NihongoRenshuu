@@ -2,6 +2,11 @@
 .DS_Store
 Thumbs.db
 
+# Frontend build artifacts
+/frontend/web/node_modules/
+/frontend/web/dist/
+/frontend/web/tsconfig.tsbuildinfo
+
 # Local environment files
 .env
 .env.*

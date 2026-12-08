@@ -1,0 +1,591 @@
+.dashboard-page {
+  --color-accent-ink: #9c4b3b;
+  max-width: 1160px;
+  margin: 0 auto;
+  color: var(--color-text);
+}
+
+.dashboard-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin: 4px 0 28px;
+}
+
+.dashboard-heading h1 {
+  margin: 8px 0 5px;
+  font-size: clamp(28px, 3vw, 36px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+.dashboard-heading p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+
+.dashboard-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(230px, 0.72fr);
+  gap: 28px;
+  align-items: stretch;
+}
+
+.study-feature {
+  min-width: 0;
+  padding: 21px 24px 24px;
+  border-top: 3px solid var(--color-accent);
+  background: #f1eee8;
+}
+
+.study-feature-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.study-feature-content {
+  display: grid;
+  grid-template-columns: minmax(155px, 0.78fr) minmax(0, 1.22fr);
+  gap: 27px;
+  align-items: center;
+  min-height: 275px;
+  padding-top: 18px;
+}
+
+.study-character {
+  display: flex;
+  min-height: 246px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #e8e4dc;
+  color: var(--color-text);
+  text-align: center;
+}
+
+.study-character > span {
+  max-width: 100%;
+  padding: 0 10px;
+  overflow-wrap: anywhere;
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: clamp(72px, 9vw, 112px);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.study-character small {
+  color: var(--color-text-muted);
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 15px;
+}
+
+.study-feature-copy {
+  min-width: 0;
+}
+
+.study-feature-copy h2,
+.study-empty h2 {
+  margin: 9px 0 5px;
+  font-size: clamp(21px, 2vw, 27px);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.study-meaning {
+  margin: 0;
+  color: var(--color-accent-ink);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.study-detail {
+  margin: 13px 0 20px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.study-actions,
+.next-lesson-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.study-actions .button {
+  min-height: 44px;
+}
+
+.study-actions .save-button,
+.next-lesson-actions .save-button {
+  width: 44px;
+  height: 44px;
+}
+
+.study-empty {
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.study-empty p {
+  margin: 0 0 18px;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+.study-ledger {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  padding: 7px 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.goal-entry {
+  padding: 17px 0 19px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.goal-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 10px 0 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-total strong {
+  font-size: 38px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.goal-total span {
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.goal-track {
+  height: 5px;
+  overflow: hidden;
+  background: #e2ded6;
+}
+
+.goal-track span {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+  transition: width 180ms ease-out;
+}
+
+.goal-caption {
+  margin: 9px 0 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.ledger-facts {
+  margin: 0;
+}
+
+.ledger-facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.ledger-facts dt {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.ledger-facts dd {
+  margin: 0;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.ledger-facts dd small {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.ledger-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.editorial-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 13px;
+}
+
+.editorial-section-heading h2 {
+  margin: 5px 0 0;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+
+.skill-section {
+  margin-top: 34px;
+}
+
+.skill-index {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--color-border);
+}
+
+.skill-index > button {
+  display: grid;
+  min-width: 0;
+  min-height: 76px;
+  grid-template-columns: 25px 20px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: background-color 160ms ease-out;
+}
+
+.skill-index > button + button {
+  border-left: 1px solid var(--color-border);
+}
+
+.skill-index > button:hover {
+  background: #f1eee8;
+}
+
+.skill-index-number,
+.next-lesson-number {
+  color: var(--color-accent);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.skill-index > button > svg {
+  color: var(--color-primary);
+}
+
+.skill-index-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.skill-index-copy b {
+  font-size: 14px;
+}
+
+.skill-index-copy small {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.next-section {
+  margin-top: 32px;
+}
+
+.next-lesson-list {
+  border-top: 1px solid var(--color-border);
+}
+
+.next-lesson {
+  display: grid;
+  grid-template-columns: 28px 68px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 15px 2px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.next-lesson-japanese {
+  color: var(--color-text);
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 30px;
+  line-height: 1.25;
+}
+
+.next-lesson-copy {
+  min-width: 0;
+}
+
+.next-lesson-copy h3 {
+  margin: 3px 0;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.next-lesson-copy p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.next-lesson-actions {
+  justify-content: flex-end;
+}
+
+.next-lesson-actions .text-link {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.next-empty {
+  margin: 0;
+  padding: 18px 0;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+.dashboard-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 23px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.dashboard-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.dashboard-page button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+@media (max-width: 1050px) {
+  .dashboard-spread {
+    grid-template-columns: minmax(0, 1.5fr) minmax(210px, 0.8fr);
+    gap: 20px;
+  }
+
+  .study-feature-content {
+    grid-template-columns: minmax(125px, 0.7fr) minmax(0, 1.3fr);
+    gap: 18px;
+  }
+
+  .skill-index > button {
+    grid-template-columns: 20px 18px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .skill-index > button > svg:last-child {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .dashboard-heading {
+    margin-bottom: 22px;
+  }
+
+  .dashboard-heading h1 {
+    font-size: 29px;
+  }
+
+  .dashboard-spread {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .study-feature {
+    padding: 17px;
+  }
+
+  .study-feature-content {
+    grid-template-columns: minmax(115px, 0.75fr) minmax(0, 1.25fr);
+    min-height: 230px;
+    gap: 14px;
+  }
+
+  .study-character {
+    min-height: 215px;
+  }
+
+  .study-character > span {
+    font-size: clamp(60px, 16vw, 88px);
+  }
+
+  .study-feature-copy h2 {
+    font-size: 21px;
+  }
+
+  .study-detail {
+    margin: 10px 0 15px;
+  }
+
+  .study-ledger {
+    padding: 12px 16px;
+  }
+
+  .goal-entry {
+    padding-top: 5px;
+  }
+
+  .ledger-facts > div {
+    padding: 10px 0;
+  }
+
+  .skill-section,
+  .next-section {
+    margin-top: 27px;
+  }
+
+  .skill-index {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .skill-index > button {
+    min-height: 68px;
+    grid-template-columns: 22px 18px minmax(0, 1fr) 16px;
+    gap: 8px;
+    padding-inline: 8px;
+  }
+
+  .skill-index > button + button {
+    border-left: 0;
+  }
+
+  .skill-index > button:nth-child(even) {
+    border-left: 1px solid var(--color-border);
+  }
+
+  .skill-index > button > svg:last-child {
+    display: block;
+  }
+
+  .next-lesson {
+    grid-template-columns: 22px 48px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .next-lesson-japanese {
+    font-size: 27px;
+  }
+
+  .next-lesson-actions {
+    grid-column: 3;
+    justify-content: flex-start;
+    margin-top: -3px;
+  }
+}
+
+@media (max-width: 420px) {
+  .dashboard-heading h1 {
+    font-size: 26px;
+  }
+
+  .study-feature-top {
+    font-size: 10px;
+  }
+
+  .study-feature-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .study-character {
+    min-height: 170px;
+  }
+
+  .study-character > span {
+    font-size: 76px;
+  }
+
+  .study-character small {
+    font-size: 14px;
+  }
+
+  .study-feature-copy h2 {
+    font-size: 22px;
+  }
+
+  .editorial-section-heading h2 {
+    font-size: 20px;
+  }
+
+  .skill-index > button {
+    grid-template-columns: 18px 16px minmax(0, 1fr);
+    gap: 6px;
+    padding-inline: 6px;
+  }
+
+  .skill-index > button > svg:last-child {
+    display: none;
+  }
+
+  .skill-index-copy b {
+    font-size: 13px;
+  }
+
+  .skill-index-copy small {
+    font-size: 11px;
+  }
+
+  .next-lesson {
+    grid-template-columns: 18px 40px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .next-lesson-japanese {
+    font-size: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goal-track span,
+  .skill-index > button {
+    transition: none;
+  }
+}

@@ -1,6 +1,20 @@
 import type { Question } from './data';
 
-export type QuizKind = 'lesson' | 'custom';
+export type QuizKind = 'lesson' | 'custom' | 'mock';
+export type ExamSection = {
+  id: string;
+  title: string;
+  description: string;
+  durationSeconds: number;
+  questionIds: string[];
+};
+export type ExamScope = {
+  id: string;
+  title: string;
+  scope: 'all' | 'section';
+  durationSeconds: number;
+  sections: ExamSection[];
+};
 export type QuizAttempt = {
   id: string;
   type: QuizKind;
@@ -8,6 +22,7 @@ export type QuizAttempt = {
   level: string;
   startedAt: string;
   questions: Question[];
+  exam?: ExamScope;
 };
 
 export type QuizResult = Omit<QuizAttempt, 'questions'> & {
@@ -17,14 +32,16 @@ export type QuizResult = Omit<QuizAttempt, 'questions'> & {
   correctCount: number;
   totalCount?: number;
   questions?: Question[];
+  completionReason?: 'manual' | 'timeout';
 };
 
 export function createQuizAttempt(
   selected: Question[],
-  scope: Pick<QuizAttempt, 'type' | 'level' | 'lessonId'>,
+  scope: Pick<QuizAttempt, 'type' | 'level' | 'lessonId' | 'exam'>,
 ): QuizAttempt {
   return {
     ...scope,
+    ...(scope.exam ? { exam: structuredClone(scope.exam) } : {}),
     id: crypto.randomUUID(),
     startedAt: new Date().toISOString(),
     // Keep the content and order fixed even if preferences or filters change.
@@ -44,6 +61,7 @@ export function gradeQuiz(attempt: QuizAttempt, choices: (number | null)[]): Qui
   });
   return {
     ...metadata,
+    ...(metadata.exam ? { exam: structuredClone(metadata.exam) } : {}),
     questions: questions.map(question => ({ ...question, options: [...question.options] })),
     submittedAt: new Date().toISOString(),
     questionIds: questions.map(question => question.id),

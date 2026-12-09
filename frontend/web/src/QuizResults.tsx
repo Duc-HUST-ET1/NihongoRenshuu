@@ -3,8 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
 import { lessons, questions } from './data';
 import { quizReview, quizScore, type QuizResult } from './quiz';
+import { mockSectionScores } from './mock';
 
 function resultTitle(result: QuizResult) {
+  if (result.type === 'mock') return `Thi thử · ${result.exam?.title ?? 'Đề mẫu đã lưu'} · ${result.exam?.scope === 'all' ? 'Toàn đề mẫu' : result.exam?.sections[0]?.title ?? 'Một phần'}`;
   return result.type === 'lesson'
     ? `Luyện bài: ${lessons.find(lesson => lesson.id === result.lessonId)?.title ?? 'Bài học đã lưu'}`
     : 'Bài kiểm tra tự chọn';
@@ -45,7 +47,7 @@ export function QuizResultPage({ results }: { results: QuizResult[] }) {
   const navigate = useNavigate();
   const result = results.find(item => item.id === resultId);
   if (!result) return <div className="empty-state"><h1>Không tìm thấy kết quả</h1><p>Lượt luyện này không còn trong lịch sử trên thiết bị.</p><Link className="button primary" to="/quiz">Về Kiểm tra</Link></div>;
-  return <QuizResultView key={result.id} result={result} onRetry={() => navigate(`/quiz?retry=${encodeURIComponent(result.id)}`)}/>;
+  return <QuizResultView key={result.id} result={result} onRetry={() => navigate(`${result.type === 'mock' ? '/mock' : '/quiz'}?retry=${encodeURIComponent(result.id)}`)}/>;
 }
 
 export function QuizResultView({ result, onRetry }: { result: QuizResult; onRetry: () => void }) {
@@ -53,6 +55,7 @@ export function QuizResultView({ result, onRetry }: { result: QuizResult; onRetr
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const score = quizScore(result);
   const review = quizReview(result, questions);
+  const sectionScores = mockSectionScores(result);
   const wrong = review?.filter(item => item.status === 'incorrect').length ?? 0;
   const skipped = review?.filter(item => item.status === 'skipped').length ?? 0;
   const visible = review?.filter(item => filter === 'all' || item.status === filter) ?? [];
@@ -68,7 +71,7 @@ export function QuizResultView({ result, onRetry }: { result: QuizResult; onRetr
     });
   };
   return <div className="quiz-result-page">
-    <header className="page-heading"><div><span className="eyebrow">{result.type === 'lesson' ? 'LUYỆN THEO BÀI' : 'KIỂM TRA TỰ CHỌN'} · {result.level}</span><h1>Kết quả luyện tập</h1><p>{resultTitle(result)}</p></div></header>
+    <header className="page-heading"><div><span className="eyebrow">{result.type === 'mock' ? 'THI THỬ' : result.type === 'lesson' ? 'LUYỆN THEO BÀI' : 'KIỂM TRA TỰ CHỌN'} · {result.level}</span><h1>{result.type === 'mock' ? 'Kết quả đề luyện mẫu' : 'Kết quả luyện tập'}</h1><p>{resultTitle(result)}</p></div></header>
     <section className="result-banner quiz-result-summary" aria-label="Tóm tắt kết quả">
       <div className="quiz-result-score"><h2>{score.label}</h2>
         {review && <dl className="quiz-result-counts"><div><dt>Câu sai</dt><dd>{wrong}</dd></div><div><dt>Bỏ qua</dt><dd>{skipped}</dd></div></dl>}
@@ -76,13 +79,16 @@ export function QuizResultView({ result, onRetry }: { result: QuizResult; onRetr
       {score.percentage !== null ? <div className="quiz-result-percentage"><strong>{score.percentage}%</strong><span>Tỷ lệ đúng</span></div>
         : <p className="quiz-result-no-rate">Chưa có tổng số câu hợp lệ để tính tỷ lệ.</p>}
     </section>
+    {result.type === 'mock' && <p className="mock-completion-note">{result.completionReason === 'timeout' ? 'Đã tự nộp khi hết giờ.' : 'Đã nộp bài.'} Điểm thô: mỗi câu đúng được tính một câu, câu sai hoặc bỏ qua không được tính.</p>}
     <p className="quiz-result-note">Kết quả phục vụ luyện tập, không phải điểm quy đổi hoặc dự đoán kết quả JLPT chính thức.</p>
     <div className="session-actions result-actions">
       {wrong > 0 && <button className="button primary" onClick={reviewWrong}>Ôn câu sai ({wrong})</button>}
       {review && <button className={`button ${wrong ? 'outline' : 'primary'}`} onClick={onRetry}><RotateCcw size={16} aria-hidden="true"/> Làm lại</button>}
       {result.lessonId && <Link className="button outline" to={`/learn/${encodeURIComponent(result.lessonId)}`}>Về bài học</Link>}
+      {result.type === 'mock' && <Link className="button outline" to="/mock">Chọn đề mẫu</Link>}
       <Link className="button outline" to="/quiz">Về Kiểm tra</Link>
     </div>
+    {sectionScores && <section className="mock-section-results" aria-labelledby="mock-section-results-title"><h2 id="mock-section-results-title">Kết quả theo phần</h2><dl>{sectionScores.map(section => <div key={section.id} data-section-id={section.id}><dt>{section.title}</dt><dd><strong>{section.correctCount}/{section.totalCount} câu đúng</strong><span>{section.wrongCount} sai · {section.skippedCount} bỏ qua</span></dd></div>)}</dl></section>}
     {review ? <section className="quiz-result-review" aria-labelledby="quiz-review-heading">
       <div className="section-title"><div><span className="eyebrow">XEM LẠI</span><h2 id="quiz-review-heading" ref={reviewHeading} tabIndex={-1}>Giải thích từng câu</h2></div></div>
       <div className="review-filters" role="group" aria-label="Lọc câu hỏi">

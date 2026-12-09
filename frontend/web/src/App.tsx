@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { BookOpen, Bookmark, ChartNoAxesColumn, ChevronRight, CircleHelp, Headphones, Home, Languages, Library, Menu, Search, Settings, Sparkles, Target, X, GraduationCap, Clock3, Check, Play, Pause, RotateCcw } from 'lucide-react';
+import { BookOpen, Bookmark, ChartNoAxesColumn, ChevronRight, CircleHelp, Headphones, Home, Languages, Library, Menu, Search, Settings, Sparkles, Target, X, GraduationCap, Clock3, Check, Play, Pause, RotateCcw, Flag } from 'lucide-react';
 import { lessons, questions, type Lesson, type Skill } from './data';
 import { createQuizAttempt, gradeQuiz, quizReview, type QuizAttempt, type QuizResult } from './quiz';
 import { QuizHistory, QuizResultPage } from './QuizResults';
+import { ModalDialog } from './ModalDialog';
+import { QuizQuestionMap } from './QuizQuestionMap';
+import { MockExamPage } from './MockExam';
 import './styles/dashboard.css';
 
 type Prefs={level:string;goal:number;furigana:boolean;name:string;onboarded:boolean;review:string[];learned:string[];history:number[];quizResults:QuizResult[]; loggedIn:boolean;language:string;notifyDaily:boolean;notifyResults:boolean};
@@ -19,7 +22,7 @@ export default function App(){const [prefs,setPrefs]=useState<Prefs>(getPrefs);c
  const markLearned=(id:string)=>update(p=>({learned:[...new Set([...p.learned,id])]}));
  const toggleReview=(id:string)=>update({review:prefs.review.includes(id)?prefs.review.filter(x=>x!==id):[...prefs.review,id]});
  return <div className="app-shell"><a className="skip-link" href="#main-content">Bỏ qua điều hướng</a><aside className={`sidebar ${collapsed?'collapsed':''}`}><button className="brand" onClick={()=>navigate('/')} aria-label="Kotoba — về tổng quan"><span className="brand-mark" aria-hidden="true">言</span>{!collapsed&&<span>KOTOBA<small>日本語を学ぼう</small></span>}</button><div className="side-caption">HỌC TẬP</div><nav aria-label="Điều hướng chính">{[[Home,'Tổng quan','/'],[Library,'Thư viện','/library'],[Bookmark,'Ôn tập','/review'],[Target,'Kiểm tra','/quiz'],[GraduationCap,'Thi thử JLPT','/mock'],[ChartNoAxesColumn,'Tiến độ','/progress']].map(([Icon,label,path])=><NavLink key={String(path)} to={String(path)} end={path==='/'} className={({isActive})=>`nav-link ${isActive?'selected':''}`} title={String(label)} aria-label={collapsed?String(label):undefined}><Icon size={18} aria-hidden="true"/>{!collapsed&&<span>{String(label)}</span>}</NavLink>)}</nav><div className="side-bottom"><NavLink to="/settings" className="nav-link"><Settings size={18} aria-hidden="true"/>{!collapsed&&<span>Cài đặt</span>}{collapsed&&<span className="sr-only">Cài đặt</span>}</NavLink>{!collapsed&&<div className="sidebar-note"><Sparkles size={15} aria-hidden="true"/><b>Học một chút mỗi ngày</b><p>Kiên trì sẽ tạo nên khác biệt.</p></div>}<button className="profile" onClick={()=>navigate('/settings')} aria-label={`Hồ sơ ${prefs.name}, cấp độ ${prefs.level}`}><span className="avatar" aria-hidden="true">{prefs.name.slice(0,1)}</span>{!collapsed&&<span><b>{prefs.name}</b><small>Mục tiêu {prefs.level}</small></span>}</button></div><button className="collapse-btn" onClick={()=>setCollapsed(!collapsed)} aria-label={collapsed?'Mở rộng điều hướng':'Thu gọn điều hướng'} aria-expanded={!collapsed}><Menu size={17}/></button></aside>
- <main className="main-area"><header className="topbar"><button className="mobile-brand" onClick={()=>navigate('/')} aria-label="Kotoba — về tổng quan"><span className="brand-mark" aria-hidden="true">言</span>KOTOBA</button><div className="crumb"><span>Không gian học tập</span><ChevronRight size={14} aria-hidden="true"/><b>{currentRoute}</b></div><div className="top-actions"><button className="icon-button" aria-label="Tìm bài học" onClick={()=>navigate('/library')}><Search size={18} aria-hidden="true"/></button><select aria-label="Trình độ JLPT" value={prefs.level} onChange={e=>update({level:e.target.value})}>{['N5','N4','N3','N2','N1'].map(x=><option key={x}>{x}</option>)}</select><button className="avatar" aria-label={`Cài đặt hồ sơ, ${prefs.name}`} onClick={()=>navigate('/settings')}>{prefs.name.slice(0,1)}</button></div></header><div className="page-container" id="main-content" tabIndex={-1}><Routes>
+ <main className="main-area"><header className="topbar"><button className="mobile-brand" onClick={()=>navigate('/')} aria-label="Kotoba — về tổng quan"><span className="brand-mark" aria-hidden="true">言</span>KOTOBA</button><div className="crumb"><span>Không gian học tập</span><ChevronRight size={14} aria-hidden="true"/><b>{currentRoute}</b></div><div className="top-actions"><button className="icon-button" aria-label="Tìm bài học" onClick={()=>navigate('/library')}><Search size={18} aria-hidden="true"/></button><label className="target-level-control">Mục tiêu JLPT<select value={prefs.level} onChange={e=>update({level:e.target.value})}>{['N5','N4','N3','N2','N1'].map(x=><option key={x}>{x}</option>)}</select></label><button className="avatar" aria-label={`Cài đặt hồ sơ, ${prefs.name}`} onClick={()=>navigate('/settings')}>{prefs.name.slice(0,1)}</button></div></header><div className="page-container" id="main-content" tabIndex={-1}><Routes>
  <Route path="/" element={<Dashboard prefs={prefs} navigate={navigate} toggleReview={toggleReview} />} />
  <Route path="/library" element={<LibraryPage prefs={prefs} toggleReview={toggleReview} />} />
  <Route path="/learn/:id" element={<LessonPage prefs={prefs} toggleReview={toggleReview} markLearned={markLearned}/>} />
@@ -27,7 +30,7 @@ export default function App(){const [prefs,setPrefs]=useState<Prefs>(getPrefs);c
  <Route path="/review/session" element={<ReviewSession prefs={prefs} markLearned={markLearned} />} />
  <Route path="/quiz" element={<QuizPage prefs={prefs} onComplete={result=>update(p=>({quizResults:[...p.quizResults,result]}))}/>} />
  <Route path="/quiz/results/:resultId" element={<QuizResultPage results={prefs.quizResults}/>} />
- <Route path="/mock" element={<MockPage prefs={prefs} update={update}/>} />
+ <Route path="/mock" element={<MockExamPage results={prefs.quizResults} targetLevel={prefs.level} onComplete={result=>update(p=>({quizResults:p.quizResults.some(item=>item.id===result.id)?p.quizResults:[...p.quizResults,result]}))}/>} />
  <Route path="/progress" element={<ProgressPage prefs={prefs}/>} />
  <Route path="/settings" element={<SettingsPage prefs={prefs} update={update}/>} />
  <Route path="/auth" element={<AuthPage prefs={prefs} update={update}/>} />
@@ -82,8 +85,79 @@ function Dashboard({prefs,navigate,toggleReview}:{prefs:Prefs;navigate:(p:string
   <p className="dashboard-note"><CircleHelp size={15} aria-hidden="true"/> Nội dung và kết quả luyện tập là dữ liệu mẫu phục vụ trải nghiệm prototype.</p>
  </div>;
 }
-function LessonCard({lesson,saved,onOpen,onSave,compact=false}:{lesson:Lesson;saved:boolean;onOpen:()=>void;onSave:()=>void;compact?:boolean}){return <article className={`lesson-card ${compact?'compact':''}`}><div className="lesson-meta"><span className="pill">{lesson.skill}</span><span>{lesson.level}</span></div><div className="lesson-jp">{lesson.japanese}</div><h3>{lesson.title}</h3><p>{lesson.meaning}</p><div className="lesson-card-bottom"><button className="text-link" onClick={onOpen}>Bắt đầu <ChevronRight size={15}/></button><button className={`save-button ${saved?'is-saved':''}`} onClick={onSave} aria-label="Lưu để ôn tập"><Bookmark size={17}/></button></div></article>}
-function LibraryPage({prefs,toggleReview}:{prefs:Prefs;toggleReview:(id:string)=>void}){const navigate=useNavigate();const [searchParams]=useSearchParams();const [skill,setSkill]=useState(searchParams.get('skill')||'Tất cả');const [level,setLevel]=useState(prefs.level);const [topic,setTopic]=useState('Tất cả');const [status,setStatus]=useState('Tất cả');const [query,setQuery]=useState('');const filtered=lessons.filter(l=>(skill==='Tất cả'||l.skill===skill)&&(level==='Tất cả'||l.level===level)&&(topic==='Tất cả'||l.topic===topic)&&(status==='Tất cả'||(status==='Đã học'?prefs.learned.includes(l.id):!prefs.learned.includes(l.id)))&&`${l.title} ${l.meaning} ${l.topic}`.toLowerCase().includes(query.toLowerCase()));return <><Heading eyebrow="THƯ VIỆN HỌC TẬP" title="Học theo cách của bạn" sub="Chọn nội dung phù hợp với mục tiêu hôm nay."/><div className="filter-panel"><div className="search-field"><Search size={17}/><input placeholder="Tìm bài học..." value={query} onChange={e=>setQuery(e.target.value)}/></div><select value={level} onChange={e=>setLevel(e.target.value)}><option>Tất cả</option>{['N5','N4','N3','N2','N1'].map(x=><option key={x}>{x}</option>)}</select><select value={skill} onChange={e=>setSkill(e.target.value)}><option>Tất cả</option>{skills.map(x=><option key={x}>{x}</option>)}</select><select value={topic} onChange={e=>setTopic(e.target.value)}><option>Tất cả</option>{[...new Set(lessons.map(x=>x.topic))].map(x=><option key={x}>{x}</option>)}</select><select value={status} onChange={e=>setStatus(e.target.value)}><option>Tất cả</option><option>Đã học</option><option>Chưa học</option></select></div><div className="result-count">{filtered.length} bài học <span>· N5 và N4</span></div><div className="library-grid">{filtered.map(l=><LessonCard key={l.id} lesson={l} saved={prefs.review.includes(l.id)} onOpen={()=>navigate(`/learn/${l.id}`)} onSave={()=>toggleReview(l.id)}/>)}</div>{filtered.length===0&&<div className="empty-state">Không tìm thấy bài học phù hợp. Thử thay đổi bộ lọc nhé.</div>}<div className="notice">Một số cấp độ N3–N1 hiện chưa có nội dung mẫu. Cấu trúc dữ liệu đã sẵn sàng để bổ sung.</div></>}
+function LessonCard({lesson,saved,onOpen,onSave,compact=false}:{lesson:Lesson;saved:boolean;onOpen:()=>void;onSave:()=>void;compact?:boolean}) {
+ const preview=lesson.skill==='Ngữ pháp'?lesson.title:lesson.japanese;
+ const saveLabel=saved?`Bỏ lưu bài ${lesson.title} khỏi danh sách ôn tập`:`Lưu bài ${lesson.title} để ôn tập`;
+ return <article className={`lesson-card ${compact?'compact':''}`}>
+  <div className="lesson-meta"><span className="pill">{lesson.skill}</span><span>{lesson.level}</span></div>
+  <div className={`lesson-jp ${lesson.skill==='Ngữ pháp'||lesson.skill==='Nghe hiểu'?'lesson-jp-sentence':''}`} lang="ja"><span className="lesson-jp-preview">{preview}</span></div>
+  <h3>{lesson.title}</h3><p>{lesson.meaning}</p>
+  <div className="lesson-card-bottom">
+   <button className="text-link" onClick={onOpen} aria-label={`Bắt đầu bài ${lesson.title}`}>Bắt đầu <ChevronRight size={16} aria-hidden="true"/></button>
+   <button className={`save-button ${saved?'is-saved':''}`} onClick={onSave} aria-label={saveLabel} aria-pressed={saved} title={saved?'Đã lưu · Bỏ lưu bài học':'Lưu bài học để ôn tập'}><Bookmark size={18} fill={saved?'currentColor':'none'} aria-hidden="true"/></button>
+  </div>
+ </article>;
+}
+
+function LibraryPage({prefs,toggleReview}:{prefs:Prefs;toggleReview:(id:string)=>void}) {
+ const navigate=useNavigate();
+ const [searchParams,setSearchParams]=useSearchParams();
+ const requestedSkill=searchParams.get('skill');
+ const skill=skills.find(item=>item===requestedSkill)??'Tất cả';
+ const [level,setLevel]=useState(prefs.level);
+ const [topic,setTopic]=useState('Tất cả');
+ const [status,setStatus]=useState('Tất cả');
+ const [query,setQuery]=useState('');
+ const [extraOpen,setExtraOpen]=useState(()=>window.matchMedia('(min-width: 761px)').matches);
+ const searchInput=useRef<HTMLInputElement>(null);
+ useEffect(()=>{
+  const desktop=window.matchMedia('(min-width: 761px)');
+  const onChange=()=>setExtraOpen(desktop.matches);
+  desktop.addEventListener('change',onChange);
+  return()=>desktop.removeEventListener('change',onChange);
+ },[]);
+ const setSkill=(value:string)=>{
+  const next=new URLSearchParams(searchParams);
+  if(value==='Tất cả')next.delete('skill');else next.set('skill',value);
+  setSearchParams(next,{replace:true});
+ };
+ const resetFilters=(allLevels=false)=>{
+  setLevel(allLevels?'Tất cả':prefs.level);
+  setSkill('Tất cả');setTopic('Tất cả');setStatus('Tất cả');setQuery('');
+  setExtraOpen(window.matchMedia('(min-width: 761px)').matches);
+ };
+ const normalize=(value:string)=>value.normalize('NFKC').toLocaleLowerCase('vi').trim();
+ const search=normalize(query);
+ const filtered=lessons.filter(lesson=>(level==='Tất cả'||lesson.level===level)
+  &&(skill==='Tất cả'||lesson.skill===skill)&&(topic==='Tất cả'||lesson.topic===topic)
+  &&(status==='Tất cả'||(status==='Đã học'?prefs.learned.includes(lesson.id):!prefs.learned.includes(lesson.id)))
+  &&normalize([lesson.title,lesson.topic,lesson.japanese,lesson.reading,lesson.meaning].join(' ')).includes(search));
+ const activeExtra=Number(topic!=='Tất cả')+Number(status!=='Tất cả');
+ const context=[skill!=='Tất cả'?`Kỹ năng: ${skill}`:'',topic!=='Tất cả'?`Chủ đề: ${topic}`:'',status!=='Tất cả'?`Trạng thái: ${status}`:'',search?`Tìm: “${query.trim()}”`:''].filter(Boolean).join(' · ');
+ return <div className="library-page">
+  <Heading eyebrow="THƯ VIỆN HỌC TẬP" title="Học theo cách của bạn" sub="Chọn nội dung phù hợp với mục tiêu hôm nay."/>
+  <section className="filter-panel library-filters" aria-label="Lọc bài học">
+   <div className="library-main-filters">
+    <label className="library-search" htmlFor="library-search">Tìm bài học<span className="search-field"><Search size={18} aria-hidden="true"/><input id="library-search" ref={searchInput} type="search" placeholder="Tiêu đề, chữ Nhật, cách đọc…" value={query} onChange={e=>setQuery(e.target.value)}/></span></label>
+    <label htmlFor="library-level">Cấp độ bài học<select id="library-level" value={level} onChange={e=>setLevel(e.target.value)}><option>Tất cả</option>{['N5','N4','N3','N2','N1'].map(value=><option key={value}>{value}</option>)}</select></label>
+    <label htmlFor="library-skill">Kỹ năng<select id="library-skill" value={skill} onChange={e=>setSkill(e.target.value)}><option>Tất cả</option>{skills.map(value=><option key={value}>{value}</option>)}</select></label>
+   </div>
+   <div className="library-extra-filters" id="library-extra-filters" hidden={!extraOpen}>
+    <label htmlFor="library-topic">Chủ đề<select id="library-topic" value={topic} onChange={e=>setTopic(e.target.value)}><option>Tất cả</option>{[...new Set(lessons.map(lesson=>lesson.topic))].map(value=><option key={value}>{value}</option>)}</select></label>
+    <label htmlFor="library-status">Trạng thái<select id="library-status" value={status} onChange={e=>setStatus(e.target.value)}><option>Tất cả</option><option>Đã học</option><option>Chưa học</option></select></label>
+   </div>
+   <button className="library-filter-toggle text-link" aria-expanded={extraOpen} aria-controls="library-extra-filters" onClick={()=>setExtraOpen(!extraOpen)}>{extraOpen?'Thu gọn bộ lọc':'Chủ đề & trạng thái'}{activeExtra>0?` (${activeExtra} đang lọc)`:''}<ChevronRight size={16} aria-hidden="true"/></button>
+  </section>
+  <div className="library-results-toolbar">
+   <p className="result-count" role="status">{filtered.length} bài {level==='Tất cả'?'ở tất cả cấp độ':level}{context&&<span>{context}</span>}</p>
+   <button className="text-link library-reset" onClick={()=>resetFilters()}>Xóa bộ lọc</button>
+  </div>
+  {filtered.length?<div className="library-grid">{filtered.map(lesson=><LessonCard key={lesson.id} lesson={lesson} saved={prefs.review.includes(lesson.id)} onOpen={()=>navigate(`/learn/${lesson.id}`)} onSave={()=>toggleReview(lesson.id)}/>)}</div>
+   :<div className="empty-state library-empty"><h2>Không tìm thấy bài học phù hợp</h2><p>Thử đổi từ khóa hoặc xem toàn bộ bài học mẫu.</p><div><button className="button primary" onClick={()=>resetFilters(true)}>Xem tất cả bài học</button><button className="button outline" onClick={()=>{searchInput.current?.focus();searchInput.current?.select()}}>Tìm lại</button></div></div>}
+  <div className="notice">Thư viện hiện có bài mẫu N5 và N4. Nội dung N3–N1 sẽ được bổ sung sau.</div>
+ </div>;
+}
+
 function LessonPage({prefs,toggleReview,markLearned}:{prefs:Prefs;toggleReview:(id:string)=>void;markLearned:(id:string)=>void}){const {id}=useParams();const navigate=useNavigate();const l=lessons.find(x=>x.id===id);const [showReading,setShowReading]=useState(prefs.furigana);const [audioPlaying,setAudioPlaying]=useState(false);const [audioTime,setAudioTime]=useState(0);useEffect(()=>{if(!audioPlaying)return;const timer=window.setInterval(()=>setAudioTime(t=>t<10?t+1:0),1000);return()=>window.clearInterval(timer)},[audioPlaying]);if(!l)return <div className="empty-state">Không tìm thấy bài học.</div>;return <><button className="back-link" onClick={()=>history.back()}>← Thư viện</button><Heading eyebrow={`${l.skill.toUpperCase()} · ${l.level}`} title={l.title} sub={l.detail} action={<button className={`button ${prefs.review.includes(l.id)?'soft':'outline'}`} onClick={()=>toggleReview(l.id)}><Bookmark size={16}/>{prefs.review.includes(l.id)?'Đã lưu':'Lưu ôn tập'}</button>}/><div className="lesson-detail-layout"><article className={`detail-panel detail-panel-${l.skill.replaceAll(" ","-").toLowerCase()}`}><button type="button" className="detail-japanese" aria-pressed={showReading} aria-label={showReading?"Ẩn furigana":"Hiện furigana"} onClick={()=>setShowReading(!showReading)}><ruby>{l.japanese}{showReading&&<rt>{l.reading}</rt>}</ruby><span>Nhấn để {showReading?'ẩn':'hiện'} furigana</span></button><h3>Ý nghĩa</h3><p>{l.meaning}</p><h3>Ghi nhớ</h3><p>{l.detail}</p><h3>Ví dụ</h3>{l.examples.map((e,i)=><div className="example" key={i}><button type="button" className="jp-line" aria-pressed={showReading} aria-label={showReading?"Ẩn furigana ví dụ":"Hiện furigana ví dụ"} onClick={()=>setShowReading(!showReading)}><ruby>{e.jp}{showReading&&<rt>{e.reading}</rt>}</ruby></button><p>{e.vi}</p></div>)}{l.skill==='Nghe hiểu'&&<div className="audio-mock"><button className="play-audio" aria-label={audioPlaying?"Tạm dừng audio mẫu":"Phát audio mẫu"} onClick={()=>setAudioPlaying(!audioPlaying)}>{audioPlaying?<Pause size={18}/>:<Play size={18}/>}</button><div><b>{audioPlaying?"Đang phát thử giao diện":"Trình phát âm thanh mẫu"}</b><small>Audio chưa khả dụng · Transcript bên dưới có thể tương tác</small><div className="audio-progress"><i style={{width:`${audioTime*10}%`}}/></div></div><span>0:{String(audioTime).padStart(2,"0")} / 0:10</span></div>}<div className="practice-callout"><b>Luyện tập cùng bài học</b><p>{questions.some(q=>q.lessonId===l.id)?'Trả lời câu hỏi về nội dung vừa học và xem giải thích sau khi nộp.':'Bài này chưa có câu hỏi mẫu. Bạn có thể tiếp tục ôn nội dung bài học.'}</p><button className="button outline" onClick={()=>navigate(`/quiz?lessonId=${encodeURIComponent(l.id)}`)}>Luyện bài này <ChevronRight size={15} aria-hidden="true"/></button></div><button className="button primary" onClick={()=>markLearned(l.id)}><Check size={16}/> Đánh dấu đã học</button></article><aside className="detail-aside"><span className="eyebrow">TIẾN ĐỘ BÀI HỌC</span><div className="aside-number">{prefs.learned.includes(l.id)?'100':'0'}<small>%</small></div><div className="progress"><i style={{width:prefs.learned.includes(l.id)?'100%':'0%'}}/></div><p>{prefs.learned.includes(l.id)?'Bạn đã hoàn thành bài học này.':'Bắt đầu học để ghi nhận tiến độ.'}</p><hr/><span className="eyebrow">CHỦ ĐỀ</span><p>{l.topic}</p><span className="eyebrow">CẤP ĐỘ</span><p>{l.level}</p></aside></div></>}
 function ReviewPage({prefs,toggleReview,navigate}:{prefs:Prefs;toggleReview:(id:string)=>void;navigate:(p:string)=>void}){const [skill,setSkill]=useState('Tất cả');const [selected,setSelected]=useState<string[]>([]);const [query,setQuery]=useState('');const [sort,setSort]=useState('Mới lưu');const [level,setLevel]=useState('Tất cả');const items=lessons.filter(l=>prefs.review.includes(l.id)&&(skill==='Tất cả'||l.skill===skill)&&(level==='Tất cả'||l.level===level)&&`${l.title} ${l.meaning}`.toLowerCase().includes(query.toLowerCase()));const orderedItems=[...items].sort((a,b)=>sort==='A → Z'?a.title.localeCompare(b.title,'vi'):sort==='Cấp độ'?a.level.localeCompare(b.level):0);return <><Heading eyebrow="GÓC ÔN TẬP" title="Danh sách đã lưu" sub={`${prefs.review.length} mục đang chờ bạn ôn lại.`} action={<button className="button primary" disabled={!items.length} onClick={()=>navigate('/review/session')}>Bắt đầu ôn tập <ChevronRight size={16}/></button>}/><div className="filter-panel"><div className="search-field"><Search size={17}/><input placeholder="Tìm trong danh sách..." value={query} onChange={e=>setQuery(e.target.value)}/></div><select value={skill} onChange={e=>setSkill(e.target.value)}><option>Tất cả</option>{skills.map(s=><option key={s}>{s}</option>)}</select><select value={level} onChange={e=>setLevel(e.target.value)}><option>Tất cả</option><option>N5</option><option>N4</option></select><select value={sort} onChange={e=>setSort(e.target.value)}><option>Mới lưu</option><option>A → Z</option><option>Cấp độ</option></select><button className="button outline" onClick={()=>setSelected(orderedItems.map(x=>x.id))}>Chọn tất cả</button></div>{selected.length>0&&<div className="bulkbar">Đã chọn {selected.length} mục <button onClick={()=>selected.forEach(toggleReview)}>Xóa khỏi danh sách</button><button onClick={()=>navigate('/review/session')}>Ôn các mục đã chọn</button></div>}{items.length?<div className="review-list">{orderedItems.map(l=><div className="review-row" key={l.id}><input type="checkbox" checked={selected.includes(l.id)} onChange={e=>setSelected(e.target.checked?[...selected,l.id]:selected.filter(x=>x!==l.id))}/><span className="review-glyph">{l.japanese.slice(0,2)}</span><div className="review-content"><b>{l.title}</b><small>{l.skill} · {l.level} · {l.meaning}</small></div><button className="text-link" onClick={()=>navigate(`/learn/${l.id}`)}>Mở</button><button className="save-button is-saved" onClick={()=>toggleReview(l.id)} title="Xóa khỏi danh sách"><Bookmark size={17}/></button></div>)}</div>:<div className="empty-state"><Bookmark size={24}/><h3>Danh sách đang trống</h3><p>Lưu kanji, từ vựng, ngữ pháp hoặc bài nghe để ôn lại tại đây.</p><button className="button primary" onClick={()=>navigate('/library')}>Khám phá thư viện</button></div>}</>}
 function ReviewSession({prefs,markLearned}:{prefs:Prefs;markLearned:(id:string)=>void}){const [mode,setMode]=useState('flashcard');const [count,setCount]=useState('Tất cả');const [order,setOrder]=useState('Tuần tự');const [skill,setSkill]=useState('');const [started,setStarted]=useState(false);const [index,setIndex]=useState(0);const [revealed,setRevealed]=useState(false);const [quizPick,setQuizPick]=useState<number|null>(null);const reviewSkills=skills.filter(s=>lessons.some(l=>prefs.review.includes(l.id)&&l.skill===s));const activeSkill=skill||reviewSkills[0]||'';const items=useMemo(()=>{let list=lessons.filter(l=>prefs.review.includes(l.id)&&l.skill===activeSkill);if(count!=='Tất cả')list=list.slice(0,Number(count));if(order==='Ngẫu nhiên')list=[...list].sort(()=>Math.random()-.5);return list},[prefs.review,count,order,activeSkill]);if(!started)return <><Heading eyebrow="PHIÊN ÔN TẬP" title="Sẵn sàng ghi nhớ?" sub="Mỗi phiên tập trung vào một kỹ năng để bạn học sâu hơn."/><div className="setup-card"><label>Kỹ năng<select value={activeSkill} onChange={e=>setSkill(e.target.value)}>{reviewSkills.map(s=><option key={s}>{s}</option>)}</select></label><label>Chế độ<select value={mode} onChange={e=>setMode(e.target.value)}><option value="flashcard">Flashcard</option><option value="quiz">Trắc nghiệm</option></select></label><label>Số lượng<select value={count} onChange={e=>setCount(e.target.value)}>{['5','10','20','Tất cả'].map(x=><option key={x}>{x}</option>)}</select></label><label>Thứ tự<select value={order} onChange={e=>setOrder(e.target.value)}><option>Tuần tự</option><option>Ngẫu nhiên</option></select></label><button className="button primary" disabled={!items.length} onClick={()=>setStarted(true)}><Play size={16}/> Bắt đầu · {items.length} mục</button>{!items.length&&<p>Hãy lưu nội dung từ thư viện trước.</p>}</div></>;if(!items.length)return <div className="empty-state">Không có nội dung trong phiên.</div>;const item=items[index%items.length];const question=questions.find(q=>q.skill===item.skill&&q.level===item.level)??questions[0];return <><Heading eyebrow={`${mode==='flashcard'?'FLASHCARD':'TRẮC NGHIỆM'} · ${index+1}/${items.length}`} title="Ôn tập" action={<button className="button outline" onClick={()=>setStarted(false)}>Kết thúc</button>}/><div className="session-card"><span className="pill">{item.skill} · {item.level}</span>{mode==='quiz'?<><div className="review-question">{question.prompt}</div><div className="review-options">{question.options.map((o,i)=><button key={i} className={`quiz-option ${quizPick===i?'chosen':''} ${revealed&&i===question.answer?'answer-correct':''}`} disabled={revealed} onClick={()=>setQuizPick(i)}><span>{String.fromCharCode(65+i)}</span>{o}</button>)}</div>{revealed?<div className="session-answer"><b>{quizPick===question.answer?'Chính xác!':'Đáp án: '+question.options[question.answer]}</b><p>{question.explanation}</p></div>:<button className="button primary" disabled={quizPick===null} onClick={()=>setRevealed(true)}>Kiểm tra đáp án</button>}</>:<><div className="session-question">{item.japanese}</div>{revealed?<div className="session-answer"><b>{item.meaning}</b><p>{item.detail}</p>{item.examples[0]&&<p>{item.examples[0].jp}<br/><small>{item.examples[0].vi}</small></p>}</div>:<button className="button primary" onClick={()=>setRevealed(true)}>Hiện đáp án</button>}</>}</div>{revealed&&<div className="session-actions"><button className="button outline" onClick={()=>{setIndex((index+1)%items.length);setRevealed(false);setQuizPick(null)}}><RotateCcw size={16}/> {mode==='quiz'?'Câu tiếp theo':'Chưa nhớ'}</button>{mode==='flashcard'&&<button className="button primary" onClick={()=>{markLearned(item.id);setIndex((index+1)%items.length);setRevealed(false)}}><Check size={16}/> Đã nhớ</button>}</div>}</>}
@@ -92,7 +166,7 @@ function QuizPage({prefs,onComplete}:{prefs:Prefs;onComplete:(result:QuizResult)
  const [params]=useSearchParams();
  const retryId=params.get('retry');
  const retryResult=prefs.quizResults.find(item=>item.id===retryId);
- if(params.has('retry')&&(!retryResult||!quizReview(retryResult,questions)))return <div className="empty-state"><h1>Không thể làm lại lượt này</h1><p>Chưa có đủ dữ liệu câu hỏi để bắt đầu lại.</p><NavLink className="button primary" to="/quiz">Về Kiểm tra</NavLink></div>;
+ if(params.has('retry')&&(!retryResult||retryResult.type==='mock'||!quizReview(retryResult,questions)))return <div className="empty-state"><h1>Không thể làm lại lượt này</h1><p>Chưa có đủ dữ liệu câu hỏi để bắt đầu lại.</p><NavLink className="button primary" to="/quiz">Về Kiểm tra</NavLink></div>;
  const lessonId=retryResult?.lessonId??(params.has('lessonId')?(params.get('lessonId')??''):undefined);
  return <QuizSession key={retryId?`retry:${retryId}`:lessonId===undefined?'custom':`lesson:${lessonId}`} prefs={prefs} lessonId={lessonId} retryResult={retryResult} onComplete={onComplete}/>;
 }
@@ -113,20 +187,27 @@ function QuizSession({prefs,lessonId,retryResult,onComplete}:{prefs:Prefs;lesson
  const [answers,setAnswers]=useState<(number|null)[]>(()=>attempt?attempt.questions.map(()=>null):[]);
  const [flag,setFlag]=useState<number[]>([]);
  const [confirm,setConfirm]=useState(false);
+ const [listOpen,setListOpen]=useState(false);
+ const dialogReturnFocus=useRef<HTMLElement|null>(null);
+ const questionHeading=useRef<HTMLHeadingElement>(null);
+ const focusQuestionOnRender=useRef(false);
  const submitted=useRef(false);
  const available=questions.filter(q=>(level==='Tất cả'||q.level===level)&&(skill==='Tất cả'||q.skill===skill)&&(topic==='Tất cả'||q.topic===topic));
  const selected=available.slice(0,Number(size));
  const start=(next:QuizAttempt)=>{
   submitted.current=false;
+  focusQuestionOnRender.current=false;
   setAttempt(next);
   setIdx(0);
   setAnswers(next.questions.map(()=>null));
   setFlag([]);
   setConfirm(false);
+  setListOpen(false);
  };
  const finish=()=>{
   if(!attempt||submitted.current)return;
   submitted.current=true;
+  dialogReturnFocus.current=null;
   const completed=gradeQuiz(attempt,answers);
   setConfirm(false);
   onComplete(completed);
@@ -136,12 +217,26 @@ function QuizSession({prefs,lessonId,retryResult,onComplete}:{prefs:Prefs;lesson
   window.scrollTo({top:0});
   document.getElementById('main-content')?.focus({preventScroll:true});
  },[attempt?.id]);
- useEffect(()=>{
-  if(!confirm)return;
-  const onKeyDown=(event:KeyboardEvent)=>{if(event.key==='Escape')setConfirm(false)};
-  window.addEventListener('keydown',onKeyDown);
-  return()=>window.removeEventListener('keydown',onKeyDown);
- },[confirm]);
+ const focusCurrentQuestion=()=>{
+  questionHeading.current?.focus({preventScroll:true});
+  questionHeading.current?.scrollIntoView({block:'start'});
+ };
+ useLayoutEffect(()=>{
+  if(!focusQuestionOnRender.current)return;
+  focusQuestionOnRender.current=false;
+  focusCurrentQuestion();
+ },[idx,listOpen]);
+ const openConfirm=(opener:HTMLElement)=>{
+  dialogReturnFocus.current=opener;
+  setConfirm(true);
+ };
+ const goToQuestion=(index:number)=>{
+  dialogReturnFocus.current=null;
+  focusQuestionOnRender.current=index!==idx||listOpen;
+  setListOpen(false);
+  setIdx(index);
+  if(!focusQuestionOnRender.current)focusCurrentQuestion();
+ };
 
  if(!retryResult&&lessonId!==undefined&&(!lesson||!lessonQuestions.length))return <div className="empty-state">
   <h1>{lesson?'Chưa có câu hỏi mẫu':'Không tìm thấy bài học'}</h1>
@@ -166,31 +261,51 @@ function QuizSession({prefs,lessonId,retryResult,onComplete}:{prefs:Prefs;lesson
 
  const question=attempt.questions[idx];
  const answered=answers.filter(choice=>choice!==null).length;
- return <>
-  <div className="quiz-top"><div><div className="eyebrow">{attempt.type==='lesson'?'LUYỆN THEO BÀI':'BÀI KIỂM TRA'} · {attempt.level}</div>{attempt.type==='lesson'&&<p className="quiz-lesson-title">{lesson?.title}</p>}<h1>Câu {idx+1} <span>/ {attempt.questions.length}</span></h1></div><button className="button outline" onClick={()=>setConfirm(true)}>Nộp bài</button></div>
+ const skipped=attempt.questions.length-answered;
+ return <div className="quiz-active">
+  <div className="quiz-top"><div><div className="eyebrow">{attempt.type==='lesson'?'LUYỆN THEO BÀI':'BÀI KIỂM TRA'} · {attempt.level}</div><h1>{attempt.type==='lesson'?lesson?.title??'Luyện theo bài':'Bài kiểm tra tự chọn'}</h1></div><button className="button outline" onClick={event=>openConfirm(event.currentTarget)}>Nộp bài</button></div>
+  <div className="quiz-compact-nav" aria-label="Tiến độ câu hỏi">
+   <div><strong>Câu {idx+1}/{attempt.questions.length}</strong><span>{answered}/{attempt.questions.length} câu đã trả lời</span></div>
+   <button className="button outline" aria-haspopup="dialog" onClick={event=>{dialogReturnFocus.current=event.currentTarget;setListOpen(true)}}>Danh sách câu</button>
+  </div>
   <div className="quiz-layout learning-workspace">
    <article className="question-card">
     <div className="question-progress"><i style={{width:`${(idx+1)/attempt.questions.length*100}%`}}/></div>
-    <span className="pill">{question.level} · {question.skill}</span>
-    <div className="quiz-question" lang="ja">{question.prompt}</div>
-    <div className="option-list">{question.options.map((option,index)=><button key={index} className={`quiz-option ${answers[idx]===index?'chosen':''}`} aria-pressed={answers[idx]===index} onClick={()=>setAnswers(previous=>previous.map((choice,i)=>i===idx?index:choice))}><span>{String.fromCharCode(65+index)}</span>{option}</button>)}</div>
+    <span className="pill">Câu {idx+1}/{attempt.questions.length} · {question.level} · {question.skill}</span>
+    <h2 className="quiz-question" id="quiz-question-heading" ref={questionHeading} tabIndex={-1}>{question.prompt}</h2>
+    <fieldset className="option-list quiz-answer-options" aria-labelledby="quiz-question-heading" role="radiogroup">
+     <legend className="sr-only">Chọn một đáp án</legend>
+     {question.options.map((option,index)=><label key={`${question.id}-${index}`} className={`quiz-option ${answers[idx]===index?'chosen':''}`}>
+      <input type="radio" name={`quiz-answer-${attempt.id}-${question.id}`} value={index} checked={answers[idx]===index} onChange={()=>setAnswers(previous=>previous.map((choice,i)=>i===idx?index:choice))}/>
+      <span className="quiz-option-text">{String.fromCharCode(65+index)}. {option}</span>
+     </label>)}
+    </fieldset>
     <div className="quiz-controls">
-     <button className="button outline" disabled={idx===0} onClick={()=>setIdx(idx-1)}>← Trước</button>
-     <button className={`button ${flag.includes(idx)?'soft':'outline'}`} aria-pressed={flag.includes(idx)} onClick={()=>setFlag(previous=>previous.includes(idx)?previous.filter(i=>i!==idx):[...previous,idx])}>⚑ Đánh dấu</button>
-     <button className="button primary" onClick={()=>idx<attempt.questions.length-1?setIdx(idx+1):setConfirm(true)}>{idx===attempt.questions.length-1?'Hoàn tất':'Tiếp theo →'}</button>
+     <div className="quiz-step-controls">
+      <button className="button outline" disabled={idx===0} onClick={()=>goToQuestion(idx-1)}>← Trước</button>
+      <button className="button primary" onClick={event=>idx<attempt.questions.length-1?goToQuestion(idx+1):openConfirm(event.currentTarget)}>{idx===attempt.questions.length-1?'Hoàn tất':'Tiếp theo →'}</button>
+     </div>
+     <button className={`button quiz-flag-button ${flag.includes(idx)?'soft':'outline'}`} aria-pressed={flag.includes(idx)} onClick={()=>setFlag(previous=>previous.includes(idx)?previous.filter(i=>i!==idx):[...previous,idx])}><Flag size={16} aria-hidden="true"/>{flag.includes(idx)?'Đã đánh dấu':'Đánh dấu xem lại'}</button>
     </div>
    </article>
-   <aside className="question-nav"><b>Điều hướng câu hỏi</b><div className="qmap">{attempt.questions.map((item,index)=><button key={item.id} aria-label={`Câu ${index+1}${answers[index]!==null?', đã trả lời':', chưa trả lời'}${flag.includes(index)?', đã đánh dấu':''}`} aria-current={idx===index?'step':undefined} className={`${idx===index?'current':''} ${answers[index]!==null?'answered':''} ${flag.includes(index)?'flagged':''}`} onClick={()=>setIdx(index)}>{index+1}</button>)}</div><small>{answered} đã trả lời · {attempt.questions.length-answered} chưa trả lời</small><p><span className="flag-dot"/> Đánh dấu xem lại</p></aside>
+   <aside className="question-nav quiz-desktop-nav" aria-labelledby="question-nav-title"><h2 id="question-nav-title">Danh sách câu hỏi</h2><p>{answered}/{attempt.questions.length} câu đã trả lời</p><QuizQuestionMap attempt={attempt} current={idx} answers={answers} flagged={flag} onSelect={goToQuestion}/><p className="question-map-legend"><Flag size={14} aria-hidden="true"/> Đã đánh dấu để xem lại</p></aside>
   </div>
-  {confirm&&<div className="modal-backdrop"><div className="modal" role="dialog" aria-modal="true" aria-labelledby="quiz-submit-title">
+  {listOpen&&<ModalDialog titleId="question-list-title" returnFocus={dialogReturnFocus} onClose={()=>setListOpen(false)} className="question-list-dialog">
+   <button className="modal-close" aria-label="Đóng danh sách câu hỏi" onClick={()=>setListOpen(false)}><X aria-hidden="true"/></button>
+   <h2 id="question-list-title">Danh sách câu hỏi</h2><p>{answered} đã trả lời · {skipped} chưa trả lời</p>
+   <QuizQuestionMap attempt={attempt} current={idx} answers={answers} flagged={flag} onSelect={goToQuestion}/>
+   <p className="question-map-legend"><Flag size={14} aria-hidden="true"/> Đã đánh dấu để xem lại</p>
+   <button className="button outline" data-dialog-initial-focus onClick={()=>setListOpen(false)}>Tiếp tục làm</button>
+  </ModalDialog>}
+  {confirm&&<ModalDialog titleId="quiz-submit-title" descriptionId="quiz-submit-description" returnFocus={dialogReturnFocus} onClose={()=>setConfirm(false)}>
    <button className="modal-close" aria-label="Đóng xác nhận nộp bài" onClick={()=>setConfirm(false)}><X aria-hidden="true"/></button><span className="stat-icon lilac"><CircleHelp aria-hidden="true"/></span>
-   <h2 id="quiz-submit-title">Nộp bài kiểm tra?</h2><p>Bạn đã trả lời {answered}/{attempt.questions.length} câu. {attempt.questions.length-answered>0?`${attempt.questions.length-answered} câu chưa trả lời sẽ được ghi là bỏ qua. `:''}Sau khi nộp, bạn sẽ xem được đáp án và giải thích.</p>
-   <div className="modal-actions"><button className="button outline" autoFocus onClick={()=>setConfirm(false)}>Tiếp tục làm</button><button className="button primary" onClick={finish}>Nộp bài</button></div>
-  </div></div>}
- </>;
+   <h2 id="quiz-submit-title">Nộp bài kiểm tra?</h2>
+   <div id="quiz-submit-description"><p>Đã trả lời: <b>{answered}/{attempt.questions.length}</b> câu.<br/>Bỏ qua: <b>{skipped}</b> câu chưa trả lời.</p><p>Sau khi nộp, bạn sẽ xem được đáp án và giải thích.</p></div>
+   <div className="modal-actions"><button className="button outline" data-dialog-initial-focus onClick={()=>setConfirm(false)}>Tiếp tục làm</button><button className="button primary" onClick={finish}>Nộp bài</button></div>
+  </ModalDialog>}
+ </div>;
 }
 
-function MockPage({prefs,update}:{prefs:Prefs;update:(p:Partial<Prefs>)=>void}){const [section,setSection]=useState('Toàn bài');const [examSection,setExamSection]=useState('Kiến thức ngôn ngữ');const [started,setStarted]=useState(false);const [seconds,setSeconds]=useState(35*60);const [done,setDone]=useState(false);const [mockChoice,setMockChoice]=useState<number|null>(null);const [mockScore,setMockScore]=useState(0);const activeSection=section==='Toàn bài'?examSection:section;const mockQuestion=activeSection==='Nghe hiểu'?questions[4]:activeSection==='Đọc hiểu'?questions[5]:questions[0];useEffect(()=>{if(!started||done)return;const timer=window.setInterval(()=>setSeconds(s=>Math.max(0,s-1)),1000);return()=>window.clearInterval(timer)},[started,done]);useEffect(()=>{if(started&&!done&&seconds===0){const result=mockChoice===mockQuestion.answer?1:0;setMockScore(result);setDone(true);update({history:[...prefs.history,result]})}},[started,done,seconds,mockChoice,mockQuestion,prefs.history,update]);const mins=String(Math.floor(seconds/60)).padStart(2,'0');const sec=String(seconds%60).padStart(2,'0');return <><Heading eyebrow="MÔ PHỎNG JLPT" title="Thi thử JLPT" sub="Luyện tập với đề mô phỏng và xem kết quả theo từng phần."/><div className="mock-banner"><GraduationCap size={28}/><div><b>Mô phỏng để luyện tập</b><p>Kết quả phản ánh số câu đúng trong đề này và không dự đoán điểm thi JLPT chính thức.</p></div></div>{!started?<div className="mock-config"><h2>Chọn hình thức thi</h2><div className="mock-modes"><button className={section==='Toàn bài'?'active':''} onClick={()=>setSection('Toàn bài')}><span>✦</span><b>Toàn bài</b><small>Làm lần lượt 3 phần thi</small></button>{['Kiến thức ngôn ngữ','Đọc hiểu','Nghe hiểu'].map((s,i)=><button key={s} className={section===s?'active':''} onClick={()=>setSection(s)}><span>{['文','読','聴'][i]}</span><b>{s}</b><small>{['Từ vựng · Ngữ pháp · Kanji','Đọc đoạn văn và trả lời','Nghe hội thoại mẫu'][i]}</small></button>)}</div><div className="mock-config-bottom"><label>Cấp độ<select value={prefs.level} onChange={e=>update({level:e.target.value})}>{['N5','N4'].map(x=><option>{x}</option>)}</select></label><span>Thời gian ước tính <b>{section==='Toàn bài'?'105':'35'} phút</b></span><button className="button primary" onClick={()=>{setStarted(true);setDone(false);setMockChoice(null);setExamSection(section==='Toàn bài'?'Kiến thức ngôn ngữ':section);setSeconds(section==='Toàn bài'?105*60:35*60)}}>Bắt đầu phần thi <ChevronRight size={15}/></button></div></div>:done?<><Heading eyebrow="KẾT QUẢ MÔ PHỎNG" title="Bạn đã hoàn thành phần thi" sub={`${section} · ${prefs.level}`}/><div className="result-grid"><div className="stat-card"><small>Số câu đúng</small><strong>{mockScore} / 1</strong></div><div className="stat-card"><small>Độ chính xác</small><strong>{mockScore*100}%</strong></div><div className="stat-card"><small>Điểm thô</small><strong>{mockScore}</strong></div></div><p className="disclaimer">Kết quả luyện tập dựa trên số câu trả lời đúng, không phải điểm quy đổi hoặc kết quả dự đoán chính thức của JLPT.</p><button className="button primary" onClick={()=>setStarted(false)}>Quay lại</button></>:<div className="mock-test exam-workspace"><div className="mock-test-head"><span>{section} · {prefs.level}</span><span className="timer"><Clock3 size={16}/>{mins}:{sec}</span></div><div className="mock-sections">{(section==='Toàn bài'?['Kiến thức ngôn ngữ','Đọc hiểu','Nghe hiểu']:[section]).map((s,i)=><button key={s} className={activeSection===s?'active':''} onClick={()=>setExamSection(s)}>{section==='Toàn bài'?`${i+1}. `:''}{s}</button>)}</div><h2>Hướng dẫn trước khi làm bài</h2><p>Đọc kỹ câu hỏi, chọn một đáp án phù hợp nhất. Bạn có thể điều hướng giữa các câu trong phần thi.</p><div className="mock-question"><span className="pill">Câu 1 · N5</span><h3>{mockQuestion.prompt}</h3>{mockQuestion.options.map((option,i)=><label key={i} className="mock-answer"><input type="radio" name="mock" checked={mockChoice===i} onChange={()=>setMockChoice(i)}/>{option}</label>)}</div><div className="mock-footer"><small>Thời gian còn lại {mins}:{sec}</small><button className="button primary" onClick={()=>{const result=mockChoice===mockQuestion.answer?1:0;setMockScore(result);setDone(true);update({history:[...prefs.history,result]})}}>Nộp phần thi <ChevronRight size={16}/></button></div></div>}</>}
 function ProgressPage({prefs}:{prefs:Prefs}) {
  const latest=prefs.quizResults.at(-1);
  const total=prefs.history.length+prefs.quizResults.length;

@@ -1,0 +1,101 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { RotateCcw } from 'lucide-react';
+import { lessons, questions } from './data';
+import { quizReview, quizScore, type QuizResult } from './quiz';
+
+function resultTitle(result: QuizResult) {
+  return result.type === 'lesson'
+    ? `Luyện bài: ${lessons.find(lesson => lesson.id === result.lessonId)?.title ?? 'Bài học đã lưu'}`
+    : 'Bài kiểm tra tự chọn';
+}
+
+function resultTime(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null
+    : date.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+export function QuizHistory({ results, legacy }: { results: QuizResult[]; legacy: number[] }) {
+  if (!results.length && !legacy.length) return <div className="empty-state">Chưa có kết quả nào. Hãy thử bài kiểm tra đầu tiên!</div>;
+  return <ul className="history-list quiz-history-list">
+    {results.slice().reverse().map(result => {
+      const score = quizScore(result);
+      const time = resultTime(result.submittedAt);
+      const complete = quizReview(result, questions) !== null;
+      return <li className="quiz-history-row" key={result.id} data-result-id={result.id}>
+        <div className="quiz-history-copy"><h3>{resultTitle(result)}</h3><p>{score.label} · {result.level}</p>
+          {time && <time dateTime={result.submittedAt}>{time}</time>}
+          {score.percentage === null && <p className="quiz-history-note">Chưa có tổng số câu hợp lệ để tính tỷ lệ.</p>}
+        </div>
+        <div className="quiz-history-actions">
+          {score.percentage !== null && <span className="score-tag" aria-label={`Tỷ lệ đúng ${score.percentage}%`}>{score.percentage}%</span>}
+          <Link className="button outline" to={`/quiz/results/${encodeURIComponent(result.id)}`}>{complete ? 'Xem chi tiết' : 'Xem tóm tắt'}</Link>
+        </div>
+      </li>;
+    })}
+    {legacy.slice().reverse().map((correctCount, index) => <li className="quiz-history-row" key={`legacy-${index}`}>
+      <div className="quiz-history-copy"><h3>Kết quả đã lưu trước đây / thi thử</h3><p>{quizScore({ correctCount }).label}</p><p className="quiz-history-note">Chưa lưu tổng số câu và lựa chọn từng câu.</p></div>
+    </li>)}
+  </ul>;
+}
+
+export function QuizResultPage({ results }: { results: QuizResult[] }) {
+  const { resultId } = useParams();
+  const navigate = useNavigate();
+  const result = results.find(item => item.id === resultId);
+  if (!result) return <div className="empty-state"><h1>Không tìm thấy kết quả</h1><p>Lượt luyện này không còn trong lịch sử trên thiết bị.</p><Link className="button primary" to="/quiz">Về Kiểm tra</Link></div>;
+  return <QuizResultView key={result.id} result={result} onRetry={() => navigate(`/quiz?retry=${encodeURIComponent(result.id)}`)}/>;
+}
+
+export function QuizResultView({ result, onRetry }: { result: QuizResult; onRetry: () => void }) {
+  const [filter, setFilter] = useState<'all' | 'incorrect' | 'skipped'>('all');
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const score = quizScore(result);
+  const review = quizReview(result, questions);
+  const wrong = review?.filter(item => item.status === 'incorrect').length ?? 0;
+  const skipped = review?.filter(item => item.status === 'skipped').length ?? 0;
+  const visible = review?.filter(item => filter === 'all' || item.status === filter) ?? [];
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+    document.getElementById('main-content')?.focus({ preventScroll: true });
+  }, [result.id]);
+  const reviewWrong = () => {
+    setFilter('incorrect');
+    requestAnimationFrame(() => {
+      reviewHeading.current?.scrollIntoView({ block: 'start' });
+      reviewHeading.current?.focus({ preventScroll: true });
+    });
+  };
+  return <div className="quiz-result-page">
+    <header className="page-heading"><div><span className="eyebrow">{result.type === 'lesson' ? 'LUYỆN THEO BÀI' : 'KIỂM TRA TỰ CHỌN'} · {result.level}</span><h1>Kết quả luyện tập</h1><p>{resultTitle(result)}</p></div></header>
+    <section className="result-banner quiz-result-summary" aria-label="Tóm tắt kết quả">
+      <div className="quiz-result-score"><h2>{score.label}</h2>
+        {review && <dl className="quiz-result-counts"><div><dt>Câu sai</dt><dd>{wrong}</dd></div><div><dt>Bỏ qua</dt><dd>{skipped}</dd></div></dl>}
+      </div>
+      {score.percentage !== null ? <div className="quiz-result-percentage"><strong>{score.percentage}%</strong><span>Tỷ lệ đúng</span></div>
+        : <p className="quiz-result-no-rate">Chưa có tổng số câu hợp lệ để tính tỷ lệ.</p>}
+    </section>
+    <p className="quiz-result-note">Kết quả phục vụ luyện tập, không phải điểm quy đổi hoặc dự đoán kết quả JLPT chính thức.</p>
+    <div className="session-actions result-actions">
+      {wrong > 0 && <button className="button primary" onClick={reviewWrong}>Ôn câu sai ({wrong})</button>}
+      {review && <button className={`button ${wrong ? 'outline' : 'primary'}`} onClick={onRetry}><RotateCcw size={16} aria-hidden="true"/> Làm lại</button>}
+      {result.lessonId && <Link className="button outline" to={`/learn/${encodeURIComponent(result.lessonId)}`}>Về bài học</Link>}
+      <Link className="button outline" to="/quiz">Về Kiểm tra</Link>
+    </div>
+    {review ? <section className="quiz-result-review" aria-labelledby="quiz-review-heading">
+      <div className="section-title"><div><span className="eyebrow">XEM LẠI</span><h2 id="quiz-review-heading" ref={reviewHeading} tabIndex={-1}>Giải thích từng câu</h2></div></div>
+      <div className="review-filters" role="group" aria-label="Lọc câu hỏi">
+        {([{ value: 'all', label: 'Tất cả', count: review.length }, { value: 'incorrect', label: 'Câu sai', count: wrong }, { value: 'skipped', label: 'Bỏ qua', count: skipped }] as const).map(item =>
+          <button key={item.value} className={`button ${filter === item.value ? 'soft' : 'outline'}`} aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}>{item.label} ({item.count})</button>)}
+      </div>
+      <p className="review-filter-count" role="status">Đang hiển thị {visible.length}/{review.length} câu</p>
+      {visible.length ? visible.map(({ question, number, choice, status }) => <article className="answer-review" key={question.id} data-answer-state={status}>
+        <span className={`answer-state ${status === 'correct' ? 'good' : status === 'incorrect' ? 'bad' : 'skipped'}`}>{status === 'correct' ? 'Đúng' : status === 'incorrect' ? 'Sai' : 'Bỏ qua'} · Câu {number}</span>
+        <h3>{question.prompt}</h3>
+        <dl className="answer-choices"><div><dt>Bạn chọn</dt><dd>{choice === null ? 'Chưa trả lời' : `${String.fromCharCode(65 + choice)}. ${question.options[choice]}`}</dd></div><div><dt>Đáp án đúng</dt><dd>{String.fromCharCode(65 + question.answer)}. {question.options[question.answer]}</dd></div></dl>
+        <p className="answer-explanation"><b>Giải thích:</b> {question.explanation}</p>
+      </article>) : <div className="empty-state">{filter === 'incorrect' ? 'Không có câu sai trong lượt luyện này.' : 'Không có câu bỏ qua trong lượt luyện này.'}</div>}
+    </section> : <div className="empty-state result-summary-only"><h2>Chỉ có bản tóm tắt</h2><p>Lượt này chưa có đủ dữ liệu để xác minh lựa chọn và giải thích từng câu. Số câu đúng đã lưu vẫn được giữ lại.</p></div>}
+  </div>;
+}

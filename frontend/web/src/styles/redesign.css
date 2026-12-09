@@ -1526,6 +1526,211 @@ textarea:focus-visible {
   color: var(--color-danger);
 }
 
+.answer-state.skipped {
+  color: var(--color-text-muted);
+}
+
+.result-actions {
+  justify-content: flex-start;
+  margin: 22px 0;
+}
+
+.quiz-lesson-title {
+  margin: 8px 0;
+  color: var(--color-text-muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.quiz-result-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+}
+
+.quiz-result-score h2 {
+  margin: 0;
+  font-size: clamp(22px, 3vw, 28px);
+  line-height: 1.4;
+}
+
+.quiz-result-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin: 14px 0 0;
+  font-size: 15px;
+}
+
+.quiz-result-counts > div {
+  display: flex;
+  gap: 8px;
+}
+
+.quiz-result-counts dt {
+  color: var(--color-text-muted);
+}
+
+.quiz-result-counts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.quiz-result-percentage {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+  color: var(--color-success);
+}
+
+.quiz-result-percentage strong {
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+}
+
+.quiz-result-percentage span,
+.quiz-result-page .quiz-result-note,
+.quiz-result-page .quiz-result-no-rate {
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.quiz-result-note,
+.quiz-result-no-rate,
+.progress-quiz-caption {
+  color: var(--color-text-muted);
+}
+
+.quiz-result-note {
+  margin: 14px 0;
+}
+
+.review-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.review-filters .button {
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.review-filters .button[aria-pressed="true"] {
+  border-color: var(--color-primary);
+}
+
+.review-filter-count {
+  margin: 14px 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+#quiz-review-heading {
+  scroll-margin-top: 90px;
+}
+
+/* Override the older result typography in global.css after its imports. */
+.page-container .quiz-result-page .answer-review h3 {
+  margin: 14px 0 18px;
+  font-family: inherit;
+  font-size: 19px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.quiz-result-page .answer-state {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.answer-choices {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.answer-choices dt {
+  margin-bottom: 3px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.answer-choices dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.quiz-result-page .answer-explanation {
+  margin: 18px 0 0;
+  font-size: 15px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.quiz-history-list {
+  padding: 0;
+  margin: 0 0 20px;
+  list-style: none;
+}
+
+.quiz-history-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+
+.quiz-history-copy {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.quiz-history-copy h3 {
+  margin: 0 0 7px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.quiz-history-copy p,
+.quiz-history-copy time,
+.progress-quiz-caption {
+  margin: 4px 0;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.quiz-history-copy time,
+.quiz-history-note {
+  color: var(--color-text-muted);
+}
+
+.quiz-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.quiz-history-actions .score-tag {
+  padding: 8px 12px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.progress-quiz-caption {
+  margin-bottom: 16px;
+}
+
 .score-tag {
   border-radius: 999px;
   background: #f0ecfb;
@@ -2596,5 +2801,54 @@ textarea:focus-visible {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Adapt the learning workspace to the space left by either sidebar state. */
+.page-container {
+  container: page / inline-size;
+}
+
+.study-feature {
+  container: feature / inline-size;
+}
+
+.quiz-controls {
+  flex-wrap: wrap;
+}
+
+.quiz-controls .button {
+  flex: 1 1 auto;
+}
+
+@container page (max-width: 750px) {
+  .dashboard-spread,
+  .lesson-detail-layout,
+  .quiz-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-aside {
+    position: static;
+    display: block;
+  }
+
+  .question-nav {
+    order: -1;
+  }
+
+  .qmap {
+    grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
+  }
+}
+
+@container feature (max-width: 400px) {
+  .study-feature-content {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .study-character {
+    min-height: 150px;
   }
 }

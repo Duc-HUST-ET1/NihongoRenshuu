@@ -1,0 +1,130 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { lessons, questions } from '../src/data.ts';
+import { answerState, createQuizAttempt, gradeQuiz, quizPercentage, quizReview, quizScore } from '../src/quiz.ts';
+
+test('question IDs, lesson links, options and answer indices are valid', () => {
+  assert.equal(new Set(questions.map(question => question.id)).size, questions.length);
+  for (const question of questions) {
+    assert.ok(question.id);
+    assert.equal(new Set(question.options).size, 4, question.id);
+    assert.ok(Number.isInteger(question.answer) && question.answer >= 0 && question.answer < 4, question.id);
+    assert.ok(question.explanation.trim(), question.id);
+    if (question.lessonId) {
+      const lesson = lessons.find(item => item.id === question.lessonId);
+      assert.ok(lesson, question.id);
+      assert.equal(question.level, lesson.level, question.id);
+      assert.equal(question.skill, lesson.skill, question.id);
+    }
+  }
+});
+
+test('three representative N5 lessons have balanced sets of 3–5 questions', () => {
+  for (const lessonId of ['k1', 'v1', 'g1']) {
+    const selected = questions.filter(question => question.lessonId === lessonId);
+    assert.ok(selected.length >= 3 && selected.length <= 5, lessonId);
+    assert.deepEqual(selected.map(question => question.answer).sort(), [0, 1, 2, 3], lessonId);
+  }
+});
+
+test('an attempt snapshots content and question order independently of source changes', () => {
+  const selected = structuredClone(questions.slice(0, 3));
+  const attempt = createQuizAttempt(selected, { type: 'custom', level: 'Tất cả' });
+  const original = structuredClone(attempt.questions);
+  selected[0].options[0] = 'changed';
+  selected[0].answer = 3;
+  selected.reverse();
+  assert.deepEqual(attempt.questions, original);
+});
+
+test('grading stores ordered IDs, explicit skipped choices and the real denominator', () => {
+  const selected = questions.filter(question => question.lessonId === 'k1');
+  const attempt = createQuizAttempt(selected, { type: 'lesson', lessonId: 'k1', level: 'N5' });
+  const result = gradeQuiz(attempt, [selected[0].answer, (selected[1].answer + 1) % 4, null]);
+  assert.equal(result.id, attempt.id);
+  assert.equal(result.type, 'lesson');
+  assert.equal(result.lessonId, 'k1');
+  assert.equal(result.level, 'N5');
+  assert.equal(result.correctCount, 1);
+  assert.equal(result.totalCount, 4);
+  assert.deepEqual(result.questionIds, selected.map(question => question.id));
+  assert.deepEqual(result.answers.map(answer => answer.selectedOption), [0, 2, null, null]);
+  assert.deepEqual(result.answers.map(answer => answer.questionId), result.questionIds);
+  assert.ok(Date.parse(result.startedAt) <= Date.parse(result.submittedAt));
+  assert.deepEqual(JSON.parse(JSON.stringify(result)).answers, result.answers);
+  assert.equal(answerState(0, 0), 'correct');
+  assert.equal(answerState(1, 0), 'incorrect');
+  assert.equal(answerState(null, 0), 'skipped');
+});
+
+test('retry creates an independent ID and custom quiz uses only its frozen questions', () => {
+  const selected = questions.filter(question => question.level === 'N5' && question.skill === 'Ngữ pháp');
+  const first = createQuizAttempt(selected, { type: 'custom', level: 'N5' });
+  const retry = createQuizAttempt(first.questions, { type: first.type, level: first.level });
+  assert.notEqual(first.id, retry.id);
+  assert.equal(gradeQuiz(first, selected.map(question => question.answer)).correctCount, selected.length);
+  assert.equal(gradeQuiz(retry, []).correctCount, 0);
+  assert.ok(gradeQuiz(retry, []).answers.every(answer => answer.selectedOption === null));
+});
+
+test('percentages share one rounding rule and reject missing or invalid denominators', () => {
+  assert.equal(quizPercentage(1, 4), 25);
+  assert.equal(quizPercentage(1, 6), 17);
+  assert.equal(quizPercentage(2, 3), 67);
+  assert.equal(quizPercentage(0, 4), 0);
+  assert.equal(quizPercentage(4, 4), 100);
+  for (const [correct, total] of [[1, undefined], [0, 0], [1, 0], [1, -1], [1, NaN], [1, Infinity], [5, 4], [-1, 4], [0.5, 4], [1, '4']]) {
+    assert.equal(quizPercentage(correct, total), null);
+  }
+  assert.deepEqual(quizScore({ correctCount: 1 }), { percentage: null, label: '1 câu đúng' });
+  assert.deepEqual(quizScore({ correctCount: 1, totalCount: 4 }), { percentage: 25, label: '1/4 câu đúng' });
+});
+
+function lessonResult(choices) {
+  const selected = questions.filter(question => question.lessonId === 'k1');
+  return gradeQuiz(createQuizAttempt(selected, { type: 'lesson', lessonId: 'k1', level: 'N5' }), choices);
+}
+
+test('review filters distinguish wrong answers from explicitly skipped choices', () => {
+  const review = quizReview(lessonResult([0, 2, null, null]), questions);
+  assert.deepEqual(review.map(item => item.status), ['correct', 'incorrect', 'skipped', 'skipped']);
+  assert.equal(review.filter(item => item.status === 'incorrect').length, 1);
+  assert.equal(review.filter(item => item.status === 'skipped').length, 2);
+  assert.deepEqual(review.map(item => item.number), [1, 2, 3, 4]);
+  assert.ok(quizReview(lessonResult([0, 1, 2, 3]), questions).every(item => item.status === 'correct'));
+  assert.ok(quizReview(lessonResult([]), questions).every(item => item.status === 'skipped'));
+});
+
+test('new results retain review content after serialization and bank changes', () => {
+  const result = JSON.parse(JSON.stringify(lessonResult([0, 2, null, null])));
+  const stored = structuredClone(result.questions);
+  const changedBank = questions.map(question => ({ ...question, answer: (question.answer + 1) % 4 }));
+  assert.deepEqual(quizReview(result, changedBank).map(item => item.question), stored);
+  assert.equal(quizReview(result, []).length, 4);
+});
+
+test('older structured results resolve answer IDs independently of array order', () => {
+  const result = lessonResult([0, 2, null, null]);
+  delete result.questions;
+  result.answers.reverse();
+  assert.deepEqual(quizReview(result, questions).map(item => item.choice), [0, 2, null, null]);
+  assert.equal(quizReview(result, []), null);
+});
+
+test('incomplete or inconsistent details remain summary-only', () => {
+  const original = lessonResult([0, 2, null, null]);
+  for (const alter of [
+    result => { delete result.totalCount; },
+    result => { result.totalCount = 0; },
+    result => { result.answers.pop(); },
+    result => { delete result.answers[2].selectedOption; },
+    result => { result.answers[1].selectedOption = 99; },
+    result => { result.questionIds[1] = result.questionIds[0]; },
+    result => { result.answers[1].questionId = result.answers[0].questionId; },
+    result => { result.correctCount = 2; },
+  ]) {
+    const result = structuredClone(original);
+    alter(result);
+    assert.equal(quizReview(result, questions), null);
+  }
+});

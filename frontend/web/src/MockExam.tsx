@@ -132,7 +132,11 @@ function MockExamSession({ retry, targetLevel, onComplete }: {
   const skipped = attempt.questions.length - answered;
   const time = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
   return <div className="quiz-active mock-exam-page">
-    <div className="quiz-top"><div><span className="eyebrow">THI THỬ · {attempt.level} · {exam.scope === 'all' ? 'TOÀN ĐỀ MẪU' : 'MỘT PHẦN'}</span><h1>{exam.title}</h1></div><div className="mock-exam-actions"><span className="timer" role="timer" aria-label={`Thời gian còn lại ${time}`}><Clock3 size={18} aria-hidden="true"/>{time}</span><button className="button outline" onClick={event => openConfirm(event.currentTarget)}>Nộp bài</button></div></div>
+    <div className="quiz-top"><div><span className="eyebrow">THI THỬ · {attempt.level} · {exam.scope === 'all' ? 'TOÀN ĐỀ MẪU' : 'MỘT PHẦN'}</span><h1>{exam.title}</h1></div></div>
+    <section className="mock-exam-actions mock-exam-toolbar" aria-label="Thời gian và nộp đề">
+      <span className="timer" role="timer" tabIndex={0} aria-live="off" aria-label={`Thời gian còn lại ${time}`}><Clock3 size={18} aria-hidden="true"/><span><span className="mock-timer-label">Còn lại</span><strong>{time}</strong></span></span>
+      <button className="button outline" aria-haspopup="dialog" onClick={event => openConfirm(event.currentTarget)}>Nộp bài</button>
+    </section>
     <nav className="mock-exam-sections" aria-label="Chuyển phần trong lượt">
       {exam.sections.map(item => <button key={item.id} className={`button ${item.id === section.id ? 'soft' : 'outline'}`} aria-current={item.id === section.id ? 'step' : undefined} onClick={() => goTo(attempt.questions.findIndex(q => q.id === item.questionIds[0]))}>{item.title} ({item.questionIds.length})</button>)}
     </nav>

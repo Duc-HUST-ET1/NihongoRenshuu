@@ -1,12 +1,12 @@
 # UI/UX audit — Kotoba learning platform
 
-**Scope:** Phase 1 review of `frontend/web` before redesign. The audit findings reflect the original interface. The shared visual layer has since been updated; rendered pages and keyboard/mobile behavior have not been inspected in a browser.
+**Scope:** Historical review of the original `frontend/web` interface. Findings below describe the pre-redesign UI; the current visual direction and verification status are recorded at the end.
 
 ## Product and implementation snapshot
 
-- Standalone React 19, TypeScript 5.7, Vite 6 and React Router 7 app. Styling is one global CSS file; there is no Tailwind configuration or separate theme package.
+- Standalone React 19, TypeScript 5.7, Vite 6 and React Router 7 app. Styling uses the existing global CSS plus `styles/dashboard.css` and `styles/redesign.css`; there is no Tailwind configuration or component library.
 - `App.tsx` contains the application shell and all route screens. `data.ts` holds N5/N4 lessons and quiz questions. `localStorage` key `kotoba-prototype-v1` persists preferences, review IDs, learned IDs and quiz history.
-- Existing design is already Japanese Modern Hybrid: ivory background, navy ink, indigo action color, terracotta accent, Be Vietnam Pro and Noto Sans JP. Furigana settings and ruby-based learning content are part of the experience.
+- The current visual direction is Japanese editorial learning with pale lavender surfaces, indigo learning actions, coral details, Be Vietnam Pro and Noto Sans JP. Furigana settings and ruby-based learning content remain part of the experience.
 - Skill search results: the broad education result recommends playful clay styling, while the LMS result recommends accessible flat design. The minimalism/Swiss result emphasizes whitespace, grid, typography and essential elements. The specific Japanese elegant font result recommends Noto Serif JP; that conflicts with the project requirement and is intentionally not adopted. The React stack retry returned relevant measured memoization, TypeScript props and lifted-state guidance; no blanket component memoization is proposed.
 
 ## Current interface and UX issues
@@ -53,6 +53,10 @@ Preserve lesson filtering/search and skill query, lesson detail and ruby interac
 6. Create focused review, flashcard, quiz and mock-test workspaces, and clearer progress/results/settings/onboarding layouts.
 7. Retain all route paths, state transitions, data structures and localStorage behavior.
 
-## Verification still required
+## Current redesign verification
 
-Source inspection alone cannot confirm actual layout, contrast, target dimensions, keyboard flow, mobile overflow, or route interactions. No browser automation or screenshot tool was available in this environment. The production build was run after the visual-layer implementation and passed; route interaction and responsive rendering still need browser inspection.
+- Production build and TypeScript check pass.
+- All 14 existing routes were opened at desktop, tablet, and phone widths; an additional 320px pass found and fixed a document-width overflow.
+- Dashboard, lesson detail, narrow-phone mock-test, and quiz-confirmation dialog were inspected in the browser. The suggested lesson and skill links still navigate to their existing routes; the quiz dialog opens and dismisses.
+- Measured text pairs on the Dashboard meet WCAG AA contrast; primary action text measured 7.33:1 and lesson-meaning text on the feature surface measured 6.13:1.
+- Full keyboard and assistive-technology testing on physical devices remains outstanding. The browser still reports pre-existing missing React `key` warnings in `MockPage` and `SettingsPage`; these are unrelated to the styling changes.

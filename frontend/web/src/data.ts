@@ -30,3 +30,7 @@ export const questions:Question[] = [
  {id:'g1-write',lessonId:'g1',prompt:'Điền vào câu:「ここに名前を（　）ください。」',options:['書きます','書いた','書いて','書く'],answer:2,explanation:'書く chuyển sang thể て là 書いて: ここに名前を書いてください — Xin hãy viết tên vào đây.',level:'N5',skill:'Ngữ pháp',topic:'Yêu cầu'},
  {id:'g1-request',lessonId:'g1',prompt:'Chọn câu yêu cầu “Xin hãy viết tên vào đây.”',options:['日本語を勉強します。','日曜日に休みます。','水を一杯ください。','ここに名前を書いてください。'],answer:3,explanation:'ここに là vào đây, 名前 là tên; 書いてください là hãy viết.',level:'N5',skill:'Ngữ pháp',topic:'Yêu cầu'}
 ];
+
+export function questionsForLesson(lessonId: string | undefined): Question[] {
+  return lessonId ? questions.filter(question => question.lessonId === lessonId) : [];
+}

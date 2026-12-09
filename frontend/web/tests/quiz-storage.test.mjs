@@ -1,0 +1,114 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { QUIZ_PREFS_KEY, persistQuizResult } from '../src/quizStorage.ts';
+import { createMockAttempt } from '../src/mock.ts';
+import { gradeQuiz } from '../src/quiz.ts';
+
+function memoryStorage(initial = null) {
+  let raw = initial;
+  let writes = 0;
+  return {
+    getItem(key) { assert.equal(key, QUIZ_PREFS_KEY); return raw; },
+    setItem(key, value) { assert.equal(key, QUIZ_PREFS_KEY); raw = value; writes += 1; },
+    get raw() { return raw; },
+    get writes() { return writes; },
+  };
+}
+
+function result() {
+  const attempt = createMockAttempt('all');
+  return gradeQuiz(attempt, [attempt.questions[0].answer]);
+}
+
+test('saving reads current preferences and preserves results newer than a stale render', () => {
+  const earlier = result();
+  const latest = result();
+  const incoming = result();
+  const fallback = { quizResults: [earlier], level: 'N5', history: [1], learned: ['k1'], fallbackOnly: true };
+  const before = structuredClone(fallback);
+  const storage = memoryStorage(JSON.stringify({ quizResults: [earlier, latest], level: 'N4', history: [1, 3], learned: ['k1', 'v1'], extra: { keep: true } }));
+  const saved = persistQuizResult(storage, fallback, incoming);
+  assert.equal(storage.writes, 1);
+  assert.equal(saved.result, incoming);
+  assert.deepEqual(saved.prefs.quizResults.map(item => item.id), [earlier.id, latest.id, incoming.id]);
+  assert.equal(saved.prefs.level, 'N4');
+  assert.deepEqual(saved.prefs.history, [1, 3]);
+  assert.deepEqual(saved.prefs.learned, ['k1', 'v1']);
+  assert.deepEqual(saved.prefs.extra, { keep: true });
+  assert.equal(saved.prefs.fallbackOnly, true);
+  assert.deepEqual(JSON.parse(storage.raw), saved.prefs);
+  assert.deepEqual(fallback, before);
+});
+
+test('an already saved ID acknowledges the original snapshot without another write', () => {
+  const original = result();
+  const incoming = { ...structuredClone(original), correctCount: 9, submittedAt: '2099-01-01T00:00:00.000Z' };
+  incoming.questions[0].prompt = 'Changed after first submission';
+  const storage = memoryStorage(JSON.stringify({ quizResults: [null, 4, 'unknown', { unrelated: true }, original], history: [2] }));
+  const raw = storage.raw;
+  const saved = persistQuizResult(storage, { quizResults: [], history: [] }, incoming);
+  assert.deepEqual(saved.result, original);
+  assert.equal(saved.result.correctCount, 1);
+  assert.equal(saved.prefs.quizResults.length, 5);
+  assert.deepEqual(saved.prefs.history, [2]);
+  assert.equal(storage.writes, 0);
+  assert.equal(storage.raw, raw);
+});
+
+test('legacy preferences without quizResults retain numeric history and existing fallback results', () => {
+  const earlier = result();
+  const incoming = result();
+  const storage = memoryStorage(JSON.stringify({ history: [0, 3, 1], name: 'An', legacy: 'kept' }));
+  const saved = persistQuizResult(storage, { quizResults: [earlier], history: [], name: 'Minh' }, incoming);
+  assert.deepEqual(saved.prefs.history, [0, 3, 1]);
+  assert.deepEqual(saved.prefs.quizResults.map(item => item.id), [earlier.id, incoming.id]);
+  assert.equal(saved.prefs.name, 'An');
+  assert.equal(saved.prefs.legacy, 'kept');
+  assert.deepEqual(JSON.parse(storage.raw), saved.prefs);
+});
+
+test('a first result can be saved when preferences have no storage entry yet', () => {
+  const storage = memoryStorage();
+  const incoming = result();
+  const fallback = { quizResults: [], history: [2], level: 'N5' };
+  const saved = persistQuizResult(storage, fallback, incoming);
+  assert.deepEqual(saved.prefs.quizResults, [incoming]);
+  assert.deepEqual(saved.prefs.history, [2]);
+  assert.equal(storage.writes, 1);
+  assert.deepEqual(fallback.quizResults, []);
+});
+
+test('read and write failures do not acknowledge success or mutate fallback data', () => {
+  const incoming = result();
+  const fallback = { quizResults: [], history: [3] };
+  const before = structuredClone(fallback);
+  let writes = 0;
+  const readFailure = new Error('Read blocked');
+  assert.throws(() => persistQuizResult({
+    getItem() { throw readFailure; },
+    setItem() { writes += 1; },
+  }, fallback, incoming), error => error === readFailure);
+  assert.equal(writes, 0);
+  const raw = JSON.stringify({ quizResults: [], history: [1] });
+  const writeFailure = new Error('Storage full');
+  const storage = {
+    getItem() { return raw; },
+    setItem() { throw writeFailure; },
+  };
+  assert.throws(() => persistQuizResult(storage, fallback, incoming), error => error === writeFailure);
+  assert.equal(storage.getItem(QUIZ_PREFS_KEY), raw);
+  assert.deepEqual(fallback, before);
+});
+
+test('corrupt preference data is never replaced by a new result', () => {
+  const incoming = result();
+  const fallback = { quizResults: [], history: [3] };
+  const before = structuredClone(fallback);
+  for (const raw of ['{broken', 'null', '[]', 'false', '42', '"text"', '{"quizResults":null}', '{"quizResults":{}}', '{"quizResults":3}']) {
+    const storage = memoryStorage(raw);
+    assert.throws(() => persistQuizResult(storage, fallback, incoming), undefined, raw);
+    assert.equal(storage.writes, 0, raw);
+    assert.equal(storage.raw, raw);
+    assert.deepEqual(fallback, before);
+  }
+});

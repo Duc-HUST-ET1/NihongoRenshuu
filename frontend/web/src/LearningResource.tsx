@@ -1,0 +1,47 @@
+import { useEffect, useState } from 'react';
+import { LearningApiError } from './learningApi';
+
+type ResourceState<T> = { status: 'loading' } | { status: 'ready'; data: T } | { status: 'error'; error: LearningApiError };
+
+export function useLearningResource<T>(load: (signal: AbortSignal) => Promise<T>) {
+  const [state, setState] = useState<ResourceState<T>>({ status: 'loading' });
+  const [request, setRequest] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setState({ status: 'loading' });
+    load(controller.signal).then(data => {
+      if (active) setState({ status: 'ready', data });
+    }).catch(error => {
+      if (!active) return;
+      setState({ status: 'error', error: error instanceof LearningApiError ? error
+        : new LearningApiError('network', 'Không thể tải dữ liệu từ API. Vui lòng thử lại.') });
+    });
+    return () => { active = false; controller.abort(); };
+  }, [load, request]);
+  return {
+    state,
+    retry: () => {
+      setState({ status: 'loading' });
+      setRequest(value => value + 1);
+    },
+  };
+}
+
+export function LearningResourceStatus<T>({ resource, label }: {
+  resource: ReturnType<typeof useLearningResource<T>>;
+  label: string;
+}) {
+  const { state, retry } = resource;
+  if (state.status === 'ready') return null;
+  return <section className="empty-state" aria-label={label} aria-busy={state.status === 'loading'}>
+    {state.status === 'loading' ? <p role="status">Đang tải {label}…</p> : <>
+      <div role="alert">
+        <h2>{state.error.kind === 'not-found' ? 'Không tìm thấy bài học'
+          : state.error.kind === 'contract' ? 'Dữ liệu không hợp lệ' : `Không thể tải ${label}`}</h2>
+        <p>{state.error.message}</p>
+      </div>
+      <button className="button primary" onClick={retry}>Thử lại</button>
+    </>}
+  </section>;
+}

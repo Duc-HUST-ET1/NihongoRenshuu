@@ -28,13 +28,15 @@ Chấm điểm, tạo lượt luyện và lưu lịch sử tiếp tục ở trì
 
 Nguồn chuẩn là [frontend/web/src/data.ts](../../frontend/web/src/data.ts): đủ bài `k1` và đúng bốn câu, không thấy nguồn mâu thuẫn. Không dùng demo ba câu cũ.
 
-Hai màn [LessonPage và QuizSession](../../frontend/web/src/App.tsx) hiện đọc trực tiếp `lessons` và `questionsForLesson()` trong frontend, chưa gọi hai API này:
+Tại thời điểm khảo sát backend, hai màn [LessonPage và QuizSession](../../frontend/web/src/App.tsx) đọc trực tiếp `lessons` và `questionsForLesson()` trong frontend:
 
 - `/learn/k1` lấy nghĩa, cách đọc, ghi nhớ và ví dụ của bài từ `lessons`.
 - `/quiz?lessonId=k1` lấy các câu có `lessonId === 'k1'`, giữ thứ tự trong dữ liệu và chốt nội dung khi bắt đầu lượt.
 - [createQuizAttempt và gradeQuiz](../../frontend/web/src/quiz.ts) giữ snapshot câu hỏi, so sánh chỉ số lựa chọn với `answer`, biểu diễn câu bỏ qua bằng `null` và tạo dữ liệu kết quả để lưu trong trình duyệt.
 
 Contract đề xuất giữ nguyên tên trường và cấu trúc `Lesson` / `Question` đang dùng để thuận tiện cho bước nối dữ liệu API.
+
+**Cập nhật tích hợp:** `/learn/k1` và lượt mới ở `/quiz?lessonId=k1` đã chuyển sang hai API theo contract hiện hành, có kiểm tra dữ liệu, trạng thái tải/lỗi và thử lại riêng từng request. Lượt luyện chốt snapshot khi bắt đầu; kết quả/lịch sử và hành vi làm lại vẫn ở trình duyệt. Đã đối chiếu HTTP thật với SQLite tạm trước khi viết tích hợp. Cấu hình API/proxy và cách chạy kiểm thử nằm trong [README frontend](../../frontend/web/README.md#learning-api-for-k1).
 
 ## 4. Stack đề xuất
 
@@ -210,4 +212,4 @@ Status: **404 Not Found**. Content-Type: `application/json; charset=utf-8`.
 
 Đã triển khai migration có version, seed trong transaction và hai API truy vấn SQLite. Chạy `npm test` trong `backend/learning-service`: **9/9 test qua**, gồm HTTP trên DB tạm, payload khớp JSON mẫu, đủ bốn câu theo thứ tự, 404 ở cả hai route, seed chạy lại không trùng, ràng buộc dữ liệu, rollback khi seed lỗi và CLI migrate → seed → serve → đóng server. Test cũng xác minh HTTP phản ánh nội dung thực tế trong DB. DB local đã được migrate và seed hai lần: một bài, bốn câu; `PRAGMA integrity_check` trả `ok`, không có vi phạm khóa ngoại.
 
-Frontend vẫn đọc dữ liệu mẫu hiện có; chưa kiểm thử luồng UI lấy dữ liệu qua API vì bước tích hợp frontend nằm ngoài mốc backend này.
+Tại thời điểm bàn giao backend, frontend vẫn đọc dữ liệu mẫu và luồng UI qua API chưa được kiểm thử. Bước tích hợp tiếp theo đã nối hai màn k1, xác minh HTTP thật trên SQLite tạm, chạy build, tám test API client và 20 tình huống browser trên bản build qua Vite preview, gồm luồng API → học → bốn câu luyện → kết quả → lịch sử local/làm lại. Các ca tải chậm, thử lại riêng từng endpoint, 404 chuẩn, lỗi mạng/HTTP, dữ liệu sai và phản hồi đến muộn đều được kiểm thử. Chưa xác minh môi trường production/reverse proxy hoặc thiết bị điện thoại thật.

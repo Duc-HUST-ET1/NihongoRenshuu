@@ -11,7 +11,7 @@ Backend đọc nội dung cho bài N5 **日 — Mặt trời, ngày (`k1`)**, d�
 
 Contract và JSON mẫu: [shared/api-contracts/learning-k1](../../shared/api-contracts/learning-k1/README.md).
 
-Chỉ seed bài `k1` và bốn câu hiện có trong `frontend/web/src/data.ts`, không dùng demo ba câu cũ. Tạo lượt luyện, chấm điểm, snapshot và lịch sử tiếp tục ở trình duyệt. Hai màn `/learn/k1` và `/quiz?lessonId=k1` hiện vẫn lấy dữ liệu mẫu trong frontend; việc nối chúng sang fetch API là bước tích hợp riêng.
+Chỉ seed bài `k1` và bốn câu hiện có trong `frontend/web/src/data.ts`, không dùng demo ba câu cũ. Hai màn `/learn/k1` và lượt mới ở `/quiz?lessonId=k1` đã đọc hai API này; cấu hình proxy local và kiểm thử nằm trong [README frontend](../../frontend/web/README.md#learning-api-for-k1). Tạo lượt luyện, chấm điểm, snapshot, làm lại kết quả đã lưu và lịch sử tiếp tục ở trình duyệt.
 
 Auth, attempts/chấm điểm/lịch sử trên server, đề thi thử và nội dung khác ngoài `k1` nằm ngoài mốc này. Learning Service sở hữu DB riêng; service khác và API Gateway không truy cập trực tiếp DB này.
 

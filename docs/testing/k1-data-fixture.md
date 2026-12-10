@@ -1,5 +1,7 @@
 # Dữ liệu gốc và fixture `k1`
 
+> Ghi chép lịch sử của bước fixture trước khi có backend. Hiện Learning Service và hai màn k1 đã được nối API; xem [contract hiện hành](../../shared/api-contracts/learning-k1/README.md) và [hướng dẫn tích hợp/kiểm thử frontend](../../frontend/web/README.md#learning-api-for-k1). Các giới hạn bên dưới mô tả thời điểm khảo sát fixture, không phải trạng thái hiện tại.
+
 Kiểm tra working tree local ngày 2026-12-10, HEAD `1e0e96fa144018dff6d6b37b77e0ba06b58cd6a9`. Theo phạm vi công việc, tạm coi checklist giao diện `k1` đã đạt; lần này kiểm tra dữ liệu và fixture, không chạy lại checklist trình duyệt.
 
 Nguồn chuẩn đang phục vụ hai màn là [frontend/web/src/data.ts](../../frontend/web/src/data.ts): một bài `k1`, hai ví dụ và đúng bốn câu có `lessonId === 'k1'`. [LessonPage và QuizSession](../../frontend/web/src/App.tsx) lần lượt đọc `lessons` và `questionsForLesson()` từ file này, giữ thứ tự mảng khi tạo lượt luyện.

@@ -1,0 +1,296 @@
+// Requires the Learning API, Vite dev/preview, and a headless Chrome/Brave CDP port.
+// Run: node tests/learning-k1.e2e.mjs (see README for the three local processes).
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+
+const base = process.env.WEB_TEST_URL || 'http://127.0.0.1:5176';
+const cdp = process.env.BROWSER_CDP_URL || 'http://127.0.0.1:9230';
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+class Connection {
+  seq = 0;
+  pending = new Map();
+  exceptions = [];
+  static async open(url) {
+    const connection = new Connection();
+    connection.ws = new WebSocket(url);
+    await new Promise((resolve, reject) => {
+      connection.ws.addEventListener('open', resolve, { once: true });
+      connection.ws.addEventListener('error', reject, { once: true });
+    });
+    connection.ws.addEventListener('message', event => {
+      const message = JSON.parse(event.data);
+      if (message.method === 'Runtime.exceptionThrown') connection.exceptions.push(message.params);
+      const pending = connection.pending.get(message.id);
+      if (!pending) return;
+      connection.pending.delete(message.id);
+      if (message.error) pending.reject(new Error(JSON.stringify(message.error)));
+      else pending.resolve(message.result);
+    });
+    return connection;
+  }
+  send(method, params = {}) {
+    const id = ++this.seq;
+    const promise = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+    this.ws.send(JSON.stringify({ id, method, params }));
+    return promise;
+  }
+  async evaluate(expression) {
+    const response = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (response.exceptionDetails) throw new Error(JSON.stringify(response.exceptionDetails));
+    return response.result.value;
+  }
+  async wait(expression) {
+    for (let i = 0; i < 600; i++) {
+      if (await this.evaluate(expression)) return;
+      await pause(50);
+    }
+    throw new Error(`Timed out: ${expression}\n${await this.evaluate('document.body.innerText')}`);
+  }
+  async click(selector) {
+    await this.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  }
+  async go(path, rules = {}) {
+    if (this.scriptId) await this.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: this.scriptId });
+    // Successful requests use the real API. Faults/delays are explicit test-only
+    // injection; ignoreAbort simulates transports that still resolve after exit.
+    const injection = `(() => {
+      const original = window.fetch.bind(window);
+      const test = window.__learningTest = {rules: ${JSON.stringify(rules)}, calls: []};
+      window.fetch = async (input, init) => {
+        const path = new URL(String(input), location.href).pathname;
+        if (!path.startsWith('/api/lessons/k1')) return original(input, init);
+        const resource = path.endsWith('/questions') ? 'questions' : 'lesson';
+        const rule = {...test.rules[resource]};
+        test.calls.push({path, resource});
+        if (rule.delay) await new Promise(resolve => setTimeout(resolve, rule.delay));
+        if (rule.network) throw new TypeError('Test connection failure');
+        if (rule.status) return new Response(rule.raw ?? JSON.stringify(rule.body), {
+          status: rule.status, headers: {'Content-Type': rule.contentType || 'application/json'}
+        });
+        const response = await original(input, rule.ignoreAbort ? {...init, signal: undefined} : init);
+        if (!rule.patch && !rule.truncate) return response;
+        let body = await response.json();
+        if (rule.truncate) body = body.slice(0, 3);
+        if (rule.patch) Object.assign(Array.isArray(body) ? body[0] : body, rule.patch);
+        return new Response(JSON.stringify(body), {status: response.status, headers: {'Content-Type': 'application/json'}});
+      };
+    })();`;
+    const { identifier } = await this.send('Page.addScriptToEvaluateOnNewDocument', { source: injection });
+    this.scriptId = identifier;
+    await this.evaluate(`document.documentElement.dataset.learningLeaving='yes'`);
+    await this.send('Page.navigate', { url: `${base}${path}` });
+    await this.wait(`!document.documentElement.dataset.learningLeaving && location.pathname===${JSON.stringify(path.split('?')[0])} && !!document.querySelector('.page-container')`);
+  }
+  async screenshot(name) {
+    const result = await this.send('Page.captureScreenshot', { format: 'png' });
+    const path = `/tmp/learning-k1-${name}.png`;
+    await writeFile(path, Buffer.from(result.data, 'base64'));
+    return path;
+  }
+}
+
+const browser = await Connection.open((await (await fetch(`${cdp}/json/version`)).json()).webSocketDebuggerUrl);
+const { browserContextId } = await browser.send('Target.createBrowserContext');
+const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank', browserContextId });
+const tab = (await (await fetch(`${cdp}/json/list`)).json()).find(item => item.id === targetId);
+const page = await Connection.open(tab.webSocketDebuggerUrl);
+await page.send('Page.enable');
+await page.send('Runtime.enable');
+await page.send('Network.enable');
+await page.send('Network.setCacheDisabled', { cacheDisabled: true });
+// These content/interaction checks should not wait for an external font service.
+await page.send('Network.setBlockedURLs', { urls: ['*://fonts.googleapis.com/*', '*://fonts.gstatic.com/*'] });
+await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+const observe = expression => page.evaluate(expression);
+const historyCount = () => observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')||'{}').quizResults?.length||0`);
+const calls = () => observe(`window.__learningTest.calls.reduce((sum, call) => ({...sum, [call.resource]: (sum[call.resource]||0)+1}), {})`);
+const readyQuiz = () => page.wait(`!!document.querySelector('.quiz-answer-options')`);
+const alert = () => page.wait(`!!document.querySelector('[role=alert]')`);
+const retryResource = resource => page.click(`section[aria-label="${resource === 'lesson' ? 'bài học' : 'câu hỏi'} k1"] button`);
+const cases = [];
+const passed = name => { cases.push(name); console.log(`PASS ${name}`); };
+try {
+  // Real SQLite -> HTTP -> Vite proxy -> lesson -> four questions -> local result.
+  await page.go('/library?q=%E6%97%A5&level=N5&skill=Kanji');
+  const libraryUrl = await observe('location.pathname+location.search');
+  await page.click('.lesson-card button[aria-label="Bắt đầu bài 日 — Mặt trời, ngày"]');
+  await page.wait(`!!document.querySelector('.detail-panel')`);
+  assert.match(await observe(`document.querySelector('.detail-panel').innerText`), /日本語を勉強します。/);
+  assert.equal((await calls()).lesson >= 1, true);
+  await page.click('.detail-japanese');
+  assert.equal(await observe(`document.querySelectorAll('.detail-panel rt').length`), 3);
+  await page.click('.detail-panel > .button.primary');
+  await page.click('.practice-callout button');
+  await readyQuiz();
+  assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 4);
+  const attemptName = await observe(`document.querySelector('.quiz-answer-options input').name`);
+  await page.click('.quiz-answer-options input[value="0"]');
+  await page.click('.quiz-step-controls .primary');
+  await page.click('.quiz-answer-options input[value="0"]');
+  await page.click('.quiz-step-controls .primary');
+  await page.click('.quiz-step-controls .primary');
+  await page.click('.quiz-answer-options input[value="3"]');
+  // Re-renders, focus/visibility events and preferences must not reload a session.
+  const before = await calls();
+  await observe(`window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));document.querySelector('.target-level-control select').value='N4';document.querySelector('.target-level-control select').dispatchEvent(new Event('change',{bubbles:true}))`);
+  await page.click('.quiz-desktop-nav .qmap button');
+  assert.equal(await observe(`document.querySelector('.quiz-answer-options input').name`), attemptName);
+  assert.equal(await observe(`document.querySelector('.quiz-answer-options input:checked').value`), '0');
+  assert.deepEqual(await calls(), before);
+  await page.click('.quiz-top > button');
+  await page.wait(`!!document.querySelector('dialog[open]')`);
+  await observe(`(() => {const button=document.querySelector('dialog .modal-actions .primary');button.click();button.click()})()`);
+  await page.wait(`!!document.querySelector('.quiz-result-score')`);
+  assert.equal(await observe(`document.querySelector('.quiz-result-score h2').innerText`), '2/4 câu đúng');
+  assert.equal(await historyCount(), 1);
+  const result = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults[0]`);
+  assert.deepEqual(result.questionIds, ['k1-meaning', 'k1-reading', 'k1-sunday', 'k1-example']);
+  assert.deepEqual(result.answers.map(item => item.selectedOption), [0, 0, null, 3]);
+  assert.equal(await observe(`document.querySelectorAll('.answer-explanation').length`), 4);
+  await page.click('.result-actions a[href="/learn/k1"]');
+  await page.wait(`!!document.querySelector('.detail-panel')`);
+  await page.click('.back-link');
+  await page.wait(`location.pathname==='/library'`);
+  assert.equal(await observe('location.pathname+location.search'), libraryUrl);
+  await page.go('/progress');
+  assert.equal(await observe(`document.querySelectorAll('.quiz-history-row').length`), 1);
+  await page.click('.quiz-history-row a');
+  await page.wait(`!!document.querySelector('.quiz-result-score')`);
+  // Reloaded results and retry use the saved snapshot while the API is offline.
+  await page.go(`/quiz/results/${result.id}`, { lesson: { network: true }, questions: { network: true } });
+  await page.wait(`!!document.querySelector('.quiz-result-score')`);
+  await page.click('.result-actions button:nth-child(2)');
+  await readyQuiz();
+  assert.deepEqual(await calls(), {});
+  assert.notEqual(await observe(`document.querySelector('.quiz-answer-options input').name`), attemptName);
+  for (let i = 1; i <= 4; i++) {
+    await page.click(`.quiz-desktop-nav .qmap button:nth-child(${i})`);
+    assert.equal(await observe(`document.querySelectorAll('.quiz-answer-options input:checked').length`), 0);
+  }
+  assert.equal(await historyCount(), 1);
+  passed('real API flow, 4 ordered questions, snapshot, score/explanations/history, double submit, filters and offline retry');
+
+  for (const resource of ['lesson', 'questions']) {
+    await page.go('/quiz?lessonId=k1', { [resource]: { delay: 1000 } });
+    await page.wait(`!!document.querySelector('[role=status]')`);
+    assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+    assert.equal(await historyCount(), 1);
+    await readyQuiz();
+    passed(`slow ${resource} waits before creating the session`);
+
+    await page.go('/quiz?lessonId=k1', { [resource]: { status: 503, raw: '<html>Unavailable</html>', contentType: 'text/html' } });
+    await alert();
+    assert.match(await observe(`document.querySelector('[role=alert]').innerText`), /HTTP 503/);
+    // Wait for the other successful resource so retry can only affect the failure.
+    await page.wait(`document.querySelectorAll('[role=status]').length===0`);
+    const failedCalls = await calls();
+    await observe(`window.__learningTest.rules={}`);
+    await retryResource(resource);
+    await readyQuiz();
+    assert.deepEqual(await calls(), { ...failedCalls, [resource]: failedCalls[resource] + 1 });
+    passed(`${resource} HTTP error retries only its endpoint`);
+
+    await page.go('/quiz?lessonId=k1', { [resource]: { status: 404, body: { error: { code: 'LESSON_NOT_FOUND', message: 'Không tìm thấy bài học.', lessonId: 'k1' } } } });
+    await alert();
+    assert.match(await observe(`document.querySelector('[role=alert]').innerText`), /Không tìm thấy bài/);
+    assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+    passed(`${resource} explicit missing k1 never falls back to mock`);
+  }
+
+  for (const [name, rules, message] of [
+    ['lesson network error', { lesson: { network: true } }, /kết nối/],
+    ['proxy 404 is HTTP error', { lesson: { status: 404, raw: '<html>Not found</html>', contentType: 'text/html' } }, /HTTP 404/],
+    ['invalid JSON', { lesson: { status: 200, raw: '{broken' } }, /không hợp lệ/],
+    ['missing lesson field', { lesson: { patch: { reading: '' } } }, /không hợp lệ/],
+    ['only three questions', { questions: { truncate: true } }, /đúng bốn câu/],
+    ['invalid answer index', { questions: { patch: { answer: 99 } } }, /không hợp lệ/],
+    ['metadata mismatch', { questions: { patch: { topic: 'Khác' } } }, /không khớp/],
+  ]) {
+    await page.go('/quiz?lessonId=k1', rules);
+    await alert();
+    assert.match(await observe(`document.querySelector('[role=alert]').innerText`), message);
+    assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+    assert.equal(await historyCount(), 1);
+    passed(name);
+  }
+
+  // The lesson screen also owns an independent request and retry action.
+  await page.go('/learn/k1', { lesson: { network: true } });
+  await alert();
+  assert.equal(await observe(`!!document.querySelector('.detail-panel')`), false);
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: false });
+  // The existing shell animates its desktop sidebar margin for 180ms.
+  await page.wait(`parseFloat(getComputedStyle(document.querySelector('.main-area')).marginLeft)===0`);
+  assert.equal(await observe(`document.documentElement.scrollWidth<=innerWidth`), true);
+  await page.screenshot('mobile-error');
+  const failed = await calls();
+  await observe(`window.__learningTest.rules={lesson:{delay:500}}`);
+  await retryResource('lesson');
+  await page.wait(`!!document.querySelector('[role=status]')`);
+  await page.screenshot('mobile-loading');
+  await page.wait(`!!document.querySelector('.detail-panel')`);
+  assert.equal((await calls()).lesson, failed.lesson + 1);
+  passed('lesson public network error, loading, retry and 375px layout');
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+
+  for (const [name, rule, message] of [
+    ['lesson screen missing k1', { status: 404, body: { error: { code: 'LESSON_NOT_FOUND', message: 'Không tìm thấy bài học.', lessonId: 'k1' } } }, /Không tìm thấy bài/],
+    ['lesson screen invalid examples', { patch: { examples: [] } }, /không hợp lệ/],
+  ]) {
+    await page.go('/learn/k1', { lesson: rule });
+    await alert();
+    assert.match(await observe(`document.querySelector('[role=alert]').innerText`), message);
+    assert.equal(await observe(`!!document.querySelector('.detail-panel')`), false);
+    passed(name);
+  }
+
+  await page.go('/learn/k1', { lesson: { delay: 1300, ignoreAbort: true, patch: { title: 'STALE RESPONSE' } } });
+  await page.wait(`!!document.querySelector('[role=status]')`);
+  await page.click('.sidebar a[href="/library"]');
+  await page.wait(`location.pathname==='/library'&&!!document.querySelector('#library-level')`);
+  await observe(`document.querySelector('#library-level').value='N5';document.querySelector('#library-level').dispatchEvent(new Event('change',{bubbles:true}))`);
+  await page.wait(`!!document.querySelector('.lesson-card button[aria-label="Bắt đầu bài 日 — Mặt trời, ngày"]')`);
+  await observe(`window.__learningTest.rules={}`);
+  await page.click('.lesson-card button[aria-label="Bắt đầu bài 日 — Mặt trời, ngày"]');
+  await page.wait(`!!document.querySelector('.detail-panel')`);
+  await pause(1500);
+  assert.equal(await observe(`document.querySelector('.page-heading h1').innerText`), '日 — Mặt trời, ngày');
+  assert.equal(await historyCount(), 1);
+  passed('late lesson responses after leave/re-entry cannot overwrite the new screen');
+
+  await page.go('/quiz?lessonId=k1', { questions: { delay: 1000, ignoreAbort: true } });
+  await page.wait(`!!document.querySelector('[role=status]')`);
+  await page.click('.sidebar a[href="/quiz"]');
+  await page.wait(`!!document.querySelector('.quiz-setup')`);
+  await pause(1200);
+  assert.equal(await observe(`!!document.querySelector('.quiz-setup')`), true);
+  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  assert.equal(await historyCount(), 1);
+  passed('late questions after navigation cannot create a session or history entry');
+
+  await page.go('/learn/k1', { lesson: { patch: { title: '日 — Nội dung API', meaning: 'Nghĩa do API trả về' } } });
+  await page.wait(`!!document.querySelector('.detail-panel')`);
+  assert.equal(await observe(`document.querySelector('.page-heading h1').innerText`), '日 — Nội dung API');
+  assert.match(await observe(`document.querySelector('.detail-panel').innerText`), /Nghĩa do API trả về/);
+  await page.go('/quiz?lessonId=k1', { questions: { patch: { prompt: 'Câu hỏi mới từ API', answer: 1, explanation: 'Giải thích mới từ API' } } });
+  await readyQuiz();
+  assert.equal(await observe(`document.querySelector('#quiz-question-heading').innerText`), 'Câu hỏi mới từ API');
+  await page.click('.quiz-answer-options input[value="1"]');
+  await page.click('.quiz-top > button');
+  await page.wait(`!!document.querySelector('dialog[open]')`);
+  await page.click('dialog .modal-actions .primary');
+  await page.wait(`!!document.querySelector('.quiz-result-score')`);
+  assert.equal(await observe(`document.querySelector('.quiz-result-score h2').innerText`), '1/4 câu đúng');
+  assert.match(await observe(`document.querySelector('.answer-explanation').innerText`), /Giải thích mới từ API/);
+  assert.equal(await historyCount(), 2);
+  passed('lesson content, question prompts, answer keys and explanations come from the API response');
+  assert.deepEqual(page.exceptions, []);
+  console.log(`${cases.length} browser scenarios passed`);
+} catch (error) {
+  console.error(`Screenshot: ${await page.screenshot('failure')}`);
+  throw error;
+} finally {
+  await browser.send('Target.disposeBrowserContext', { browserContextId });
+  page.ws.close();
+  browser.ws.close();
+}

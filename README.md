@@ -25,7 +25,7 @@ The frontend is separated from the backend. The backend contains an API Gateway 
 Each service is intended to build, test, and deploy independently. Services must not access another service's database directly. The frontend uses API contracts and does not import backend internals.
 
 ## Current development phase
-The web frontend is a React, TypeScript, and Vite prototype with local learning state. The [Learning Service](backend/learning-service/README.md) implements two read APIs for the N5 日 (`k1`) lesson and its four practice questions, using Node.js 24, JavaScript ES modules, `node:http`, and SQLite through `node:sqlite`. The [shared API contract](shared/api-contracts/learning-k1/README.md) defines the payloads. Grading and assessment history remain in the browser; connecting the frontend to these APIs is a separate integration step.
+The web frontend is a React, TypeScript, and Vite prototype with local learning state. The [Learning Service](backend/learning-service/README.md) implements two read APIs for the N5 日 (`k1`) lesson and its four practice questions, using Node.js 24, JavaScript ES modules, `node:http`, and SQLite through `node:sqlite`. The [shared API contract](shared/api-contracts/learning-k1/README.md) defines the payloads. `/learn/k1` and new `/quiz?lessonId=k1` sessions use these APIs with runtime validation, loading/error states and retry. Grading, saved snapshots, retrying saved results, and assessment history remain in the browser. Local proxy configuration and integration checks are documented in the [frontend README](frontend/web/README.md#learning-api-for-k1).
 
 Other backend services and infrastructure remain at the skeleton stage. No deployment/container stack or executable CI/CD workflow is selected here.
 

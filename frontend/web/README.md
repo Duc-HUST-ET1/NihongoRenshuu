@@ -1,6 +1,6 @@
 # Kotoba React Prototype
 
-This frontend is a standalone React, TypeScript, and Vite prototype. It uses local mock content and persists learner preferences, review items, progress, and assessment history in `localStorage`. No backend or real authentication is connected.
+This frontend is a React, TypeScript, and Vite prototype. `/learn/k1` and new practice sessions at `/quiz?lessonId=k1` read the N5 日 lesson and its four questions from the Learning API. Other content remains local mock data. Learner preferences, review items, progress, grading, and assessment history stay in `localStorage`; authentication is still a prototype.
 
 ## Run locally
 
@@ -10,6 +10,23 @@ npm run dev
 ```
 
 Create a production build with `npm run build` and serve it with `npm run preview`.
+
+## Learning API for k1
+
+Start the [Learning Service](../../backend/learning-service/README.md) first (Node.js 24, migrate → seed → start). It listens on `http://127.0.0.1:3001` by default. Vite **dev and preview** forward `/api/lessons` to that server, so the browser uses the same origin without requiring CORS on the backend.
+
+There was no API base URL/client configured in the prototype. The integration adds these settings; copy `.env.example` to `.env.local` only if you need to change the defaults, then restart Vite (and rebuild for a production bundle):
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `VITE_LEARNING_API_BASE_URL` | `/api` | Browser prefix; the client appends `/lessons/k1` or `/lessons/k1/questions`. Compiled into the bundle. |
+| `LEARNING_API_TARGET` | `http://127.0.0.1:3001` | Vite dev/preview proxy target; never exposed to the browser. |
+
+A static production host needs a reverse proxy for `/api/lessons` to the Learning Service. An absolute browser base URL requires CORS from the destination; the current service does not provide CORS headers. Vite's proxy is local tooling, not a production deployment configuration.
+
+The client validates the direct JSON bodies against the [published contract](../../shared/api-contracts/learning-k1/README.md), including the complete lesson/two examples and exactly four question IDs in order, their options, explanations, and answer indexes. The quiz waits for both resources; a successful resource is kept when the other fails. Errors distinguish an explicit `LESSON_NOT_FOUND` response from HTTP/network errors and invalid success data. Each failed request has its own **Thử lại** action. Requests time out after 15 seconds and are aborted/ignored on exit. API failures never fall back to local k1 content.
+
+New attempts snapshot the fetched question list once. Saved results and **Làm lại** continue using the existing browser snapshot (including older local results); they do not need a new API call. Library filters and the lesson return destination remain in the existing navigation state.
 
 ## Prototype coverage
 
@@ -35,5 +52,17 @@ With Node.js 22.6+:
 ```sh
 node --experimental-strip-types tests/quiz.test.mjs
 node --experimental-strip-types tests/mock.test.mjs
+node --experimental-strip-types tests/learning-api.test.mjs
+node --experimental-strip-types --test tests/*.test.mjs
 npm run build
 ```
+
+Browser integration tests use only Node.js built-ins and a separate incognito browser context. With the Learning Service running, start these in separate terminals:
+
+```sh
+npm run dev -- --host 127.0.0.1 --port 5176 --strictPort
+brave --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --remote-debugging-port=9230 --user-data-dir=/tmp/kotoba-k1-api-test about:blank
+node tests/learning-k1.e2e.mjs
+```
+
+Use your Chrome/Chromium/Brave executable in the second command. `WEB_TEST_URL` and `BROWSER_CDP_URL` override the test defaults (`http://127.0.0.1:5176`, `http://127.0.0.1:9230`). Successful test requests reach the real API through Vite; explicit fetch fault injection covers slow/error/invalid responses and transports resolving after navigation. The suite checks the four-question flow, local results/history/retry, duplicate submit, library filters, independent request retry, and mobile loading/error layout. It blocks external Google Fonts requests to keep navigation checks independent of that service (screenshots use fallback fonts). Screenshots are written under `/tmp/learning-k1-*.png`.

@@ -25,13 +25,15 @@ The frontend is separated from the backend. The backend contains an API Gateway 
 Each service is intended to build, test, and deploy independently. Services must not access another service's database directly. The frontend uses API contracts and does not import backend internals.
 
 ## Current development phase
-Project skeleton initialization only. No framework, language, database, infrastructure tool, dependency, business logic, schema, migration, container configuration, or executable CI/CD workflow is selected or implemented.
+The web frontend is a React, TypeScript, and Vite prototype with local learning state. The [Learning Service](backend/learning-service/README.md) implements two read APIs for the N5 日 (`k1`) lesson and its four practice questions, using Node.js 24, JavaScript ES modules, `node:http`, and SQLite through `node:sqlite`. The [shared API contract](shared/api-contracts/learning-k1/README.md) defines the payloads. Grading and assessment history remain in the browser; connecting the frontend to these APIs is a separate integration step.
+
+Other backend services and infrastructure remain at the skeleton stage. No deployment/container stack or executable CI/CD workflow is selected here.
 
 ## Pending architecture decisions
-- Frontend and backend languages and frameworks.
-- API protocol, versioning, and contract lifecycle.
+- Technology choices for the other backend services.
+- API versioning and contract lifecycle beyond the scoped k1 read APIs.
 - Inter-service communication patterns and event delivery requirements.
-- Per-service persistence technologies and data ownership details.
+- Persistence technologies for the other services and further data ownership details.
 - Identity, authorization, and session model.
 - Content administration roles and publishing workflow.
 - File and audio storage approach.

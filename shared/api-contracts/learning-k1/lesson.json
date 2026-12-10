@@ -1,0 +1,23 @@
+{
+  "id": "k1",
+  "title": "日 — Mặt trời, ngày",
+  "skill": "Kanji",
+  "level": "N5",
+  "topic": "Thiên nhiên",
+  "japanese": "日",
+  "reading": "にち・ひ",
+  "meaning": "ngày, mặt trời",
+  "detail": "Bộ 日 thường xuất hiện trong từ chỉ thời gian và mặt trời.",
+  "examples": [
+    {
+      "jp": "日本語を勉強します。",
+      "reading": "にほんごをべんきょうします。",
+      "vi": "Tôi học tiếng Nhật."
+    },
+    {
+      "jp": "日曜日に休みます。",
+      "reading": "にちようびにやすみます。",
+      "vi": "Tôi nghỉ vào Chủ nhật."
+    }
+  ]
+}

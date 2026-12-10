@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "LESSON_NOT_FOUND",
+    "message": "Không tìm thấy bài học.",
+    "lessonId": "unknown"
+  }
+}

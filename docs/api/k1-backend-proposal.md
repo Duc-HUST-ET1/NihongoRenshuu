@@ -1,17 +1,17 @@
 # Đề xuất backend và API cho bài N5 日 (`k1`)
 
-**Trạng thái: Đề xuất, chờ Đức duyệt stack và contract.**
+**Trạng thái: Đã được Đức duyệt và triển khai trong working tree local.**
 
-Tài liệu tổng hợp kết quả đọc repo local và phương án cho mốc backend đầu tiên. Chưa triển khai API, tạo DB, migration hoặc seed. Đây chưa phải quyết định kiến trúc đã được phê duyệt.
+Tài liệu lưu lại khảo sát và phương án cho mốc backend đầu tiên. Đức đã chốt Node.js 24, JavaScript ES modules, `node:http`, SQLite qua `node:sqlite`, `node:test` và hai GET bên dưới. Contract hiện hành nằm trong [shared/api-contracts/learning-k1](../../shared/api-contracts/learning-k1/README.md); cách chạy và schema thực tế nằm trong [README Learning Service](../../backend/learning-service/README.md).
 
-## 1. Mốc nguồn và kết quả khảo sát
+## 1. Mốc nguồn và kết quả khảo sát ban đầu
 
 - Nhánh khi khảo sát: `master`.
 - Commit: `1e0e96fa144018dff6d6b37b77e0ba06b58cd6a9`.
 - Working tree sạch khi khảo sát; dữ liệu đối chiếu lấy từ working tree local.
 - [README gốc](../../README.md#current-development-phase) ghi các quyết định công nghệ còn mở.
 - [README backend](../../backend/README.md#preliminary-responsibilities) chưa quy định công nghệ triển khai.
-- Backend hiện chỉ có README và khung thư mục; chưa có dependency, API, schema hay migration.
+- Tại thời điểm khảo sát ban đầu, backend chỉ có README và khung thư mục; chưa có dependency, API, schema hay migration.
 - [Learning Service](../../backend/learning-service/README.md) sở hữu nội dung bài học và câu hỏi. Mỗi service sở hữu DB riêng; service khác và API Gateway không truy cập trực tiếp DB này.
 - Frontend hiện dùng React 19, TypeScript 5.7 và Vite 6. Máy local khi khảo sát có Node.js `v24.22.2` và SQLite tích hợp `3.53.4`.
 
@@ -191,7 +191,7 @@ Status: **404 Not Found**. Content-Type: `application/json; charset=utf-8`.
 
 `error.lessonId` là ID được yêu cầu. Trong mốc chỉ seed `k1`, các ID bài khác chưa có trong DB cũng trả 404.
 
-## 7. Công việc sau khi được duyệt
+## 7. Phạm vi triển khai đã duyệt
 
 1. Ghi nhận stack và contract được duyệt.
 2. Triển khai migration và seed đúng bài `k1`, hai ví dụ và bốn câu từ working tree đã đối chiếu.
@@ -208,4 +208,6 @@ Status: **404 Not Found**. Content-Type: `application/json; charset=utf-8`.
 
 Đã đọc repo, kiểm tra git status, dependency hiện có, dữ liệu `k1`, cách hai màn lấy dữ liệu và logic chấm điểm phía trình duyệt.
 
-Chưa triển khai hoặc kiểm thử API, migration, seed và DB. Payload và schema trong tài liệu là đề xuất để Đức duyệt, chưa phải phản hồi của API đang chạy.
+Đã triển khai migration có version, seed trong transaction và hai API truy vấn SQLite. Chạy `npm test` trong `backend/learning-service`: **9/9 test qua**, gồm HTTP trên DB tạm, payload khớp JSON mẫu, đủ bốn câu theo thứ tự, 404 ở cả hai route, seed chạy lại không trùng, ràng buộc dữ liệu, rollback khi seed lỗi và CLI migrate → seed → serve → đóng server. Test cũng xác minh HTTP phản ánh nội dung thực tế trong DB. DB local đã được migrate và seed hai lần: một bài, bốn câu; `PRAGMA integrity_check` trả `ok`, không có vi phạm khóa ngoại.
+
+Frontend vẫn đọc dữ liệu mẫu hiện có; chưa kiểm thử luồng UI lấy dữ liệu qua API vì bước tích hợp frontend nằm ngoài mốc backend này.

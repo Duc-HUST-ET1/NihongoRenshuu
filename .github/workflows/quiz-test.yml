@@ -9,10 +9,14 @@ jobs:
   quiz-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
         with:
           node-version: '24.x'
+
       - name: Run quiz tests
         working-directory: frontend/web
         run: node --experimental-strip-types --test tests/quiz.test.mjs

@@ -80,6 +80,10 @@ test('percentages share one rounding rule and reject missing or invalid denomina
   assert.deepEqual(quizScore({ correctCount: 1, totalCount: 4 }), { percentage: 25, label: '1/4 câu đúng' });
 });
 
+test('rounds 12.5 percent up to 13', () => {
+  assert.equal(quizPercentage(1, 8), 13);
+});
+
 function lessonResult(choices) {
   const selected = questions.filter(question => question.lessonId === 'k1');
   return gradeQuiz(createQuizAttempt(selected, { type: 'lesson', lessonId: 'k1', level: 'N5' }), choices);

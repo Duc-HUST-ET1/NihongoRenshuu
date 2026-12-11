@@ -66,3 +66,5 @@ node tests/learning-k1.e2e.mjs
 ```
 
 Use your Chrome/Chromium/Brave executable in the second command. `WEB_TEST_URL` and `BROWSER_CDP_URL` override the test defaults (`http://127.0.0.1:5176`, `http://127.0.0.1:9230`). Successful test requests reach the real API through Vite; explicit fetch fault injection covers slow/error/invalid responses and transports resolving after navigation. The suite checks the four-question flow, local results/history/retry, duplicate submit, library filters, independent request retry, and mobile loading/error layout. It blocks external Google Fonts requests to keep navigation checks independent of that service (screenshots use fallback fonts). Screenshots are written under `/tmp/learning-k1-*.png`.
+
+The main journey submits `[0, 1, 0, null]`: two correct answers, one incorrect answer, and one skipped question. It verifies the 2/4 score, 50% result, review filters and explanations, then reloads Progress to confirm the same saved result remains in local history.

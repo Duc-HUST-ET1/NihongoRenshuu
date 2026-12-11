@@ -126,10 +126,11 @@ try {
   const attemptName = await observe(`document.querySelector('.quiz-answer-options input').name`);
   await page.click('.quiz-answer-options input[value="0"]');
   await page.click('.quiz-step-controls .primary');
+  await page.click('.quiz-answer-options input[value="1"]');
+  await page.click('.quiz-step-controls .primary');
   await page.click('.quiz-answer-options input[value="0"]');
   await page.click('.quiz-step-controls .primary');
-  await page.click('.quiz-step-controls .primary');
-  await page.click('.quiz-answer-options input[value="3"]');
+  // Leave the fourth question unanswered.
   // Re-renders, focus/visibility events and preferences must not reload a session.
   const before = await calls();
   await observe(`window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));document.querySelector('.target-level-control select').value='N4';document.querySelector('.target-level-control select').dispatchEvent(new Event('change',{bubbles:true}))`);
@@ -145,8 +146,15 @@ try {
   assert.equal(await historyCount(), 1);
   const result = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults[0]`);
   assert.deepEqual(result.questionIds, ['k1-meaning', 'k1-reading', 'k1-sunday', 'k1-example']);
-  assert.deepEqual(result.answers.map(item => item.selectedOption), [0, 0, null, 3]);
+  assert.deepEqual(result.answers.map(item => item.selectedOption), [0, 1, 0, null]);
   assert.equal(await observe(`document.querySelectorAll('.answer-explanation').length`), 4);
+  assert.equal(await observe(`document.querySelector('.quiz-result-percentage strong').innerText`), '50%');
+  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-review')].map(item=>item.dataset.answerState)`), ['correct', 'correct', 'incorrect', 'skipped']);
+  await page.click('.review-filters button:nth-child(2)');
+  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-review')].map(item=>item.dataset.answerState)`), ['incorrect']);
+  await page.click('.review-filters button:nth-child(3)');
+  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-review')].map(item=>item.dataset.answerState)`), ['skipped']);
+  await page.click('.review-filters button:first-child');
   await page.click('.result-actions a[href="/learn/k1"]');
   await page.wait(`!!document.querySelector('.detail-panel')`);
   await page.click('.back-link');
@@ -154,6 +162,10 @@ try {
   assert.equal(await observe('location.pathname+location.search'), libraryUrl);
   await page.go('/progress');
   assert.equal(await observe(`document.querySelectorAll('.quiz-history-row').length`), 1);
+  await observe(`document.documentElement.dataset.learningLeaving='yes'`);
+  await page.send('Page.reload', { ignoreCache: true });
+  await page.wait(`!document.documentElement.dataset.learningLeaving && document.querySelectorAll('.quiz-history-row').length===1`);
+  assert.equal(await observe(`document.querySelector('.quiz-history-row').dataset.resultId`), result.id);
   await page.click('.quiz-history-row a');
   await page.wait(`!!document.querySelector('.quiz-result-score')`);
   // Reloaded results and retry use the saved snapshot while the API is offline.

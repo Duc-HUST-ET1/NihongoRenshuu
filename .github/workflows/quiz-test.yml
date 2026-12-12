@@ -16,3 +16,14 @@ jobs:
       - name: Run quiz tests
         working-directory: frontend/web
         run: node --experimental-strip-types --test tests/quiz.test.mjs
+      - name: Install frontend dependencies
+        working-directory: frontend/web
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: frontend/web
+        run: npm run build
+
+      - name: Run backend tests
+        working-directory: backend/learning-service
+        run: npm test

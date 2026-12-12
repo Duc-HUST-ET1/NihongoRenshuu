@@ -1,4 +1,4 @@
-name: Quiz test
+name: Run quiz tests on Node.js 24
 
 on: pull_request
 

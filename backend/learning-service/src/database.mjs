@@ -15,6 +15,14 @@ const seedRequirements = new Map([
     topic: 'Đồ ăn',
     exampleCount: 1,
     questionIds: ['v1-reading', 'v1-meaning', 'v1-request', 'v1-complete'],
+    answers: [0, 1, 2, 3],
+  }],
+  ['g1', {
+    skill: 'Ngữ pháp',
+    topic: 'Yêu cầu',
+    exampleCount: 1,
+    questionIds: ['g1-meaning', 'g1-form', 'g1-write', 'g1-request'],
+    answers: [0, 1, 2, 3],
   }],
 ]);
 
@@ -69,7 +77,7 @@ function text(value) {
 function validateSeed(seed) {
   const { lesson, questions } = seed ?? {};
   const requirements = seedRequirements.get(lesson?.id);
-  if (!requirements) throw new Error('Seed must identify a supported lesson (k1 or v1).');
+  if (!requirements) throw new Error('Seed must identify a supported lesson.');
 
   const lessonFields = ['id', 'title', 'skill', 'level', 'topic', 'japanese', 'reading', 'meaning', 'detail'];
   if (!lessonFields.every(field => text(lesson[field]))
@@ -80,7 +88,7 @@ function validateSeed(seed) {
     || !lesson.examples.every(example => example && ['jp', 'reading', 'vi'].every(field => text(example[field])))) {
     throw new Error(`Seed must contain the complete N5 ${lesson.id} lesson and its examples.`);
   }
-  const { questionIds } = requirements;
+  const { questionIds, answers } = requirements;
   if (!Array.isArray(questions) || questions.length !== questionIds.length) {
     throw new Error(`Seed must contain exactly four ${lesson.id} questions.`);
   }
@@ -93,8 +101,8 @@ function validateSeed(seed) {
       || !Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.options.length) {
       throw new Error(`Invalid question, order, options or answer in seed: ${questionIds[index]}.`);
     }
-    if (lesson.id === 'v1' && (question.position !== index + 1 || question.answer !== index)) {
-      throw new Error(`Invalid position or answer in seed: ${question.id}. Expected position ${index + 1} and answer ${index}.`);
+    if (answers && (question.position !== index + 1 || question.answer !== answers[index])) {
+      throw new Error(`Invalid position or answer in seed: ${question.id}. Expected position ${index + 1} and answer ${answers[index]}.`);
     }
   }
 }

@@ -1,6 +1,6 @@
 # Learning Service
 
-Backend đọc nội dung cho hai bài N5 **日 — Mặt trời, ngày (`k1`)** và **水（みず） (`v1`)**, dùng Node.js 24, JavaScript ES modules, `node:http` và SQLite qua `node:sqlite`. Có thể chạy trực tiếp bằng Node.js, không cần cài dependency npm.
+Backend đọc nội dung cho ba bài N5 **日 — Mặt trời, ngày (`k1`)**, **水（みず） (`v1`)** và **〜てください (`g1`)**. Service dùng Node.js 24, JavaScript ES modules, `node:http` và SQLite qua `node:sqlite`. Có thể chạy trực tiếp bằng Node.js, không cần cài dependency npm.
 
 ## Phạm vi
 
@@ -10,12 +10,14 @@ Backend đọc nội dung cho hai bài N5 **日 — Mặt trời, ngày (`k1`)**
 | `GET /api/lessons/k1/questions` | `200`, mảng bốn câu trực tiếp |
 | `GET /api/lessons/v1` | `200`, object bài học trực tiếp |
 | `GET /api/lessons/v1/questions` | `200`, mảng bốn câu trực tiếp |
+| `GET /api/lessons/g1` | `200`, object bài học trực tiếp |
+| `GET /api/lessons/g1/questions` | `200`, mảng bốn câu trực tiếp |
 
-Contract và JSON mẫu cho [`k1`](../../shared/api-contracts/learning-k1/README.md) và [`v1`](../../shared/api-contracts/learning-v1/README.md).
+Contract và JSON mẫu cho [`k1`](../../shared/api-contracts/learning-k1/README.md), [`v1`](../../shared/api-contracts/learning-v1/README.md) và [`g1`](../../shared/api-contracts/learning-g1/README.md).
 
 Seed lấy nội dung bài học và bốn câu cho mỗi bài từ `frontend/web/src/data.ts`. Hai màn `/learn/k1` và lượt mới ở `/quiz?lessonId=k1` đã đọc API. Cấu hình proxy local và kiểm thử nằm trong [README frontend](../../frontend/web/README.md#learning-api-for-k1). Tạo lượt luyện, chấm điểm, snapshot, làm lại kết quả đã lưu và lịch sử tiếp tục ở trình duyệt.
 
-Learning Service sở hữu DB riêng. API của service cung cấp nội dung đọc cho hai bài đã seed.
+Learning Service sở hữu DB riêng và cung cấp API đọc nội dung đã seed.
 
 ## Chạy local
 
@@ -35,6 +37,8 @@ curl -i http://127.0.0.1:3001/api/lessons/k1
 curl -i http://127.0.0.1:3001/api/lessons/k1/questions
 curl -i http://127.0.0.1:3001/api/lessons/v1
 curl -i http://127.0.0.1:3001/api/lessons/v1/questions
+curl -i http://127.0.0.1:3001/api/lessons/g1
+curl -i http://127.0.0.1:3001/api/lessons/g1/questions
 curl -i http://127.0.0.1:3001/api/lessons/unknown
 curl -i http://127.0.0.1:3001/api/lessons/unknown/questions
 ```
@@ -51,7 +55,7 @@ Biến môi trường:
 
 ## Schema, migration và seed
 
-Schema được tạo bởi [001_learning_content.sql](./migrations/001_learning_content.sql). Lệnh `npm run db:seed` nạp cả [k1.json](./seeds/k1.json) và [v1.json](./seeds/v1.json).
+Schema được tạo bởi [001_learning_content.sql](./migrations/001_learning_content.sql). Lệnh `npm run db:seed` nạp [k1.json](./seeds/k1.json), [v1.json](./seeds/v1.json) và [g1.json](./seeds/g1.json).
 
 | Bảng | Cột |
 | --- | --- |
@@ -63,7 +67,7 @@ Schema được tạo bởi [001_learning_content.sql](./migrations/001_learning
 - `position` là số nguyên dương, từ 1 đến 4 cho seed này; truy vấn câu luôn dùng `ORDER BY position ASC`.
 - `examples_json` và `options_json` giữ nguyên thứ tự mảng. Lựa chọn phải là các chuỗi không rỗng; `answer` là số nguyên bắt đầu từ 0 và nhỏ hơn số lựa chọn. SQLite kiểm tra cả khi ghi trực tiếp vào bảng.
 - Metadata `level`, `skill`, `topic` của câu được join từ `lessons`; API trả `lesson_id` dưới tên `lessonId` và không trả `position` hay chuỗi JSON nội bộ.
-- Migration có version và chạy trong transaction. Seed xác thực cả hai bộ dữ liệu trước khi upsert theo ID trong cùng một transaction. Có thể chạy lại lệnh trên DB đã có `k1` để thêm `v1`, với mỗi ID bài và ID câu chỉ có một bản ghi.
+- Migration có version và chạy trong transaction. Seed xác thực cả ba bộ dữ liệu trước khi upsert theo ID trong cùng một transaction. Có thể chạy lại lệnh trên DB đã có `k1` và `v1` để thêm `g1`, với mỗi ID bài và ID câu chỉ có một bản ghi.
 
 | Thứ tự | ID câu | `answer` | Đáp án đúng |
 | --- | --- | --- | --- |
@@ -95,7 +99,7 @@ cd backend/learning-service
 npm test
 ```
 
-Các test dùng DB file tạm, migration/seed thực tế và HTTP server trên cổng loopback tạm, rồi dọn tài nguyên. Test so sánh cả bốn phản hồi thành công với JSON contract dùng chung, kiểm tra 404 ở cả hai route và chạy lại seed trên DB mới lẫn DB đã có `k1`. Các test khác kiểm tra ràng buộc dữ liệu, việc HTTP phản ánh thay đổi trong SQLite, từ chối seed không hợp lệ, rollback cả hai bài khi seed lỗi và vòng đời CLI migrate → seed → serve → đóng server.
+Các test dùng DB file tạm, migration/seed thực tế và HTTP server trên cổng loopback tạm, rồi dọn tài nguyên. Test so sánh cả sáu phản hồi thành công với JSON contract dùng chung, kiểm tra 404 ở cả hai route và chạy lại seed trên DB mới lẫn DB đã có dữ liệu `k1`, `v1`. Các test khác kiểm tra ràng buộc dữ liệu, việc HTTP phản ánh thay đổi trong SQLite, từ chối seed không hợp lệ, rollback toàn bộ batch khi seed lỗi và vòng đời CLI migrate → seed → serve → đóng server.
 
 Môi trường chạy test cần cho phép listen trên `127.0.0.1`; lỗi `listen EPERM` cho biết sandbox đang chặn cổng local.
 

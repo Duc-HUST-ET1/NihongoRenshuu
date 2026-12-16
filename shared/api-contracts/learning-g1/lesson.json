@@ -1,0 +1,18 @@
+{
+  "id": "g1",
+  "title": "〜てください",
+  "skill": "Ngữ pháp",
+  "level": "N5",
+  "topic": "Yêu cầu",
+  "japanese": "ここに名前を書いてください。",
+  "reading": "ここになまえをかいてください。",
+  "meaning": "Xin hãy viết tên vào đây.",
+  "detail": "Dùng thể て + ください để yêu cầu hoặc nhờ ai làm việc gì một cách lịch sự.",
+  "examples": [
+    {
+      "jp": "ゆっくり話してください。",
+      "reading": "ゆっくりはなしてください。",
+      "vi": "Xin hãy nói chậm."
+    }
+  ]
+}

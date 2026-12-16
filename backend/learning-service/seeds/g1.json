@@ -1,0 +1,90 @@
+{
+  "lesson": {
+    "id": "g1",
+    "title": "〜てください",
+    "skill": "Ngữ pháp",
+    "level": "N5",
+    "topic": "Yêu cầu",
+    "japanese": "ここに名前を書いてください。",
+    "reading": "ここになまえをかいてください。",
+    "meaning": "Xin hãy viết tên vào đây.",
+    "detail": "Dùng thể て + ください để yêu cầu hoặc nhờ ai làm việc gì một cách lịch sự.",
+    "examples": [
+      {
+        "jp": "ゆっくり話してください。",
+        "reading": "ゆっくりはなしてください。",
+        "vi": "Xin hãy nói chậm."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "g1-meaning",
+      "lessonId": "g1",
+      "position": 1,
+      "prompt": "「ゆっくり話してください。」の意味は？",
+      "options": [
+        "Xin hãy nói chậm.",
+        "Tôi nói tiếng Nhật.",
+        "Hãy viết tên.",
+        "Tôi đã từng nói."
+      ],
+      "answer": 0,
+      "explanation": "ゆっくり là chậm rãi; 話してください là lời yêu cầu hãy nói.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Yêu cầu"
+    },
+    {
+      "id": "g1-form",
+      "lessonId": "g1",
+      "position": 2,
+      "prompt": "Cấu trúc nào dùng để yêu cầu lịch sự trong bài?",
+      "options": [
+        "Thể た + ことがある",
+        "Thể て + ください",
+        "Danh từ + でした",
+        "Thể từ điển + ことができる"
+      ],
+      "answer": 1,
+      "explanation": "Dùng động từ ở thể て + ください để lịch sự yêu cầu hoặc nhờ ai đó làm một việc.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Yêu cầu"
+    },
+    {
+      "id": "g1-write",
+      "lessonId": "g1",
+      "position": 3,
+      "prompt": "Điền vào câu:「ここに名前を（　）ください。」",
+      "options": [
+        "書きます",
+        "書いた",
+        "書いて",
+        "書く"
+      ],
+      "answer": 2,
+      "explanation": "書く chuyển sang thể て là 書いて: ここに名前を書いてください — Xin hãy viết tên vào đây.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Yêu cầu"
+    },
+    {
+      "id": "g1-request",
+      "lessonId": "g1",
+      "position": 4,
+      "prompt": "Chọn câu yêu cầu “Xin hãy viết tên vào đây.”",
+      "options": [
+        "日本語を勉強します。",
+        "日曜日に休みます。",
+        "水を一杯ください。",
+        "ここに名前を書いてください。"
+      ],
+      "answer": 3,
+      "explanation": "ここに là vào đây, 名前 là tên; 書いてください là hãy viết.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Yêu cầu"
+    }
+  ]
+}

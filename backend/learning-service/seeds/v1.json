@@ -1,0 +1,90 @@
+{
+  "lesson": {
+    "id": "v1",
+    "title": "水（みず）",
+    "skill": "Từ vựng",
+    "level": "N5",
+    "topic": "Đồ ăn",
+    "japanese": "水",
+    "reading": "みず",
+    "meaning": "nước",
+    "detail": "Danh từ chỉ nước, thường dùng khi gọi đồ uống.",
+    "examples": [
+      {
+        "jp": "水を一杯ください。",
+        "reading": "みずをいっぱいください。",
+        "vi": "Cho tôi một cốc nước."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "v1-reading",
+      "lessonId": "v1",
+      "position": 1,
+      "prompt": "「水」の読み方はどれですか。",
+      "options": [
+        "みず",
+        "ひ",
+        "き",
+        "やま"
+      ],
+      "answer": 0,
+      "explanation": "水 đọc là みず, nghĩa là nước.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Đồ ăn"
+    },
+    {
+      "id": "v1-meaning",
+      "lessonId": "v1",
+      "position": 2,
+      "prompt": "Từ「水（みず）」có nghĩa là gì?",
+      "options": [
+        "Cà phê",
+        "Nước",
+        "Cơm",
+        "Trà"
+      ],
+      "answer": 1,
+      "explanation": "水 là danh từ chỉ nước.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Đồ ăn"
+    },
+    {
+      "id": "v1-request",
+      "lessonId": "v1",
+      "position": 3,
+      "prompt": "「水を一杯ください。」có nghĩa là gì?",
+      "options": [
+        "Tôi uống cà phê.",
+        "Hãy nói chậm.",
+        "Cho tôi một cốc nước.",
+        "Tôi ăn sáng."
+      ],
+      "answer": 2,
+      "explanation": "水を一杯ください là cách xin một cốc nước; 一杯 chỉ một cốc hoặc một ly.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Đồ ăn"
+    },
+    {
+      "id": "v1-complete",
+      "lessonId": "v1",
+      "position": 4,
+      "prompt": "Điền từ chỉ “nước”:「（　）を一杯ください。」",
+      "options": [
+        "山",
+        "日",
+        "本",
+        "水"
+      ],
+      "answer": 3,
+      "explanation": "Điền 水 để có câu “Cho tôi một cốc nước.”",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Đồ ăn"
+    }
+  ]
+}

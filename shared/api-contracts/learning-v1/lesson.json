@@ -1,0 +1,18 @@
+{
+  "id": "v1",
+  "title": "水（みず）",
+  "skill": "Từ vựng",
+  "level": "N5",
+  "topic": "Đồ ăn",
+  "japanese": "水",
+  "reading": "みず",
+  "meaning": "nước",
+  "detail": "Danh từ chỉ nước, thường dùng khi gọi đồ uống.",
+  "examples": [
+    {
+      "jp": "水を一杯ください。",
+      "reading": "みずをいっぱいください。",
+      "vi": "Cho tôi một cốc nước."
+    }
+  ]
+}

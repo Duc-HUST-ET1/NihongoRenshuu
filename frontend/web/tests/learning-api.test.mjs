@@ -11,7 +11,7 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), { status
 const isKind = kind => error => error instanceof LearningApiError && error.kind === kind;
 
 test('the published lesson and all four ordered questions map directly to existing UI types', () => {
-  for (const id of ['k1', 'v1']) {
+  for (const id of ['k1', 'v1', 'g1']) {
     assert.deepEqual(parseLesson(fixture('lesson', id), id), fixture('lesson', id));
     assert.deepEqual(parseQuestions(fixture('questions', id), id), fixture('questions', id));
   }
@@ -32,6 +32,20 @@ test('v1 requires the published metadata, one complete example and the four answ
   assert.throws(() => parseQuestions(questions.toReversed(), 'v1'), isKind('contract'));
 });
 
+test('g1 requires its metadata, one complete example and four ordered questions with all four options', () => {
+  const lesson = fixture('lesson', 'g1');
+  for (const change of [{ level: 'N4' }, { topic: 'Đồ ăn' }, { skill: 'Từ vựng' },
+    { japanese: '水' }, { examples: [] }, { examples: [{ ...lesson.examples[0], reading: '' }] }]) {
+    assert.throws(() => parseLesson({ ...lesson, ...change }, 'g1'), isKind('contract'));
+  }
+  const questions = fixture('questions', 'g1');
+  for (const change of [{ lessonId: 'v1' }, { options: questions[1].options.slice(0, 3) },
+    { answer: 3 }, { explanation: '' }]) {
+    assert.throws(() => parseQuestions([questions[0], { ...questions[1], ...change }, ...questions.slice(2)], 'g1'), isKind('contract'));
+  }
+  assert.throws(() => parseQuestions(questions.toReversed(), 'g1'), isKind('contract'));
+});
+
 test('ID-based loaders select the right paths and the requested contract', async t => {
   const calls = [];
   t.mock.method(globalThis, 'fetch', async url => {
@@ -40,11 +54,11 @@ test('ID-based loaders select the right paths and the requested contract', async
     return json(fixture(questions ? 'questions' : 'lesson', id));
   });
   const signal = new AbortController().signal;
-  for (const id of ['k1', 'v1']) {
+  for (const id of ['k1', 'v1', 'g1']) {
     assert.deepEqual(await loadLesson(id, signal), fixture('lesson', id));
     assert.deepEqual(await loadQuestions(id, signal), fixture('questions', id));
   }
-  assert.deepEqual(calls, [['k1', false], ['k1', true], ['v1', false], ['v1', true]]);
+  assert.deepEqual(calls, [['k1', false], ['k1', true], ['v1', false], ['v1', true], ['g1', false], ['g1', true]]);
 });
 
 test('incomplete lessons, wrong scope and missing/invalid examples are rejected', () => {

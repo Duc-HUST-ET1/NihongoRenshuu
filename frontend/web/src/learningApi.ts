@@ -29,6 +29,12 @@ const lessonContracts = {
     questionIds: ['v1-reading', 'v1-meaning', 'v1-request', 'v1-complete'],
     answers: [0, 1, 2, 3],
   },
+  g1: {
+    skill: 'Ngữ pháp', topic: 'Yêu cầu', japanese: 'ここに名前を書いてください。', exampleCount: 1,
+    questionIds: ['g1-meaning', 'g1-form', 'g1-write', 'g1-request'],
+    optionCount: 4,
+    answers: [0, 1, 2, 3],
+  },
 } as const;
 
 export type ApiLessonId = keyof typeof lessonContracts;
@@ -60,6 +66,7 @@ export function parseQuestions(value: unknown, lessonId: ApiLessonId): Question[
       || ('topic' in contract && question.topic !== contract.topic)
       || !['prompt', 'explanation', 'topic'].every(field => text(question[field]))
       || !Array.isArray(question.options) || question.options.length < 2 || !question.options.every(text)
+      || ('optionCount' in contract && question.options.length !== contract.optionCount)
       || new Set(question.options).size !== question.options.length
       || typeof question.answer !== 'number' || !Number.isInteger(question.answer)
       || question.answer < 0 || question.answer >= question.options.length

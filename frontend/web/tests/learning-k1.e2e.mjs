@@ -1,7 +1,7 @@
 // Requires the Learning API, Vite dev/preview, and a headless Chrome/Brave CDP port.
 // Run: node tests/learning-k1.e2e.mjs (see README for the three local processes).
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 
 const base = process.env.WEB_TEST_URL || 'http://127.0.0.1:5176';
 const cdp = process.env.BROWSER_CDP_URL || 'http://127.0.0.1:9230';
@@ -58,7 +58,7 @@ class Connection {
       const test = window.__learningTest = {rules: ${JSON.stringify(rules)}, calls: []};
       window.fetch = async (input, init) => {
         const path = new URL(String(input), location.href).pathname;
-        const match = /^\\/api\\/lessons\\/(k1|v1)(\\/questions)?$/.exec(path);
+        const match = /^\\/api\\/lessons\\/(k1|v1|g1)(\\/questions)?$/.exec(path);
         if (!match) return original(input, init);
         const [, lessonId, questions] = match;
         const resource = questions ? 'questions' : 'lesson';
@@ -435,6 +435,131 @@ try {
     assert.equal(await historyCount(), 3);
     passed(name);
   }
+
+  const practiceByTitle = {
+    '日 — Mặt trời, ngày': true, '食 — Ăn': false, '新 — Mới': false,
+    '水（みず）': true, '約束（やくそく）': true, '〜てください': true, '〜たことがある': true,
+    'Ở quán cà phê': true, 'Hẹn gặp cuối tuần': false,
+  };
+  const allLessonsUrl = '/library?level=' + encodeURIComponent('Tất cả');
+  for (const [width, height] of [[1440, 1000], [768, 1024], [390, 844], [320, 720]]) {
+    await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await page.go(allLessonsUrl);
+    const cards = await observe(`[...document.querySelectorAll('.library-grid .lesson-card')].map(card => {
+      const cardRect = card.getBoundingClientRect();
+      const label = card.querySelector('.lesson-practice-label');
+      const meta = [...card.querySelector('.lesson-meta').children].map(item => item.getBoundingClientRect());
+      const controls = [...card.querySelectorAll('button')].map(item => item.getBoundingClientRect());
+      const contained = rect => rect.width > 0 && rect.left >= cardRect.left && rect.right <= cardRect.right;
+      const disjoint = ([a, ...rest]) => !a || rest.every(b =>
+        a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+      return {
+        title: card.querySelector('h3').textContent, practice: label?.textContent === 'Có bài luyện',
+        fits: [...meta, ...controls].every(contained) && meta.every((_, i) => disjoint(meta.slice(i))) && disjoint(controls),
+      };
+    })`);
+    assert.deepEqual(Object.fromEntries(cards.map(({ title, practice }) => [title, practice])), practiceByTitle, `${width}px`);
+    assert.ok(cards.every(card => card.fits), `Card labels and controls fit at ${width}px`);
+    assert.ok(await observe('document.documentElement.scrollWidth<=innerWidth'), `No page overflow at ${width}px`);
+    assert.deepEqual(await calls(), {});
+    await observe(`document.querySelector('.library-grid').scrollIntoView({ behavior:'instant', block:'start' })`);
+    await page.screenshot(`library-practice-${width}`);
+    passed(`library practice labels match all 9 sample lessons and fit at ${width}px`);
+  }
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await page.go(allLessonsUrl);
+  const openLesson = title => page.click(`.lesson-card button[aria-label=${JSON.stringify(`Bắt đầu bài ${title}`)}]`);
+  for (const [title, available] of Object.entries(practiceByTitle)) {
+    await openLesson(title);
+    await page.wait(`!!document.querySelector('.practice-callout')`);
+    assert.equal(await observe(`!!document.querySelector('.practice-callout button')`), available, title);
+    await page.click('.back-link');
+    await page.wait(`document.querySelectorAll('.library-grid .lesson-card').length===9`);
+  }
+  passed('library labels and lesson practice buttons agree for all sample lessons');
+
+  const grammarLibrary = '/library?' + new URLSearchParams({ q: 'てください', level: 'N5', skill: 'Ngữ pháp', topic: 'Yêu cầu' });
+  const grammarQuestions = JSON.parse(await readFile(new URL('../../../shared/api-contracts/learning-g1/questions.json', import.meta.url), 'utf8'));
+  await page.go(grammarLibrary);
+  assert.equal(await observe(`document.querySelectorAll('.library-grid .lesson-card').length`), 1);
+  await page.click('.lesson-card .save-button');
+  assert.equal(await observe(`document.querySelector('.lesson-card .save-button').getAttribute('aria-pressed')`), 'true');
+  await openLesson('〜てください');
+  await page.wait(`!!document.querySelector('.detail-panel')`);
+  assert.match(await observe(`document.querySelector('.detail-panel').textContent`), /ゆっくり話してください。/);
+  await page.click('.practice-callout button');
+  await readyQuiz();
+  const grammarChoices = [0, 1, 0, null];
+  for (const [index, question] of grammarQuestions.entries()) {
+    assert.equal(await observe(`document.querySelector('#quiz-question-heading').textContent`), question.prompt);
+    assert.deepEqual(await observe(`[...document.querySelectorAll('.quiz-option-text')].map(option=>option.textContent)`),
+      question.options.map((option, i) => `${'ABCD'[i]}. ${option}`));
+    const choice = grammarChoices[index];
+    if (choice !== null) await page.click(`.quiz-answer-options input[value="${choice}"]`);
+    await page.click('.quiz-step-controls .primary');
+  }
+  assert.deepEqual(await observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`),
+    ['/api/lessons/g1', '/api/lessons/g1/questions']);
+  await page.wait(`!!document.querySelector('dialog[open]')`);
+  await page.click('dialog .modal-actions .primary');
+  await page.wait(`document.querySelector('.quiz-result-percentage strong')?.textContent==='50%'`);
+  assert.equal(await observe(`document.querySelector('.quiz-result-score h2').textContent`), '2/4 câu đúng');
+  const grammarResult = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
+  assert.equal(grammarResult.lessonId, 'g1');
+  assert.deepEqual(grammarResult.questions, grammarQuestions);
+  assert.deepEqual(grammarResult.answers.map(item => item.selectedOption), grammarChoices);
+  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-review')].map(item=>item.dataset.answerState)`),
+    ['correct', 'correct', 'incorrect', 'skipped']);
+  await page.click('.result-actions a[href="/learn/g1"]');
+  await page.wait(`!!document.querySelector('.detail-panel')`);
+  await page.click('.back-link');
+  await page.wait(`!!document.querySelector('.library-page')`);
+  assert.equal(await observe('location.pathname+location.search'), grammarLibrary);
+  assert.equal(await observe(`document.querySelector('.lesson-card .save-button').getAttribute('aria-pressed')`), 'true');
+  await page.go('/progress');
+  const grammarHistory = `.quiz-history-row[data-result-id="${grammarResult.id}"]`;
+  await observe(`document.documentElement.dataset.learningLeaving='yes'`);
+  await page.send('Page.reload', { ignoreCache: true });
+  await page.wait(`!document.documentElement.dataset.learningLeaving && !!document.querySelector(${JSON.stringify(grammarHistory)})`);
+  await page.click(`${grammarHistory} a`);
+  await page.wait(`document.querySelector('.quiz-result-percentage strong')?.textContent==='50%'`);
+  assert.ok(await observe(`[...document.querySelectorAll('.answer-explanation')].some(item=>item.textContent.includes(${JSON.stringify(grammarQuestions[1].explanation)}))`));
+  passed('real g1 API, 2/4, review, reload history, saved state, and return to filtered library');
+
+  await page.go('/quiz?lessonId=g1', { questions: { status: 503, raw: 'Unavailable', contentType: 'text/plain' } });
+  await alert();
+  assert.match(await observe(`document.querySelector('[role=alert]').textContent`), /HTTP 503/);
+  await page.wait(`document.querySelectorAll('[role=status]').length===0`);
+  const grammarFailed = await calls();
+  await observe(`window.__learningTest.rules={questions:{delay:800}}`);
+  await retryResource('questions', 'g1');
+  await page.wait(`!!document.querySelector('[role=status]')`);
+  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  await readyQuiz();
+  assert.deepEqual(await calls(), { ...grammarFailed, questions: grammarFailed.questions + 1 });
+  passed('g1 questions show an error and retry only the failed endpoint before starting');
+
+  await page.go('/quiz?lessonId=g1', { questions: { patch: { answer: 1 } } });
+  await alert();
+  assert.match(await observe(`document.querySelector('[role=alert]').textContent`), /không hợp lệ/);
+  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  passed('g1 rejects an invalid answer key without starting a quiz');
+
+  await page.go('/quiz?lessonId=g1', { g1: { questions: { delay: 900, ignoreAbort: true } } });
+  await page.wait(`!!document.querySelector('[role=status]') && window.__learningTest.calls.some(call=>call.lessonId==='g1'&&call.resource==='questions')`);
+  await page.navigate('/quiz?lessonId=v1');
+  await readyQuiz();
+  await pause(1000);
+  assert.equal(await observe(`document.querySelector('.quiz-top h1').textContent`), '水（みず）');
+  await page.click('.quiz-answer-options input[value="0"]');
+  await observe(`window.__learningTest.rules={}`);
+  await page.navigate('/quiz?lessonId=g1');
+  await page.wait(`document.querySelector('.quiz-top h1')?.textContent==='〜てください'`);
+  assert.equal(await observe(`document.querySelector('#quiz-question-heading').textContent`), grammarQuestions[0].prompt);
+  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options input:checked')`), false);
+  assert.equal(await historyCount(), 4);
+  passed('switching between g1 and v1 clears stale questions and choices');
+
   assert.deepEqual(page.exceptions, []);
   console.log(`${cases.length} browser scenarios passed`);
 } catch (error) {

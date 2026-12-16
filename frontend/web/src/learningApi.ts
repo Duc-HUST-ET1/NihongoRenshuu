@@ -19,31 +19,51 @@ const invalid = (detail: string): never => {
   throw new LearningApiError('contract', `Dữ liệu API thiếu hoặc không đúng contract: ${detail}`);
 };
 
-export function parseK1Lesson(value: unknown): Lesson {
-  if (!record(value) || value.id !== 'k1' || value.level !== 'N5' || value.skill !== 'Kanji'
-    || value.japanese !== '日'
+const lessonContracts = {
+  k1: {
+    skill: 'Kanji', japanese: '日', exampleCount: 2,
+    questionIds: ['k1-meaning', 'k1-reading', 'k1-sunday', 'k1-example'],
+  },
+  v1: {
+    skill: 'Từ vựng', topic: 'Đồ ăn', japanese: '水', exampleCount: 1,
+    questionIds: ['v1-reading', 'v1-meaning', 'v1-request', 'v1-complete'],
+    answers: [0, 1, 2, 3],
+  },
+} as const;
+
+export type ApiLessonId = keyof typeof lessonContracts;
+
+export function isApiLessonId(id: string | undefined): id is ApiLessonId {
+  return id !== undefined && Object.hasOwn(lessonContracts, id);
+}
+
+export function parseLesson(value: unknown, lessonId: ApiLessonId): Lesson {
+  const contract = lessonContracts[lessonId];
+  if (!record(value) || value.id !== lessonId || value.level !== 'N5' || value.skill !== contract.skill
+    || value.japanese !== contract.japanese || ('topic' in contract && value.topic !== contract.topic)
     || !['title', 'topic', 'reading', 'meaning', 'detail'].every(field => text(value[field]))
-    || !Array.isArray(value.examples) || value.examples.length !== 2
+    || !Array.isArray(value.examples) || value.examples.length !== contract.exampleCount
     || !value.examples.every(example => record(example) && ['jp', 'reading', 'vi'].every(field => text(example[field])))) {
-    return invalid('bài k1 cần đủ nội dung N5 日 và hai ví dụ có cách đọc, bản dịch.');
+    return invalid(`bài ${lessonId} cần đủ nội dung N5 ${contract.japanese} và ${contract.exampleCount} ví dụ có cách đọc, bản dịch.`);
   }
   return value as Lesson;
 }
 
-const k1QuestionIds = ['k1-meaning', 'k1-reading', 'k1-sunday', 'k1-example'];
-
-export function parseK1Questions(value: unknown): Question[] {
-  if (!Array.isArray(value) || value.length !== k1QuestionIds.length) {
-    return invalid('bài k1 phải có đúng bốn câu luyện.');
+export function parseQuestions(value: unknown, lessonId: ApiLessonId): Question[] {
+  const contract = lessonContracts[lessonId];
+  if (!Array.isArray(value) || value.length !== contract.questionIds.length) {
+    return invalid(`bài ${lessonId} phải có đúng bốn câu luyện.`);
   }
   for (const [index, question] of value.entries()) {
-    if (!record(question) || question.id !== k1QuestionIds[index] || question.lessonId !== 'k1'
-      || question.level !== 'N5' || question.skill !== 'Kanji'
+    if (!record(question) || question.id !== contract.questionIds[index] || question.lessonId !== lessonId
+      || question.level !== 'N5' || question.skill !== contract.skill
+      || ('topic' in contract && question.topic !== contract.topic)
       || !['prompt', 'explanation', 'topic'].every(field => text(question[field]))
       || !Array.isArray(question.options) || question.options.length < 2 || !question.options.every(text)
       || new Set(question.options).size !== question.options.length
       || typeof question.answer !== 'number' || !Number.isInteger(question.answer)
-      || question.answer < 0 || question.answer >= question.options.length) {
+      || question.answer < 0 || question.answer >= question.options.length
+      || ('answers' in contract && question.answer !== contract.answers[index])) {
       return invalid(`câu ${index + 1} có ID, thứ tự, nội dung hoặc đáp án không hợp lệ.`);
     }
   }
@@ -55,11 +75,13 @@ export function parseK1Questions(value: unknown): Question[] {
 const apiBase = (import.meta.env?.VITE_LEARNING_API_BASE_URL || '/api').replace(/\/+$/, '');
 
 export async function requestLearning<T>(
-  path: string,
+  lessonId: string,
+  resource: 'lesson' | 'questions',
   parse: (value: unknown) => T,
   signal?: AbortSignal,
   base = apiBase,
 ): Promise<T> {
+  const path = `/lessons/${encodeURIComponent(lessonId)}${resource === 'questions' ? '/questions' : ''}`;
   const timeout = AbortSignal.timeout(15000);
   const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   try {
@@ -81,8 +103,8 @@ export async function requestLearning<T>(
       }
     }
     if (response.status === 404 && record(body) && record(body.error)
-      && body.error.code === 'LESSON_NOT_FOUND' && body.error.lessonId === 'k1' && text(body.error.message)) {
-      throw new LearningApiError('not-found', 'Không tìm thấy bài k1 trên máy chủ.');
+      && body.error.code === 'LESSON_NOT_FOUND' && body.error.lessonId === lessonId && text(body.error.message)) {
+      throw new LearningApiError('not-found', `Không tìm thấy bài ${lessonId} trên máy chủ.`);
     }
     if (!response.ok) throw new LearningApiError('http', `API trả lỗi HTTP ${response.status}. Vui lòng thử lại.`);
     if (response.status !== 200 || !isJson) return invalid('cần phản hồi 200 với Content-Type application/json.');
@@ -95,5 +117,7 @@ export async function requestLearning<T>(
   }
 }
 
-export const loadK1Lesson = (signal: AbortSignal) => requestLearning('/lessons/k1', parseK1Lesson, signal);
-export const loadK1Questions = (signal: AbortSignal) => requestLearning('/lessons/k1/questions', parseK1Questions, signal);
+export const loadLesson = (lessonId: ApiLessonId, signal: AbortSignal) =>
+  requestLearning(lessonId, 'lesson', value => parseLesson(value, lessonId), signal);
+export const loadQuestions = (lessonId: ApiLessonId, signal: AbortSignal) =>
+  requestLearning(lessonId, 'questions', value => parseQuestions(value, lessonId), signal);

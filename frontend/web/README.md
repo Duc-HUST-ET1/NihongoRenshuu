@@ -1,6 +1,6 @@
 # Kotoba React Prototype
 
-This frontend is a React, TypeScript, and Vite prototype. `/learn/k1` and new practice sessions at `/quiz?lessonId=k1` read the N5 日 lesson and its four questions from the Learning API. Other content remains local mock data. Learner preferences, review items, progress, grading, and assessment history stay in `localStorage`; authentication is still a prototype.
+This frontend is a React, TypeScript, and Vite prototype. The lesson pages and new practice sessions for N5 日 (`k1`) and 水（みず） (`v1`) read each lesson and its four questions from the Learning API. Learner preferences, review items, progress, grading, and assessment history stay in `localStorage`.
 
 ## Run locally
 
@@ -11,20 +11,24 @@ npm run dev
 
 Create a production build with `npm run build` and serve it with `npm run preview`.
 
-## Learning API for k1
+<a id="learning-api-for-k1"></a>
+
+## Learning API for k1 and v1
 
 Start the [Learning Service](../../backend/learning-service/README.md) first (Node.js 24, migrate → seed → start). It listens on `http://127.0.0.1:3001` by default. Vite **dev and preview** forward `/api/lessons` to that server, so the browser uses the same origin without requiring CORS on the backend.
+
+If an existing local database returns `404 LESSON_NOT_FOUND` for `/api/lessons/v1`, run `npm run db:seed` from `backend/learning-service` with the same `LEARNING_DB_PATH` as the running service. Verify with `curl -i http://127.0.0.1:3001/api/lessons/v1`.
 
 There was no API base URL/client configured in the prototype. The integration adds these settings; copy `.env.example` to `.env.local` only if you need to change the defaults, then restart Vite (and rebuild for a production bundle):
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `VITE_LEARNING_API_BASE_URL` | `/api` | Browser prefix; the client appends `/lessons/k1` or `/lessons/k1/questions`. Compiled into the bundle. |
+| `VITE_LEARNING_API_BASE_URL` | `/api` | Browser prefix. The client appends `/lessons/{lessonId}` or `/lessons/{lessonId}/questions`. Compiled into the bundle. |
 | `LEARNING_API_TARGET` | `http://127.0.0.1:3001` | Vite dev/preview proxy target; never exposed to the browser. |
 
 A static production host needs a reverse proxy for `/api/lessons` to the Learning Service. An absolute browser base URL requires CORS from the destination; the current service does not provide CORS headers. Vite's proxy is local tooling, not a production deployment configuration.
 
-The client validates the direct JSON bodies against the [published contract](../../shared/api-contracts/learning-k1/README.md), including the complete lesson/two examples and exactly four question IDs in order, their options, explanations, and answer indexes. The quiz waits for both resources; a successful resource is kept when the other fails. Errors distinguish an explicit `LESSON_NOT_FOUND` response from HTTP/network errors and invalid success data. Each failed request has its own **Thử lại** action. Requests time out after 15 seconds and are aborted/ignored on exit. API failures never fall back to local k1 content.
+The client validates each direct JSON body, including the lesson metadata, examples, and ordered question IDs, options, explanations, and answer indexes. See the contracts for [`k1`](../../shared/api-contracts/learning-k1/README.md) and [`v1`](../../shared/api-contracts/learning-v1/README.md). The quiz waits for both responses and checks that the questions belong to the lesson and use its metadata. Each failed request has its own **Thử lại** action. A mismatch between the two resources retries both requests. A 404 maps to a missing lesson when the response contains `LESSON_NOT_FOUND` and the matching `error.lessonId`. Requests time out after 15 seconds and are aborted or ignored when the learner leaves or changes lesson ID.
 
 New attempts snapshot the fetched question list once. Saved results and **Làm lại** continue using the existing browser snapshot (including older local results); they do not need a new API call. Library filters and the lesson return destination remain in the existing navigation state.
 
@@ -67,4 +71,4 @@ node tests/learning-k1.e2e.mjs
 
 Use your Chrome/Chromium/Brave executable in the second command. `WEB_TEST_URL` and `BROWSER_CDP_URL` override the test defaults (`http://127.0.0.1:5176`, `http://127.0.0.1:9230`). Successful test requests reach the real API through Vite; explicit fetch fault injection covers slow/error/invalid responses and transports resolving after navigation. The suite checks the four-question flow, local results/history/retry, duplicate submit, library filters, independent request retry, and mobile loading/error layout. It blocks external Google Fonts requests to keep navigation checks independent of that service (screenshots use fallback fonts). Screenshots are written under `/tmp/learning-k1-*.png`.
 
-The main journey submits `[0, 1, 0, null]`: two correct answers, one incorrect answer, and one skipped question. It verifies the 2/4 score, 50% result, review filters and explanations, then reloads Progress to confirm the same saved result remains in local history.
+For each API-backed lesson, the suite submits `[0, 1, 0, null]` and verifies the 2/4 score, 50% result, review and local history after reload. It also exercises switching between `k1` and `v1` while requests are pending and retrying `v1` after reconnecting.

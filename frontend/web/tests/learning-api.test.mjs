@@ -1,16 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LearningApiError, parseK1Lesson, parseK1Questions, requestLearning } from '../src/learningApi.ts';
+import { LearningApiError, loadLesson, loadQuestions, parseLesson, parseQuestions, requestLearning } from '../src/learningApi.ts';
 import { createQuizAttempt, gradeQuiz } from '../src/quiz.ts';
 
-const fixture = name => JSON.parse(readFileSync(new URL(`../../../shared/api-contracts/learning-k1/${name}.json`, import.meta.url), 'utf8'));
+const fixture = (name, id = 'k1') => JSON.parse(readFileSync(new URL(`../../../shared/api-contracts/learning-${id}/${name}.json`, import.meta.url), 'utf8'));
+const parseK1Lesson = value => parseLesson(value, 'k1');
+const parseK1Questions = value => parseQuestions(value, 'k1');
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 const isKind = kind => error => error instanceof LearningApiError && error.kind === kind;
 
 test('the published lesson and all four ordered questions map directly to existing UI types', () => {
-  assert.deepEqual(parseK1Lesson(fixture('lesson')), fixture('lesson'));
-  assert.deepEqual(parseK1Questions(fixture('questions')), fixture('questions'));
+  for (const id of ['k1', 'v1']) {
+    assert.deepEqual(parseLesson(fixture('lesson', id), id), fixture('lesson', id));
+    assert.deepEqual(parseQuestions(fixture('questions', id), id), fixture('questions', id));
+  }
+});
+
+test('v1 requires the published metadata, one complete example and the four answers in order', () => {
+  const lesson = fixture('lesson', 'v1');
+  for (const change of [{ id: 'k1' }, { topic: 'Thiên nhiên' }, { skill: 'Kanji' },
+    { japanese: '日' }, { examples: [] }, { examples: [...lesson.examples, ...lesson.examples] },
+    { examples: [{ ...lesson.examples[0], vi: '' }] }]) {
+    assert.throws(() => parseLesson({ ...lesson, ...change }, 'v1'), isKind('contract'));
+  }
+  const questions = fixture('questions', 'v1');
+  for (const change of [{ lessonId: 'k1' }, { topic: 'Thiên nhiên' }, { level: 'N4' },
+    { skill: 'Kanji' }, { options: ['Nước', 'Nước'] }, { answer: 1 }]) {
+    assert.throws(() => parseQuestions([{ ...questions[0], ...change }, ...questions.slice(1)], 'v1'), isKind('contract'));
+  }
+  assert.throws(() => parseQuestions(questions.toReversed(), 'v1'), isKind('contract'));
+});
+
+test('ID-based loaders select the right paths and the requested contract', async t => {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    const [, id, questions] = /\/lessons\/([^/]+)(\/questions)?$/.exec(url);
+    calls.push([id, Boolean(questions)]);
+    return json(fixture(questions ? 'questions' : 'lesson', id));
+  });
+  const signal = new AbortController().signal;
+  for (const id of ['k1', 'v1']) {
+    assert.deepEqual(await loadLesson(id, signal), fixture('lesson', id));
+    assert.deepEqual(await loadQuestions(id, signal), fixture('questions', id));
+  }
+  assert.deepEqual(calls, [['k1', false], ['k1', true], ['v1', false], ['v1', true]]);
 });
 
 test('incomplete lessons, wrong scope and missing/invalid examples are rejected', () => {
@@ -41,7 +75,7 @@ test('requests use the configured API prefix and preserve server content; attemp
   let call;
   t.mock.method(globalThis, 'fetch', async (url, init) => { call = { url, init }; return json(source); });
   const controller = new AbortController();
-  const loaded = await requestLearning('/lessons/k1/questions', parseK1Questions, controller.signal, 'https://learning.example/api/');
+  const loaded = await requestLearning('k1', 'questions', parseK1Questions, controller.signal, 'https://learning.example/api/');
   assert.equal(call.url, 'https://learning.example/api/lessons/k1/questions');
   assert.equal(call.init.cache, 'no-store');
   assert.equal(call.init.headers.Accept, 'application/json');
@@ -56,39 +90,49 @@ test('requests use the configured API prefix and preserve server content; attemp
   assert.deepEqual(result.answers.map(answer => answer.selectedOption), [1, 1, null, 3]);
 });
 
-test('only the explicit k1 LESSON_NOT_FOUND response is classified as a missing lesson', async t => {
-  const missing = { error: { code: 'LESSON_NOT_FOUND', message: 'Không tìm thấy bài học.', lessonId: 'k1' } };
-  const fetch = t.mock.method(globalThis, 'fetch', async () => json(missing, 404));
-  await assert.rejects(requestLearning('/lessons/k1', parseK1Lesson), isKind('not-found'));
-  for (const response of [json({ error: { ...missing.error, lessonId: 'unknown' } }, 404),
+test('404 classification matches the requested ID and URL paths encode the ID', async t => {
+  const id = '水 /?#';
+  const missing = { error: { code: 'LESSON_NOT_FOUND', message: 'Không tìm thấy bài học.', lessonId: id } };
+  const fetch = t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url, 'https://learning.example/api/lessons/%E6%B0%B4%20%2F%3F%23/questions');
+    return json(missing, 404);
+  });
+  await assert.rejects(
+    requestLearning(id, 'questions', parseK1Questions, undefined, 'https://learning.example/api/'),
+    error => isKind('not-found')(error) && error.message.includes(id),
+  );
+  for (const response of [json({ error: { ...missing.error, lessonId: 'k1' } }, 404),
     json({ error: { code: 'NOT_FOUND' } }, 404), new Response('<h1>Not found</h1>', { status: 404 })]) {
     fetch.mock.mockImplementation(async () => response);
-    await assert.rejects(requestLearning('/lessons/k1', parseK1Lesson), isKind('http'));
+    await assert.rejects(loadLesson('v1', new AbortController().signal), isKind('http'));
   }
+  fetch.mock.mockImplementation(async () => json({ error: { ...missing.error, lessonId: 'v1' } }, 404));
+  await assert.rejects(loadLesson('v1', new AbortController().signal),
+    error => isKind('not-found')(error) && /v1/.test(error.message));
 });
 
 test('HTTP, network and invalid success payloads remain distinct and retry calls fetch again', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('Unavailable', { status: 503 }));
-  await assert.rejects(requestLearning('/lessons/k1', parseK1Lesson), isKind('http'));
+  await assert.rejects(requestLearning('k1', 'lesson', parseK1Lesson), isKind('http'));
   fetch.mock.mockImplementation(async () => { throw new TypeError('offline'); });
-  await assert.rejects(requestLearning('/lessons/k1', parseK1Lesson), isKind('network'));
+  await assert.rejects(requestLearning('k1', 'lesson', parseK1Lesson), isKind('network'));
   for (const response of [new Response('not json', { headers: { 'Content-Type': 'application/json' } }),
     new Response('<html>Vite fallback</html>'), json({}), json({ data: fixture('lesson') })]) {
     fetch.mock.mockImplementation(async () => response);
-    await assert.rejects(requestLearning('/lessons/k1', parseK1Lesson), isKind('contract'));
+    await assert.rejects(requestLearning('k1', 'lesson', parseK1Lesson), isKind('contract'));
   }
   fetch.mock.mockImplementation(async () => json(fixture('lesson')));
-  assert.deepEqual(await requestLearning('/lessons/k1', parseK1Lesson), fixture('lesson'));
+  assert.deepEqual(await requestLearning('k1', 'lesson', parseK1Lesson), fixture('lesson'));
   assert.equal(fetch.mock.callCount(), 7);
 });
 
 test('timeouts become a visible retryable connection error; navigation aborts are preserved', async t => {
   t.mock.method(AbortSignal, 'timeout', () => AbortSignal.abort(new DOMException('Timed out', 'TimeoutError')));
   t.mock.method(globalThis, 'fetch', async (_url, { signal }) => { signal.throwIfAborted(); });
-  await assert.rejects(requestLearning('/lessons/k1', parseK1Lesson), error => isKind('network')(error) && /quá lâu/.test(error.message));
+  await assert.rejects(requestLearning('k1', 'lesson', parseK1Lesson), error => isKind('network')(error) && /quá lâu/.test(error.message));
   const controller = new AbortController();
   controller.abort();
-  await assert.rejects(requestLearning('/lessons/k1', parseK1Lesson, controller.signal), error => error.name === 'AbortError');
+  await assert.rejects(requestLearning('k1', 'lesson', parseK1Lesson, controller.signal), error => error.name === 'AbortError');
 });
 
 test('a connection failure while reading the response body is not reported as invalid JSON', async t => {
@@ -97,5 +141,5 @@ test('a connection failure while reading the response body is not reported as in
     headers: new Headers({ 'Content-Type': 'application/json' }),
     json: async () => { throw new TypeError('Connection closed while reading'); },
   }));
-  await assert.rejects(requestLearning('/lessons/k1', parseK1Lesson), isKind('network'));
+  await assert.rejects(requestLearning('k1', 'lesson', parseK1Lesson), isKind('network'));
 });

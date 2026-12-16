@@ -58,10 +58,12 @@ class Connection {
       const test = window.__learningTest = {rules: ${JSON.stringify(rules)}, calls: []};
       window.fetch = async (input, init) => {
         const path = new URL(String(input), location.href).pathname;
-        if (!path.startsWith('/api/lessons/k1')) return original(input, init);
-        const resource = path.endsWith('/questions') ? 'questions' : 'lesson';
-        const rule = {...test.rules[resource]};
-        test.calls.push({path, resource});
+        const match = /^\\/api\\/lessons\\/(k1|v1)(\\/questions)?$/.exec(path);
+        if (!match) return original(input, init);
+        const [, lessonId, questions] = match;
+        const resource = questions ? 'questions' : 'lesson';
+        const rule = {...(test.rules[lessonId]?.[resource] ?? test.rules[resource])};
+        test.calls.push({path, resource, lessonId});
         if (rule.delay) await new Promise(resolve => setTimeout(resolve, rule.delay));
         if (rule.network) throw new TypeError('Test connection failure');
         if (rule.status) return new Response(rule.raw ?? JSON.stringify(rule.body), {
@@ -80,6 +82,10 @@ class Connection {
     await this.evaluate(`document.documentElement.dataset.learningLeaving='yes'`);
     await this.send('Page.navigate', { url: `${base}${path}` });
     await this.wait(`!document.documentElement.dataset.learningLeaving && location.pathname===${JSON.stringify(path.split('?')[0])} && !!document.querySelector('.page-container')`);
+  }
+  async navigate(path) {
+    await this.evaluate(`history.pushState(history.state, '', ${JSON.stringify(path)});
+      window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));`);
   }
   async screenshot(name) {
     const result = await this.send('Page.captureScreenshot', { format: 'png' });
@@ -106,7 +112,7 @@ const historyCount = () => observe(`JSON.parse(localStorage.getItem('kotoba-prot
 const calls = () => observe(`window.__learningTest.calls.reduce((sum, call) => ({...sum, [call.resource]: (sum[call.resource]||0)+1}), {})`);
 const readyQuiz = () => page.wait(`!!document.querySelector('.quiz-answer-options')`);
 const alert = () => page.wait(`!!document.querySelector('[role=alert]')`);
-const retryResource = resource => page.click(`section[aria-label="${resource === 'lesson' ? 'bài học' : 'câu hỏi'} k1"] button`);
+const retryResource = (resource, id = 'k1') => page.click(`section[aria-label="${resource === 'lesson' ? 'bài học' : 'câu hỏi'} ${id}"] button`);
 const cases = [];
 const passed = name => { cases.push(name); console.log(`PASS ${name}`); };
 try {
@@ -296,6 +302,139 @@ try {
   assert.match(await observe(`document.querySelector('.answer-explanation').innerText`), /Giải thích mới từ API/);
   assert.equal(await historyCount(), 2);
   passed('lesson content, question prompts, answer keys and explanations come from the API response');
+
+  await page.go('/library?q=%E6%B0%B4&level=N5&skill=T%E1%BB%AB+v%E1%BB%B1ng');
+  const v1LibraryUrl = await observe('location.pathname+location.search');
+  await page.click('.lesson-card button[aria-label="Bắt đầu bài 水（みず）"]');
+  await page.wait(`document.querySelector('.page-heading h1')?.textContent==='水（みず）'`);
+  assert.match(await observe(`document.querySelector('.detail-panel').innerText`), /水を一杯ください。/);
+  await page.click('.detail-japanese');
+  assert.deepEqual(await observe(`[...document.querySelectorAll('.detail-panel rt')].map(item=>item.textContent)`),
+    ['みず', 'みずをいっぱいください。']);
+  await page.click('.practice-callout button');
+  await readyQuiz();
+  const v1Choices = [0, 1, 0];
+  for (const choice of v1Choices) {
+    await page.click(`.quiz-answer-options input[value="${choice}"]`);
+    await page.click('.quiz-step-controls .primary');
+  }
+  assert.match(await observe(`document.querySelector('#quiz-question-heading').textContent`), /Điền từ chỉ/);
+  assert.deepEqual(await observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`),
+    ['/api/lessons/v1', '/api/lessons/v1/questions']);
+  await page.click('.quiz-step-controls .primary');
+  await page.wait(`!!document.querySelector('dialog[open]')`);
+  await page.click('dialog .modal-actions .primary');
+  await page.wait(`!!document.querySelector('.quiz-result-score')`);
+  assert.equal(await observe(`document.querySelector('.quiz-result-score h2').innerText`), '2/4 câu đúng');
+  assert.equal(await observe(`document.querySelector('.quiz-result-percentage strong').innerText`), '50%');
+  const waterResult = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
+  assert.equal(waterResult.lessonId, 'v1');
+  assert.deepEqual(waterResult.questionIds, ['v1-reading', 'v1-meaning', 'v1-request', 'v1-complete']);
+  assert.deepEqual(waterResult.answers.map(item => item.selectedOption), [0, 1, 0, null]);
+  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-review')].map(item=>item.dataset.answerState)`),
+    ['correct', 'correct', 'incorrect', 'skipped']);
+  assert.equal(await observe(`document.querySelectorAll('.answer-explanation').length`), 4);
+  await page.click('.review-filters button:nth-child(3)');
+  assert.match(await observe(`document.querySelector('.answer-explanation').textContent`), /Cho tôi một cốc nước/);
+  await page.click('.result-actions a[href="/learn/v1"]');
+  await page.wait(`!!document.querySelector('.detail-panel')`);
+  await page.click('.back-link');
+  await page.wait(`location.pathname==='/library'`);
+  assert.equal(await observe('location.pathname+location.search'), v1LibraryUrl);
+  await page.go('/progress', { lesson: { network: true }, questions: { network: true } });
+  await observe(`document.documentElement.dataset.learningLeaving='yes'`);
+  await page.send('Page.reload', { ignoreCache: true });
+  const historyRow = `.quiz-history-row[data-result-id="${waterResult.id}"]`;
+  await page.wait(`!document.documentElement.dataset.learningLeaving && !!document.querySelector(${JSON.stringify(historyRow)})`);
+  await page.click(`${historyRow} a`);
+  await page.wait(`document.querySelector('.quiz-result-percentage strong')?.textContent==='50%'`);
+  await page.click('.result-actions button:nth-child(2)');
+  await readyQuiz();
+  assert.deepEqual(await calls(), {});
+  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options input:checked')`), false);
+  assert.equal(await historyCount(), 3);
+  passed('real v1 API, furigana, return filters, 2/4 and review, reload and saved retry');
+
+  await page.go('/learn/k1');
+  await page.wait(`!!document.querySelector('.detail-panel')`);
+  await observe(`window.__learningTest.rules={v1:{lesson:{delay:1000,ignoreAbort:true,patch:{title:'STALE V1'}}}}`);
+  await page.navigate('/learn/v1');
+  await page.wait(`!!document.querySelector('[role=status]')&&window.__learningTest.calls.some(call=>call.lessonId==='v1')`);
+  assert.equal(await observe(`!!document.querySelector('.detail-panel')`), false);
+  await page.navigate('/learn/k1');
+  await page.wait(`!!document.querySelector('.detail-panel')`);
+  await pause(1100);
+  assert.equal(await observe(`document.querySelector('.page-heading h1').textContent`), '日 — Mặt trời, ngày');
+  passed('rapid lesson ID switch clears old content and ignores a late response');
+
+  await page.go('/quiz?lessonId=k1');
+  await readyQuiz();
+  await page.click('.quiz-answer-options input[value="0"]');
+  await observe(`window.__learningTest.rules={v1:{questions:{delay:1000,ignoreAbort:true}}}`);
+  await page.navigate('/quiz?lessonId=v1');
+  await page.wait(`!!document.querySelector('[role=status]')&&window.__learningTest.calls.some(call=>call.lessonId==='v1'&&call.resource==='questions')`);
+  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  await page.navigate('/quiz?lessonId=k1');
+  await readyQuiz();
+  await pause(1100);
+  assert.equal(await observe(`document.querySelector('.quiz-top h1').textContent`), '日 — Mặt trời, ngày');
+  await observe(`window.__learningTest.rules={}`);
+  await page.navigate('/quiz?lessonId=v1');
+  await page.wait(`document.querySelector('.quiz-top h1')?.textContent==='水（みず）'`);
+  assert.match(await observe(`document.querySelector('#quiz-question-heading').textContent`), /読み方/);
+  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options input:checked')`), false);
+  assert.equal(await historyCount(), 3);
+  passed('rapid quiz ID switch ignores late questions and resets choices for the new lesson');
+
+  await page.go('/learn/k1');
+  await page.wait(`!!document.querySelector('.detail-panel')`);
+  const network = offline => page.send('Network.emulateNetworkConditions', {
+    offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
+  });
+  await network(true);
+  try {
+    await page.navigate('/learn/v1');
+    await alert();
+    assert.match(await observe(`document.querySelector('[role=alert]').textContent`), /kết nối/);
+    assert.equal(await observe(`!!document.querySelector('.detail-panel')`), false);
+  } finally {
+    await network(false);
+  }
+  const offlineRequests = (await calls()).lesson;
+  await retryResource('lesson', 'v1');
+  await page.wait(`document.querySelector('.page-heading h1')?.textContent==='水（みず）'&&!!document.querySelector('.detail-panel')`);
+  assert.equal((await calls()).lesson, offlineRequests + 1);
+  passed('v1 offline lesson uses a fresh API request after reconnect');
+
+  await page.go('/quiz?lessonId=v1', { questions: { network: true } });
+  await alert();
+  await page.wait(`document.querySelectorAll('[role=status]').length===0`);
+  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  const beforeRetry = await calls();
+  await observe(`window.__learningTest.rules={}`);
+  await retryResource('questions', 'v1');
+  await readyQuiz();
+  assert.deepEqual(await calls(), { ...beforeRetry, questions: beforeRetry.questions + 1 });
+  passed('v1 quiz retries only the failed questions request before starting');
+
+  for (const [name, rules, message] of [
+    ['missing v1', { questions: { status: 404, body: { error: {
+      code: 'LESSON_NOT_FOUND', message: 'Không tìm thấy bài học.', lessonId: 'v1',
+    } } } }, /Không tìm thấy bài v1/],
+    ['404 names a different lesson', { lesson: { status: 404, body: { error: {
+      code: 'LESSON_NOT_FOUND', message: 'Không tìm thấy bài học.', lessonId: 'k1',
+    } } } }, /HTTP 404/],
+    ['v1 invalid example', { lesson: { patch: { examples: [] } } }, /không hợp lệ/],
+    ['v1 wrong answer key', { questions: { patch: { answer: 1 } } }, /không hợp lệ/],
+    ['v1 questions from another lesson', { questions: { patch: { lessonId: 'k1' } } }, /không hợp lệ/],
+  ]) {
+    await page.go('/quiz?lessonId=v1', rules);
+    await alert();
+    assert.match(await observe(`document.querySelector('[role=alert]').textContent`), message);
+    assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+    assert.equal(await historyCount(), 3);
+    passed(name);
+  }
   assert.deepEqual(page.exceptions, []);
   console.log(`${cases.length} browser scenarios passed`);
 } catch (error) {

@@ -81,7 +81,7 @@ class Connection {
     this.scriptId = identifier;
     await this.evaluate(`document.documentElement.dataset.learningLeaving='yes'`);
     await this.send('Page.navigate', { url: `${base}${path}` });
-    await this.wait(`!document.documentElement.dataset.learningLeaving && location.pathname===${JSON.stringify(path.split('?')[0])} && !!document.querySelector('.page-container')`);
+    await this.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && location.pathname===${JSON.stringify(path.split('?')[0])} && !!document.querySelector('.page-container')`);
   }
   async navigate(path) {
     await this.evaluate(`history.pushState(history.state, '', ${JSON.stringify(path)});
@@ -170,7 +170,7 @@ try {
   assert.equal(await observe(`document.querySelectorAll('.quiz-history-row').length`), 1);
   await observe(`document.documentElement.dataset.learningLeaving='yes'`);
   await page.send('Page.reload', { ignoreCache: true });
-  await page.wait(`!document.documentElement.dataset.learningLeaving && document.querySelectorAll('.quiz-history-row').length===1`);
+  await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && document.querySelectorAll('.quiz-history-row').length===1`);
   assert.equal(await observe(`document.querySelector('.quiz-history-row').dataset.resultId`), result.id);
   await page.click('.quiz-history-row a');
   await page.wait(`!!document.querySelector('.quiz-result-score')`);
@@ -345,7 +345,7 @@ try {
   await observe(`document.documentElement.dataset.learningLeaving='yes'`);
   await page.send('Page.reload', { ignoreCache: true });
   const historyRow = `.quiz-history-row[data-result-id="${waterResult.id}"]`;
-  await page.wait(`!document.documentElement.dataset.learningLeaving && !!document.querySelector(${JSON.stringify(historyRow)})`);
+  await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && !!document.querySelector(${JSON.stringify(historyRow)})`);
   await page.click(`${historyRow} a`);
   await page.wait(`document.querySelector('.quiz-result-percentage strong')?.textContent==='50%'`);
   await page.click('.result-actions button:nth-child(2)');
@@ -520,7 +520,7 @@ try {
   const grammarHistory = `.quiz-history-row[data-result-id="${grammarResult.id}"]`;
   await observe(`document.documentElement.dataset.learningLeaving='yes'`);
   await page.send('Page.reload', { ignoreCache: true });
-  await page.wait(`!document.documentElement.dataset.learningLeaving && !!document.querySelector(${JSON.stringify(grammarHistory)})`);
+  await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && !!document.querySelector(${JSON.stringify(grammarHistory)})`);
   await page.click(`${grammarHistory} a`);
   await page.wait(`document.querySelector('.quiz-result-percentage strong')?.textContent==='50%'`);
   assert.ok(await observe(`[...document.querySelectorAll('.answer-explanation')].some(item=>item.textContent.includes(${JSON.stringify(grammarQuestions[1].explanation)}))`));

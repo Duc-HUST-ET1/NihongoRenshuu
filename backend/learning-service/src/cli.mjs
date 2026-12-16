@@ -20,8 +20,9 @@ try {
     console.log(versions.length ? `Applied: ${versions.join(', ')}` : 'Database migrations are up to date.');
     closeDatabase();
   } else if (command === 'seed') {
-    const { lessonId, questionCount } = seedDatabase(db);
-    console.log(`Seeded lesson ${lessonId}: ${questionCount} questions.`);
+    for (const { lessonId, questionCount } of seedDatabase(db)) {
+      console.log(`Seeded lesson ${lessonId}: ${questionCount} questions.`);
+    }
     closeDatabase();
   } else {
     const server = createLearningServer(db);

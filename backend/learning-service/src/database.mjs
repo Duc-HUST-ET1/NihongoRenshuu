@@ -5,8 +5,18 @@ import { fileURLToPath } from 'node:url';
 
 export const defaultDatabasePath = fileURLToPath(new URL('../data/learning.sqlite', import.meta.url));
 const migrationsDirectory = new URL('../migrations/', import.meta.url);
-const seedFile = new URL('../seeds/k1.json', import.meta.url);
-const questionIds = ['k1-meaning', 'k1-reading', 'k1-sunday', 'k1-example'];
+const seedRequirements = new Map([
+  ['k1', {
+    skill: 'Kanji',
+    questionIds: ['k1-meaning', 'k1-reading', 'k1-sunday', 'k1-example'],
+  }],
+  ['v1', {
+    skill: 'Từ vựng',
+    topic: 'Đồ ăn',
+    exampleCount: 1,
+    questionIds: ['v1-reading', 'v1-meaning', 'v1-request', 'v1-complete'],
+  }],
+]);
 
 export function openDatabase(path = defaultDatabasePath) {
   if (path !== ':memory:') mkdirSync(dirname(resolve(path)), { recursive: true });
@@ -56,16 +66,23 @@ function text(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-function validateSeed({ lesson, questions } = {}) {
+function validateSeed(seed) {
+  const { lesson, questions } = seed ?? {};
+  const requirements = seedRequirements.get(lesson?.id);
+  if (!requirements) throw new Error('Seed must identify a supported lesson (k1 or v1).');
+
   const lessonFields = ['id', 'title', 'skill', 'level', 'topic', 'japanese', 'reading', 'meaning', 'detail'];
-  if (!lesson || !lessonFields.every(field => text(lesson[field]))
-    || lesson.id !== 'k1' || lesson.level !== 'N5' || lesson.skill !== 'Kanji'
+  if (!lessonFields.every(field => text(lesson[field]))
+    || lesson.level !== 'N5' || lesson.skill !== requirements.skill
+    || (requirements.topic !== undefined && lesson.topic !== requirements.topic)
     || !Array.isArray(lesson.examples) || !lesson.examples.length
+    || (requirements.exampleCount !== undefined && lesson.examples.length !== requirements.exampleCount)
     || !lesson.examples.every(example => example && ['jp', 'reading', 'vi'].every(field => text(example[field])))) {
-    throw new Error('Seed must contain the complete N5 k1 lesson and its examples.');
+    throw new Error(`Seed must contain the complete N5 ${lesson.id} lesson and its examples.`);
   }
+  const { questionIds } = requirements;
   if (!Array.isArray(questions) || questions.length !== questionIds.length) {
-    throw new Error('Seed must contain exactly four k1 questions.');
+    throw new Error(`Seed must contain exactly four ${lesson.id} questions.`);
   }
   for (const [index, question] of questions.entries()) {
     if (!question || question.id !== questionIds[index] || question.lessonId !== lesson.id
@@ -76,12 +93,22 @@ function validateSeed({ lesson, questions } = {}) {
       || !Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.options.length) {
       throw new Error(`Invalid question, order, options or answer in seed: ${questionIds[index]}.`);
     }
+    if (lesson.id === 'v1' && (question.position !== index + 1 || question.answer !== index)) {
+      throw new Error(`Invalid position or answer in seed: ${question.id}. Expected position ${index + 1} and answer ${index}.`);
+    }
   }
 }
 
-export function seedDatabase(db, seed = JSON.parse(readFileSync(seedFile, 'utf8'))) {
-  validateSeed(seed);
-  const { lesson, questions } = seed;
+export function seedDatabase(db, seed) {
+  const seeds = seed === undefined
+    ? [...seedRequirements.keys()].map(id => {
+      const file = new URL(`../seeds/${id}.json`, import.meta.url);
+      const content = JSON.parse(readFileSync(file, 'utf8'));
+      if (content?.lesson?.id !== id) throw new Error(`Seed ${id}.json must contain lesson ${id}.`);
+      return content;
+    })
+    : [seed];
+  seeds.forEach(validateSeed);
   const saveLesson = db.prepare(`INSERT INTO lessons
     (id, title, skill, level, topic, japanese, reading, meaning, detail, examples_json)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -95,7 +122,7 @@ export function seedDatabase(db, seed = JSON.parse(readFileSync(seedFile, 'utf8'
     ON CONFLICT(id) DO UPDATE SET
       lesson_id = excluded.lesson_id, position = excluded.position, prompt = excluded.prompt,
       options_json = excluded.options_json, answer = excluded.answer, explanation = excluded.explanation`);
-  return transaction(db, () => {
+  return transaction(db, () => seeds.map(({ lesson, questions }) => {
     saveLesson.run(lesson.id, lesson.title, lesson.skill, lesson.level, lesson.topic,
       lesson.japanese, lesson.reading, lesson.meaning, lesson.detail, JSON.stringify(lesson.examples));
     questions.forEach((question, index) => {
@@ -103,5 +130,5 @@ export function seedDatabase(db, seed = JSON.parse(readFileSync(seedFile, 'utf8'
         JSON.stringify(question.options), question.answer, question.explanation);
     });
     return { lessonId: lesson.id, questionCount: questions.length };
-  });
+  }));
 }

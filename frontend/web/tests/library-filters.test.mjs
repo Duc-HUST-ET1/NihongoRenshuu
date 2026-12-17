@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readLibraryFilters, updateLibraryFilters, resetLibraryFilters } from '../src/libraryFilters.ts';
+import { mergeLibraryLessons, readLibraryFilters, updateLibraryFilters, resetLibraryFilters } from '../src/libraryFilters.ts';
 
 test('Japanese search and Vietnamese filter values survive a URL round trip', () => {
   const query = '  みず 水 + nước uống  ';
@@ -10,6 +10,7 @@ test('Japanese search and Vietnamese filter values survive a URL round trip', ()
     skill: 'Từ vựng',
     topic: 'Đồ ăn',
     status: 'Chưa học',
+    practice: '1',
   });
   const restored = readLibraryFilters(new URLSearchParams(params.toString()), 'N4');
   assert.deepEqual(restored, {
@@ -18,13 +19,14 @@ test('Japanese search and Vietnamese filter values survive a URL round trip', ()
     skill: 'Từ vựng',
     topic: 'Đồ ăn',
     status: 'Chưa học',
+    practice: true,
   });
 });
 
 test('missing or invalid filters use the learner target and safe defaults', () => {
-  const defaults = { query: '', level: 'N4', skill: 'Tất cả', topic: 'Tất cả', status: 'Tất cả' };
+  const defaults = { query: '', level: 'N4', skill: 'Tất cả', topic: 'Tất cả', status: 'Tất cả', practice: false };
   assert.deepEqual(readLibraryFilters(new URLSearchParams(), 'N4'), defaults);
-  const invalid = new URLSearchParams({ level: 'N9', skill: 'reading', topic: 'missing', status: 'false' });
+  const invalid = new URLSearchParams({ level: 'N9', skill: 'reading', topic: 'missing', status: 'false', practice: 'true' });
   assert.deepEqual(readLibraryFilters(invalid, 'N4'), defaults);
   assert.equal(readLibraryFilters(invalid, 'unknown-target').level, 'N5');
   assert.equal(readLibraryFilters(new URLSearchParams({ level: 'Tất cả' }), 'N4').level, 'Tất cả');
@@ -51,21 +53,49 @@ test('changing one filter preserves the others, unrelated parameters and the sou
 });
 
 test('reset removes all active filters together and follows the current target', () => {
-  const source = new URLSearchParams({ q: 'みず', level: 'N5', skill: 'Kanji', topic: 'Đồ ăn', status: 'Đã học', source: 'dashboard' });
+  const source = new URLSearchParams({ q: 'みず', level: 'N5', skill: 'Kanji', topic: 'Đồ ăn', status: 'Đã học', practice: '1', source: 'dashboard' });
   const original = source.toString();
   const reset = resetLibraryFilters(source);
   assert.equal(source.toString(), original);
   assert.equal(reset.toString(), 'source=dashboard');
   assert.deepEqual(readLibraryFilters(reset, 'N4'), {
-    query: '', level: 'N4', skill: 'Tất cả', topic: 'Tất cả', status: 'Tất cả',
+    query: '', level: 'N4', skill: 'Tất cả', topic: 'Tất cả', status: 'Tất cả', practice: false,
   });
   const all = resetLibraryFilters(source, true);
   assert.equal(all.get('level'), 'Tất cả');
   assert.equal(all.get('source'), 'dashboard');
   assert.deepEqual(readLibraryFilters(all, 'N4'), {
-    query: '', level: 'Tất cả', skill: 'Tất cả', topic: 'Tất cả', status: 'Tất cả',
+    query: '', level: 'Tất cả', skill: 'Tất cả', topic: 'Tất cả', status: 'Tất cả', practice: false,
   });
   assert.deepEqual([...all.keys()].sort(), ['level', 'source']);
+});
+
+test('removing the practice filter preserves the query and other filters', () => {
+  const params = new URLSearchParams('q=%E6%B0%B4&skill=T%E1%BB%AB+v%E1%BB%B1ng&practice=1&practice=1');
+  const next = updateLibraryFilters(params, { practice: '' });
+  assert.equal(next.has('practice'), false);
+  assert.deepEqual(readLibraryFilters(next, 'N5'), {
+    query: '水', level: 'N5', skill: 'Từ vựng', topic: 'Tất cả', status: 'Tất cả', practice: false,
+  });
+});
+
+test('catalog counts and metadata override local duplicates, including a zero count', () => {
+  const changed = { id: 'v1', title: 'Nước từ API', level: 'N5', skill: 'Từ vựng',
+    topic: 'Đồ uống', japanese: '水', reading: 'みず', meaning: 'nước', questionCount: 0 };
+  const apiOnly = { ...changed, id: 'api-only', title: 'Bài mới từ API', questionCount: 2 };
+  const merged = mergeLibraryLessons([changed, apiOnly]);
+  assert.equal(merged.length, new Set(merged.map(lesson => lesson.id)).size);
+  assert.deepEqual(merged.find(lesson => lesson.id === 'v1'), { ...changed, source: 'api' });
+  assert.deepEqual(merged.find(lesson => lesson.id === 'api-only'), { ...apiOnly, source: 'api' });
+  assert.equal(merged.find(lesson => lesson.id === 'l1').questionCount, 1);
+  assert.equal(merged.find(lesson => lesson.id === 'k2').questionCount, 0);
+  assert.equal(readLibraryFilters(new URLSearchParams({ topic: 'Đồ uống' }), 'N5', merged.map(lesson => lesson.topic)).topic, 'Đồ uống');
+});
+
+test('without a catalog response, only sample-only lessons and their exact linked counts are available', () => {
+  const lessons = mergeLibraryLessons([]);
+  assert.deepEqual(lessons.map(({ id, questionCount }) => [id, questionCount]),
+    [['k2', 0], ['k3', 0], ['v2', 1], ['g2', 1], ['l1', 1], ['l2', 0]]);
 });
 
 test('updating or clearing a repeated filter leaves no stale duplicate values', () => {

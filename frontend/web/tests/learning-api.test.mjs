@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LearningApiError, loadLesson, loadQuestions, parseLesson, parseQuestions, requestLearning } from '../src/learningApi.ts';
+import { LearningApiError, loadLesson, loadLessonList, loadQuestions, parseLesson, parseLessonList, parseQuestions, requestLearning } from '../src/learningApi.ts';
 import { createQuizAttempt, gradeQuiz } from '../src/quiz.ts';
 
 const fixture = (name, id = 'k1') => JSON.parse(readFileSync(new URL(`../../../shared/api-contracts/learning-${id}/${name}.json`, import.meta.url), 'utf8'));
@@ -9,6 +9,22 @@ const parseK1Lesson = value => parseLesson(value, 'k1');
 const parseK1Questions = value => parseQuestions(value, 'k1');
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 const isKind = kind => error => error instanceof LearningApiError && error.kind === kind;
+
+test('the list request uses the same-origin N5 endpoint and accepts a zero count', async t => {
+  const { detail, examples, ...fields } = fixture('lesson');
+  const summary = { ...fields, questionCount: 0 };
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url, '/api/lessons?level=N5');
+    return json([summary]);
+  });
+  assert.deepEqual(await loadLessonList('N5', new AbortController().signal), [summary]);
+  assert.deepEqual(parseLessonList([]), []);
+  for (const invalid of [null, { data: [summary] }, [summary, summary],
+    ...[ { level: 'N4' }, { reading: '' }, { questionCount: -1 }, { questionCount: 2.5 }, { questionCount: '4' }, { questionCount: undefined }]
+      .map(change => [{ ...summary, ...change }])]) {
+    assert.throws(() => parseLessonList(invalid), isKind('contract'));
+  }
+});
 
 test('the published lesson and all four ordered questions map directly to existing UI types', () => {
   for (const id of ['k1', 'v1', 'g1']) {

@@ -1,19 +1,21 @@
 import { useEffect, useState } from 'react';
-import { LearningApiError, type ApiLessonId } from './learningApi';
+import { LearningApiError } from './learningApi';
 
 type ResourceState<T> = { status: 'loading' } | { status: 'ready'; data: T } | { status: 'error'; error: LearningApiError };
 
-export function useLearningResource<T>(
-  lessonId: ApiLessonId,
-  load: (lessonId: ApiLessonId, signal: AbortSignal) => Promise<T>,
-) {
+type LearningResource<T> = { state: ResourceState<T>; retry: () => void };
+
+export function useLearningResource<Key, T>(
+  key: Key,
+  load: (key: Key, signal: AbortSignal) => Promise<T>,
+): LearningResource<T> {
   const [state, setState] = useState<ResourceState<T>>({ status: 'loading' });
   const [request, setRequest] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
     setState({ status: 'loading' });
-    load(lessonId, controller.signal).then(data => {
+    load(key, controller.signal).then(data => {
       if (active) setState({ status: 'ready', data });
     }).catch(error => {
       if (!active) return;
@@ -21,7 +23,7 @@ export function useLearningResource<T>(
         : new LearningApiError('network', 'Không thể tải dữ liệu từ API. Vui lòng thử lại.') });
     });
     return () => { active = false; controller.abort(); };
-  }, [lessonId, load, request]);
+  }, [key, load, request]);
   return {
     state,
     retry: () => {
@@ -32,7 +34,7 @@ export function useLearningResource<T>(
 }
 
 export function LearningResourceStatus<T>({ resource, label }: {
-  resource: ReturnType<typeof useLearningResource<T>>;
+  resource: LearningResource<T>;
   label: string;
 }) {
   const { state, retry } = resource;

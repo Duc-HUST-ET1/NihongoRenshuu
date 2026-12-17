@@ -4,7 +4,8 @@ export type LessonReturnTo = {
   search: string;
   label: typeof labels[keyof typeof labels];
 };
-export type LessonNavigationState = { lessonReturnTo: LessonReturnTo };
+type ApiLessonNavigation = { id: string; questionCount: number };
+export type LessonNavigationState = { lessonReturnTo: LessonReturnTo; apiLesson?: ApiLessonNavigation };
 const defaultReturnTo = (): LessonReturnTo => ({ pathname: '/library', search: '', label: 'Thư viện' });
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -25,6 +26,17 @@ export function getLessonReturnTo(state?: unknown): LessonReturnTo {
   return legacy?.pathname === '/library' ? legacy : defaultReturnTo();
 }
 
-export function createLessonNavigationState(origin?: unknown): LessonNavigationState {
-  return { lessonReturnTo: destination(origin) ?? defaultReturnTo() };
+export function getApiLessonNavigation(state: unknown, lessonId: string | undefined): ApiLessonNavigation | undefined {
+  if (!lessonId || !isRecord(state) || !isRecord(state.apiLesson) || state.apiLesson.id !== lessonId) return;
+  const { questionCount } = state.apiLesson;
+  if (typeof questionCount === 'number' && Number.isSafeInteger(questionCount) && questionCount >= 0) {
+    return { id: lessonId, questionCount };
+  }
+}
+
+export function createLessonNavigationState(origin?: unknown, apiLesson?: ApiLessonNavigation): LessonNavigationState {
+  return {
+    lessonReturnTo: destination(origin) ?? defaultReturnTo(),
+    ...(apiLesson && { apiLesson: { id: apiLesson.id, questionCount: apiLesson.questionCount } }),
+  };
 }

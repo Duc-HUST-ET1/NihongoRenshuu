@@ -4,7 +4,7 @@ import { RotateCcw } from 'lucide-react';
 import { lessons, questions } from './data';
 import { quizReview, quizScore, type QuizResult } from './quiz';
 import { mockSectionScores } from './mock';
-import { createLessonNavigationState, getLessonReturnTo, type LessonReturnTo } from './lessonNavigation';
+import { createLessonNavigationState, getApiLessonNavigation, getLessonReturnTo, type LessonNavigationState } from './lessonNavigation';
 
 function resultTitle(result: QuizResult) {
   if (result.type === 'mock') return `Thi thử · ${result.exam?.title ?? 'Đề mẫu đã lưu'} · ${result.exam?.scope === 'all' ? 'Toàn đề mẫu' : result.exam?.sections[0]?.title ?? 'Một phần'}`;
@@ -50,10 +50,11 @@ export function QuizResultPage({ results }: { results: QuizResult[] }) {
   const returnTo = getLessonReturnTo(location.state);
   const result = results.find(item => item.id === resultId);
   if (!result) return <div className="empty-state"><h1>Không tìm thấy kết quả</h1><p>Lượt luyện này không còn trong lịch sử trên thiết bị.</p><Link className="button primary" to="/quiz">Về Kiểm tra</Link></div>;
-  return <QuizResultView key={result.id} result={result} lessonReturnTo={returnTo} onRetry={() => navigate(`${result.type === 'mock' ? '/mock' : '/quiz'}?retry=${encodeURIComponent(result.id)}`, { state: createLessonNavigationState(returnTo) })}/>;
+  const lessonState = createLessonNavigationState(returnTo, getApiLessonNavigation(location.state, result.lessonId));
+  return <QuizResultView key={result.id} result={result} lessonState={lessonState} onRetry={() => navigate(`${result.type === 'mock' ? '/mock' : '/quiz'}?retry=${encodeURIComponent(result.id)}`, { state: lessonState })}/>;
 }
 
-export function QuizResultView({ result, onRetry, lessonReturnTo }: { result: QuizResult; onRetry: () => void; lessonReturnTo?: LessonReturnTo }) {
+export function QuizResultView({ result, onRetry, lessonState }: { result: QuizResult; onRetry: () => void; lessonState: LessonNavigationState }) {
   const [filter, setFilter] = useState<'all' | 'incorrect' | 'skipped'>('all');
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const score = quizScore(result);
@@ -87,7 +88,7 @@ export function QuizResultView({ result, onRetry, lessonReturnTo }: { result: Qu
     <div className="session-actions result-actions">
       {wrong > 0 && <button className="button primary" onClick={reviewWrong}>Ôn câu sai ({wrong})</button>}
       {review && <button className={`button ${wrong ? 'outline' : 'primary'}`} onClick={onRetry}><RotateCcw size={16} aria-hidden="true"/> Làm lại</button>}
-      {result.lessonId && <Link className="button outline" to={`/learn/${encodeURIComponent(result.lessonId)}`} state={createLessonNavigationState(lessonReturnTo)}>Về bài học</Link>}
+      {result.lessonId && <Link className="button outline" to={`/learn/${encodeURIComponent(result.lessonId)}`} state={lessonState}>Về bài học</Link>}
       {result.type === 'mock' && <Link className="button outline" to="/mock">Chọn đề mẫu</Link>}
       <Link className="button outline" to="/quiz">Về Kiểm tra</Link>
     </div>

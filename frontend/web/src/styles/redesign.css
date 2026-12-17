@@ -1146,11 +1146,42 @@ textarea:focus-visible {
   margin-top: 14px;
 }
 
+.library-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  margin-top: 5px;
+}
+
+.library-filters .library-practice-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.library-practice-filter input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
 .library-filter-toggle.text-link {
   min-height: 44px;
   gap: 7px;
-  margin-top: 5px;
   font-size: 13px;
+}
+
+.library-catalog-status {
+  margin-bottom: 16px;
+}
+
+.library-catalog-status .empty-state {
+  padding: 16px;
 }
 
 .library-filter-toggle[aria-expanded="true"] svg {

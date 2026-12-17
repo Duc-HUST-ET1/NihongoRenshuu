@@ -1,19 +1,33 @@
-import { lessons } from './data.ts';
+import { lessons, questionsForLesson } from './data.ts';
+import { isApiLessonId, type LessonSummary } from './learningApi.ts';
 
-export const libraryFilterKeys = ['q', 'level', 'skill', 'topic', 'status'] as const;
+export const libraryFilterKeys = ['q', 'level', 'skill', 'topic', 'status', 'practice'] as const;
 type FilterKey = typeof libraryFilterKeys[number];
+type LibraryLesson = LessonSummary & { source: 'api' | 'sample' };
 const levels = ['N5', 'N4', 'N3', 'N2', 'N1'];
 const all = 'Tất cả';
+const sampleTopics = [...new Set(lessons.map(lesson => lesson.topic))];
 const validValue = (value: string | null, options: string[], fallback: string) =>
   value !== null && options.includes(value) ? value : fallback;
 
-export function readLibraryFilters(params: URLSearchParams, targetLevel: string) {
+export function mergeLibraryLessons(apiLessons: LessonSummary[]): LibraryLesson[] {
+  const byId = new Map<string, LibraryLesson | null>();
+  for (const lesson of lessons) {
+    byId.set(lesson.id, isApiLessonId(lesson.id) ? null
+      : { ...lesson, source: 'sample', questionCount: questionsForLesson(lesson.id).length });
+  }
+  for (const lesson of apiLessons) byId.set(lesson.id, { ...lesson, source: 'api' });
+  return [...byId.values()].filter(lesson => lesson !== null);
+}
+
+export function readLibraryFilters(params: URLSearchParams, targetLevel: string, topics = sampleTopics) {
   return {
     query: params.get('q') ?? '',
     level: validValue(params.get('level'), [all, ...levels], validValue(targetLevel, levels, 'N5')),
     skill: validValue(params.get('skill'), [all, ...new Set(lessons.map(lesson => lesson.skill))], all),
-    topic: validValue(params.get('topic'), [all, ...new Set(lessons.map(lesson => lesson.topic))], all),
+    topic: validValue(params.get('topic'), [all, ...topics], all),
     status: validValue(params.get('status'), [all, 'Đã học', 'Chưa học'], all),
+    practice: params.get('practice') === '1',
   };
 }
 
@@ -22,7 +36,7 @@ export function updateLibraryFilters(params: URLSearchParams, changes: Partial<R
   for (const key of libraryFilterKeys) {
     const value = changes[key];
     if (value === undefined) continue;
-    if (value === '') next.delete(key);
+    if (value === '' || (key === 'practice' && value !== '1')) next.delete(key);
     else next.set(key, value);
   }
   return next;

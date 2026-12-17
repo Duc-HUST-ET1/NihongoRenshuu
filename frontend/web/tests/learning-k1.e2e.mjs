@@ -55,25 +55,29 @@ class Connection {
     // injection; ignoreAbort simulates transports that still resolve after exit.
     const injection = `(() => {
       const original = window.fetch.bind(window);
-      const test = window.__learningTest = {rules: ${JSON.stringify(rules)}, calls: []};
+      const test = window.__learningTest = {rules: ${JSON.stringify(rules)}, calls: [], listCalls: []};
       window.fetch = async (input, init) => {
-        const path = new URL(String(input), location.href).pathname;
-        const match = /^\\/api\\/lessons\\/(k1|v1|g1)(\\/questions)?$/.exec(path);
-        if (!match) return original(input, init);
-        const [, lessonId, questions] = match;
-        const resource = questions ? 'questions' : 'lesson';
+        const { pathname: path, search } = new URL(String(input), location.href);
+        const match = /^\\/api\\/lessons\\/([^/]+)(\\/questions)?$/.exec(path);
+        const isList = path === '/api/lessons';
+        if (!isList && !match) return original(input, init);
+        const [, lessonId, questions] = match ?? [];
+        const resource = isList ? 'list' : questions ? 'questions' : 'lesson';
         const rule = {...(test.rules[lessonId]?.[resource] ?? test.rules[resource])};
-        test.calls.push({path, resource, lessonId});
+        if (isList) test.listCalls.push(path + search);
+        else test.calls.push({path, resource, lessonId});
         if (rule.delay) await new Promise(resolve => setTimeout(resolve, rule.delay));
         if (rule.network) throw new TypeError('Test connection failure');
         if (rule.status) return new Response(rule.raw ?? JSON.stringify(rule.body), {
           status: rule.status, headers: {'Content-Type': rule.contentType || 'application/json'}
         });
         const response = await original(input, rule.ignoreAbort ? {...init, signal: undefined} : init);
-        if (!rule.patch && !rule.truncate) return response;
+        if (!rule.patch && !rule.truncate && !rule.append) return response;
         let body = await response.json();
         if (rule.truncate) body = body.slice(0, 3);
-        if (rule.patch) Object.assign(Array.isArray(body) ? body[0] : body, rule.patch);
+        if (rule.patch) Object.assign(rule.patchId ? body.find(item => item.id === rule.patchId)
+          : Array.isArray(body) ? body[0] : body, rule.patch);
+        if (rule.append) body.push(rule.append);
         return new Response(JSON.stringify(body), {status: response.status, headers: {'Content-Type': 'application/json'}});
       };
     })();`;
@@ -111,13 +115,16 @@ const observe = expression => page.evaluate(expression);
 const historyCount = () => observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')||'{}').quizResults?.length||0`);
 const calls = () => observe(`window.__learningTest.calls.reduce((sum, call) => ({...sum, [call.resource]: (sum[call.resource]||0)+1}), {})`);
 const readyQuiz = () => page.wait(`!!document.querySelector('.quiz-answer-options')`);
+const readyCatalog = () => page.wait(`!!document.querySelector('.library-page')&&window.__learningTest.listCalls.length>0&&!document.querySelector('.library-catalog-status')`);
+const practiceFilter = '.library-practice-filter input';
 const alert = () => page.wait(`!!document.querySelector('[role=alert]')`);
 const retryResource = (resource, id = 'k1') => page.click(`section[aria-label="${resource === 'lesson' ? 'bài học' : 'câu hỏi'} ${id}"] button`);
 const cases = [];
 const passed = name => { cases.push(name); console.log(`PASS ${name}`); };
 try {
   // Real SQLite -> HTTP -> Vite proxy -> lesson -> four questions -> local result.
-  await page.go('/library?q=%E6%97%A5&level=N5&skill=Kanji');
+  await page.go('/library?q=%E6%97%A5&level=N5&skill=Kanji&practice=1');
+  await readyCatalog();
   const libraryUrl = await observe('location.pathname+location.search');
   await page.click('.lesson-card button[aria-label="Bắt đầu bài 日 — Mặt trời, ngày"]');
   await page.wait(`!!document.querySelector('.detail-panel')`);
@@ -303,7 +310,8 @@ try {
   assert.equal(await historyCount(), 2);
   passed('lesson content, question prompts, answer keys and explanations come from the API response');
 
-  await page.go('/library?q=%E6%B0%B4&level=N5&skill=T%E1%BB%AB+v%E1%BB%B1ng');
+  await page.go('/library?q=%E6%B0%B4&level=N5&skill=T%E1%BB%AB+v%E1%BB%B1ng&practice=1');
+  await readyCatalog();
   const v1LibraryUrl = await observe('location.pathname+location.search');
   await page.click('.lesson-card button[aria-label="Bắt đầu bài 水（みず）"]');
   await page.wait(`document.querySelector('.page-heading h1')?.textContent==='水（みず）'`);
@@ -445,6 +453,7 @@ try {
   for (const [width, height] of [[1440, 1000], [768, 1024], [390, 844], [320, 720]]) {
     await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     await page.go(allLessonsUrl);
+    await readyCatalog();
     const cards = await observe(`[...document.querySelectorAll('.library-grid .lesson-card')].map(card => {
       const cardRect = card.getBoundingClientRect();
       const label = card.querySelector('.lesson-practice-label');
@@ -468,6 +477,7 @@ try {
   }
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await page.go(allLessonsUrl);
+  await readyCatalog();
   const openLesson = title => page.click(`.lesson-card button[aria-label=${JSON.stringify(`Bắt đầu bài ${title}`)}]`);
   for (const [title, available] of Object.entries(practiceByTitle)) {
     await openLesson(title);
@@ -478,9 +488,10 @@ try {
   }
   passed('library labels and lesson practice buttons agree for all sample lessons');
 
-  const grammarLibrary = '/library?' + new URLSearchParams({ q: 'てください', level: 'N5', skill: 'Ngữ pháp', topic: 'Yêu cầu' });
+  const grammarLibrary = '/library?' + new URLSearchParams({ q: 'てください', level: 'N5', skill: 'Ngữ pháp', topic: 'Yêu cầu', practice: '1' });
   const grammarQuestions = JSON.parse(await readFile(new URL('../../../shared/api-contracts/learning-g1/questions.json', import.meta.url), 'utf8'));
   await page.go(grammarLibrary);
+  await readyCatalog();
   assert.equal(await observe(`document.querySelectorAll('.library-grid .lesson-card').length`), 1);
   await page.click('.lesson-card .save-button');
   assert.equal(await observe(`document.querySelector('.lesson-card .save-button').getAttribute('aria-pressed')`), 'true');
@@ -514,6 +525,7 @@ try {
   await page.wait(`!!document.querySelector('.detail-panel')`);
   await page.click('.back-link');
   await page.wait(`!!document.querySelector('.library-page')`);
+  await readyCatalog();
   assert.equal(await observe('location.pathname+location.search'), grammarLibrary);
   assert.equal(await observe(`document.querySelector('.lesson-card .save-button').getAttribute('aria-pressed')`), 'true');
   await page.go('/progress');
@@ -559,6 +571,111 @@ try {
   assert.equal(await observe(`!!document.querySelector('.quiz-answer-options input:checked')`), false);
   assert.equal(await historyCount(), 4);
   passed('switching between g1 and v1 clears stale questions and choices');
+
+  const libraryTitles = () => observe(`[...document.querySelectorAll('.library-grid h3')].map(item=>item.textContent)`);
+  const selectLibraryFilter = async (key, value) => {
+    await observe(`(() => {
+      const select = document.querySelector('#library-${key}');
+      select.value = ${JSON.stringify(value)};
+      select.dispatchEvent(new Event('change', { bubbles:true }));
+    })()`);
+    await page.wait(`new URLSearchParams(location.search).get('${key}')===${JSON.stringify(value)}`);
+  };
+  const togglePractice = async enabled => {
+    await page.click(practiceFilter);
+    await page.wait(`(new URLSearchParams(location.search).get('practice')==='1')===${enabled}
+      && document.querySelector('${practiceFilter}').checked===${enabled}`);
+  };
+  const n5PracticeTitles = ['日 — Mặt trời, ngày', '水（みず）', '〜てください', 'Ở quán cà phê'];
+  await page.go('/library');
+  await readyCatalog();
+  await selectLibraryFilter('level', 'N5');
+  await togglePractice(true);
+  assert.equal(await observe(`new URLSearchParams(location.search).get('level')`), 'N5');
+  assert.deepEqual(await libraryTitles(), n5PracticeTitles);
+  assert.equal(await observe(`document.querySelectorAll('.library-grid .lesson-practice-label').length`), 4);
+  assert.deepEqual(await observe(`[...new Set(window.__learningTest.listCalls)]`), ['/api/lessons?level=N5']);
+  await selectLibraryFilter('skill', 'Từ vựng');
+  await selectLibraryFilter('topic', 'Đồ ăn');
+  await selectLibraryFilter('status', 'Chưa học');
+  await observe(`document.querySelector('#library-search').focus()`);
+  await page.send('Input.insertText', { text: 'みず' });
+  await page.wait(`new URLSearchParams(location.search).get('q')==='みず'`);
+  assert.deepEqual(await libraryTitles(), ['水（みず）']);
+  const practiceUrl = await observe('location.search');
+  await observe(`document.documentElement.dataset.learningLeaving='yes'`);
+  await page.send('Page.reload', { ignoreCache: true });
+  await page.wait(`document.documentElement&&!document.documentElement.dataset.learningLeaving&&!!document.querySelector('.library-page')`);
+  await readyCatalog();
+  assert.equal(await observe('location.search'), practiceUrl);
+  assert.deepEqual(await libraryTitles(), ['水（みず）']);
+  assert.equal(await observe(`document.querySelector('#library-search').value`), 'みず');
+  assert.equal(await observe(`document.querySelector('${practiceFilter}').checked`), true);
+  await togglePractice(false);
+  assert.equal(await observe(`new URLSearchParams(location.search).has('practice')`), false);
+  await togglePractice(true);
+  await page.click('.library-reset');
+  await page.wait(`location.search===''&&document.querySelector('#library-level').value==='N4'`);
+  assert.equal(await observe('location.search'), '');
+  assert.equal(await observe(`document.querySelector('#library-level').value`), 'N4');
+  assert.equal(await observe(`document.querySelector('${practiceFilter}').checked`), false);
+  passed('N5 practice filter composes with keyword, skill, topic and progress, survives reload and resets to target defaults');
+
+  const zeroCountUrl = '/library?' + new URLSearchParams({ level: 'N5', skill: 'Ngữ pháp', topic: 'Chủ đề từ API' });
+  await page.go(zeroCountUrl, { list: { patchId: 'g1', patch: { title: 'Ngữ pháp từ API', topic: 'Chủ đề từ API', questionCount: 0 } } });
+  await readyCatalog();
+  assert.deepEqual(await libraryTitles(), ['Ngữ pháp từ API']);
+  assert.equal(await observe(`!!document.querySelector('.lesson-practice-label')`), false);
+  await openLesson('Ngữ pháp từ API');
+  await page.wait(`!!document.querySelector('.practice-callout')`);
+  assert.equal(await observe(`!!document.querySelector('.practice-callout button')`), false);
+  await page.click('.back-link');
+  await readyCatalog();
+  await togglePractice(true);
+  assert.deepEqual(await libraryTitles(), []);
+  assert.match(await observe(`document.querySelector('.library-empty h2').textContent`), /Không tìm thấy bài học phù hợp/);
+  passed('API metadata replaces local cards and a server zero count hides practice and shows an empty filtered result');
+
+  const extraLesson = { id: 'catalog-extra', title: 'Bài mới từ danh sách', level: 'N5', skill: 'Ngữ pháp',
+    topic: 'Yêu cầu', japanese: 'お待ちください。', reading: 'おまちください。', meaning: 'Xin hãy đợi.' };
+  await page.go('/library?level=N5&practice=1&q=' + encodeURIComponent(extraLesson.title), {
+    list: { append: { ...extraLesson, questionCount: 1 } },
+    'catalog-extra': {
+      lesson: { status: 200, body: { ...extraLesson, detail: extraLesson.meaning, examples: [] } },
+      questions: { status: 200, body: [{ ...grammarQuestions[0], id: 'extra-question', lessonId: extraLesson.id }] },
+    },
+  });
+  await readyCatalog();
+  assert.deepEqual(await libraryTitles(), [extraLesson.title]);
+  await openLesson(extraLesson.title);
+  await page.wait(`!!document.querySelector('.practice-callout button')`);
+  await page.click('.practice-callout button');
+  await readyQuiz();
+  assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 1);
+  assert.deepEqual(await observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`),
+    ['/api/lessons/catalog-extra', '/api/lessons/catalog-extra/questions']);
+  passed('an API-only catalog row opens a lesson and quiz through the existing routes');
+
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 780, deviceScaleFactor: 1, mobile: false });
+  await page.go('/library?level=N5&practice=1',
+    { list: { delay: 600, status: 503, raw: 'Unavailable', contentType: 'text/plain' } });
+  await page.wait(`!!document.querySelector('.library-catalog-status [role=status]')`);
+  await alert();
+  assert.match(await observe(`document.querySelector('.library-catalog-status [role=alert]').textContent`), /HTTP 503/);
+  assert.deepEqual(await libraryTitles(), ['Ở quán cà phê']);
+  const selectedFilters = await observe('location.search');
+  const failedListCalls = await observe('window.__learningTest.listCalls.length');
+  await observe(`window.__learningTest.rules={list:{delay:500}}`);
+  await page.click('.library-catalog-status button');
+  await page.wait(`!!document.querySelector('.library-catalog-status [role=status]')`);
+  await readyCatalog();
+  assert.equal(await observe('window.__learningTest.listCalls.length'), failedListCalls + 1);
+  assert.equal(await observe('location.search'), selectedFilters);
+  assert.deepEqual(await libraryTitles(), n5PracticeTitles);
+  assert.ok(await observe('document.documentElement.scrollWidth<=innerWidth'));
+  assert.equal(await observe(`document.querySelector('${practiceFilter}').checked`), true);
+  await page.screenshot('library-filter-320');
+  passed('catalog error leaves samples visible and retry keeps the selected filters on a 320px viewport');
 
   assert.deepEqual(page.exceptions, []);
   console.log(`${cases.length} browser scenarios passed`);

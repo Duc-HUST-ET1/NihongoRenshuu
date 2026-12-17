@@ -32,6 +32,8 @@ The client validates each direct JSON body, including the lesson metadata, examp
 
 New attempts snapshot the fetched question list once. Saved results and **Làm lại** continue using the existing browser snapshot (including older local results); they do not need a new API call. Library filters and the lesson return destination remain in the existing navigation state.
 
+The Library loads [N5 lesson summaries](../../shared/api-contracts/learning-list/README.md) through the same proxy. It combines the API rows with the remaining local sample lessons by ID. API fields and question counts take precedence for matching IDs. The **Có bài luyện** filter uses `practice=1` in the URL and includes lessons with at least one linked question. If the catalog request fails, local sample lessons stay visible and **Thử lại** reloads the catalog with the active filters intact.
+
 ## Prototype coverage
 
 - Mock login, registration, and onboarding for JLPT target and daily study goal.
@@ -71,4 +73,4 @@ node tests/learning-k1.e2e.mjs
 
 Use your Chrome/Chromium/Brave executable in the second command. `WEB_TEST_URL` and `BROWSER_CDP_URL` override the test defaults (`http://127.0.0.1:5176`, `http://127.0.0.1:9230`). Successful test requests reach the real API through Vite; explicit fetch fault injection covers slow/error/invalid responses and transports resolving after navigation. The suite checks the four-question flow, local results/history/retry, duplicate submit, library filters, independent request retry, and mobile loading/error layout. It blocks external Google Fonts requests to keep navigation checks independent of that service (screenshots use fallback fonts). Screenshots are written under `/tmp/learning-k1-*.png`.
 
-For each API-backed lesson, the suite submits `[0, 1, 0, null]` and verifies the 2/4 score, 50% result, review and local history after reload. It also checks slow, failed and invalid responses, switches lesson IDs while requests are pending, and verifies the library's **Có bài luyện** labels at 1440, 768, 390 and 320 px.
+For each seeded API lesson, the suite opens the lesson from a filtered library, submits `[0, 1, 0, null]`, and verifies the 2/4 score, 50% result, review and local history after reload. It also checks slow, failed and invalid responses, switches lesson IDs while requests are pending, and verifies the library's **Có bài luyện** labels at 1440, 768, 390 and 320 px. The catalog cases cover saved URL filters, reset, zero counts and retry at 320 px.

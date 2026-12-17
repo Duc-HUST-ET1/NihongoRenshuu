@@ -6,6 +6,7 @@ Backend đọc nội dung cho ba bài N5 **日 — Mặt trời, ngày (`k1`)**,
 
 | API | Phản hồi thành công |
 | --- | --- |
+| `GET /api/lessons?level=N5` | `200`, mảng thẻ bài N5 với `questionCount` từ SQLite |
 | `GET /api/lessons/k1` | `200`, object bài học trực tiếp |
 | `GET /api/lessons/k1/questions` | `200`, mảng bốn câu trực tiếp |
 | `GET /api/lessons/v1` | `200`, object bài học trực tiếp |
@@ -13,7 +14,7 @@ Backend đọc nội dung cho ba bài N5 **日 — Mặt trời, ngày (`k1`)**,
 | `GET /api/lessons/g1` | `200`, object bài học trực tiếp |
 | `GET /api/lessons/g1/questions` | `200`, mảng bốn câu trực tiếp |
 
-Contract và JSON mẫu cho [`k1`](../../shared/api-contracts/learning-k1/README.md), [`v1`](../../shared/api-contracts/learning-v1/README.md) và [`g1`](../../shared/api-contracts/learning-g1/README.md).
+Contract và JSON mẫu cho [danh sách N5](../../shared/api-contracts/learning-list/README.md), [`k1`](../../shared/api-contracts/learning-k1/README.md), [`v1`](../../shared/api-contracts/learning-v1/README.md) và [`g1`](../../shared/api-contracts/learning-g1/README.md).
 
 Seed lấy nội dung bài học và bốn câu cho mỗi bài từ `frontend/web/src/data.ts`. Hai màn `/learn/k1` và lượt mới ở `/quiz?lessonId=k1` đã đọc API. Cấu hình proxy local và kiểm thử nằm trong [README frontend](../../frontend/web/README.md#learning-api-for-k1). Tạo lượt luyện, chấm điểm, snapshot, làm lại kết quả đã lưu và lịch sử tiếp tục ở trình duyệt.
 
@@ -33,6 +34,7 @@ npm start
 API mặc định chạy tại `http://127.0.0.1:3001`. Startup chỉ mở API, không tự seed lại dữ liệu. Nếu DB chưa được khởi tạo, chạy migration và seed trước.
 
 ```sh
+curl -i 'http://127.0.0.1:3001/api/lessons?level=N5'
 curl -i http://127.0.0.1:3001/api/lessons/k1
 curl -i http://127.0.0.1:3001/api/lessons/k1/questions
 curl -i http://127.0.0.1:3001/api/lessons/v1
@@ -78,7 +80,7 @@ Schema được tạo bởi [001_learning_content.sql](./migrations/001_learning
 
 ## Phản hồi lỗi
 
-Cả hai route kiểm tra bài tồn tại trong DB trước khi trả dữ liệu. ID chưa seed, ví dụ `unknown` hoặc `k2`, trả `404` với `Content-Type: application/json; charset=utf-8`:
+Hai route chi tiết kiểm tra bài tồn tại trong DB trước khi trả dữ liệu. ID chưa seed, ví dụ `unknown` hoặc `k2`, trả `404` với `Content-Type: application/json; charset=utf-8`:
 
 ```json
 {
@@ -90,7 +92,7 @@ Cả hai route kiểm tra bài tồn tại trong DB trước khi trả dữ li�
 }
 ```
 
-`lessonId` thay bằng ID được yêu cầu. Hai route chỉ hỗ trợ GET; phương thức khác trả `405` với `Allow: GET`. Đường dẫn ngoài hai route trả `404 NOT_FOUND`.
+`lessonId` thay bằng ID được yêu cầu. Các route chỉ hỗ trợ GET. Phương thức khác trả `405` với `Allow: GET`. Đường dẫn không khớp route trả `404 NOT_FOUND`. Route danh sách trả `400 INVALID_REQUEST` nếu thiếu `level=N5` hoặc có nhiều tham số `level`.
 
 ## Kiểm thử
 
@@ -107,6 +109,6 @@ Môi trường chạy test cần cho phép listen trên `127.0.0.1`; lỗi `list
 
 - `src/database.mjs`: kết nối SQLite, migration, xác thực và seed dữ liệu.
 - `src/lessons.mjs`: prepared SQL và ánh xạ dữ liệu DB sang contract.
-- `src/server.mjs`: hai route HTTP; import module không tự mở cổng.
+- `src/server.mjs`: route danh sách và hai route chi tiết. Import module không tự mở cổng.
 - `src/cli.mjs`: các lệnh migrate, seed, serve và vòng đời server.
 - `tests/learning-k1.test.mjs`: kiểm thử contract, HTTP và DB tạm.

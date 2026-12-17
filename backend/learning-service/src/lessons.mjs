@@ -1,4 +1,9 @@
 export function createLessonRepository(db) {
+  const lessonsByLevel = db.prepare(`SELECT
+    l.id, l.title, l.level, l.skill, l.topic, l.japanese, l.reading, l.meaning,
+    COUNT(q.id) AS questionCount
+    FROM lessons l LEFT JOIN questions q ON q.lesson_id = l.id
+    WHERE l.level = ? GROUP BY l.id ORDER BY l.id ASC`);
   const lessonById = db.prepare(`SELECT
     id, title, skill, level, topic, japanese, reading, meaning, detail, examples_json
     FROM lessons WHERE id = ?`);
@@ -9,6 +14,9 @@ export function createLessonRepository(db) {
     WHERE q.lesson_id = ? ORDER BY q.position ASC`);
 
   return {
+    listLessons(level) {
+      return lessonsByLevel.all(level);
+    },
     getLesson(id) {
       const row = lessonById.get(id);
       if (!row) return null;

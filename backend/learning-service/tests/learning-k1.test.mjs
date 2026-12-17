@@ -63,6 +63,43 @@ function questionCounts(db) {
 
 const seededCounts = { k1: 4, v1: 4, g1: 4 };
 
+test('N5 lesson list matches all seeded lesson summaries and question counts', async t => {
+  const { base } = await context(t, { serve: true });
+  const expected = await Promise.all(['g1', 'k1', 'v1'].map(async id => {
+    const { detail, examples, ...summary } = await fixture('lesson.json', id);
+    return { ...summary, questionCount: seededCounts[id] };
+  }));
+  assert.deepEqual(await jsonResponse(base, '/api/lessons?level=N5'), expected);
+});
+
+test('N5 lesson list reflects SQLite updates, includes lessons with no questions and excludes other levels', async t => {
+  const { base, db } = await context(t, { serve: true });
+  const copy = db.prepare(`INSERT INTO lessons
+    SELECT ?, ?, skill, ?, topic, japanese, reading, meaning, detail, examples_json
+    FROM lessons WHERE id = 'k1'`);
+  copy.run('empty-n5', 'Bài N5 không có câu hỏi', 'N5');
+  copy.run('empty-n4', 'Bài N4 không có câu hỏi', 'N4');
+  db.prepare("UPDATE lessons SET title = ? WHERE id = 'v1'").run('Tiêu đề đã sửa trong SQLite');
+  db.prepare("DELETE FROM questions WHERE id = 'v1-reading'").run();
+  const rows = await jsonResponse(base, '/api/lessons?level=N5');
+  assert.deepEqual(rows.map(({ id, questionCount }) => [id, questionCount]),
+    [['empty-n5', 0], ['g1', 4], ['k1', 4], ['v1', 3]]);
+  assert.equal(rows.at(-1).title, 'Tiêu đề đã sửa trong SQLite');
+});
+
+test('lesson list returns an empty array or existing JSON errors as appropriate', async t => {
+  const { base } = await context(t, { seed: false, serve: true });
+  assert.deepEqual(await jsonResponse(base, '/api/lessons?level=N5'), []);
+  for (const path of ['/api/lessons', '/api/lessons?level=N4', '/api/lessons?level=N5&level=N5']) {
+    const body = await jsonResponse(base, path, 400);
+    assert.equal(body.error.code, 'INVALID_REQUEST');
+  }
+  const response = await fetch(`${base}/api/lessons?level=N5`, { method: 'POST' });
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get('allow'), 'GET');
+  assert.equal((await response.json()).error.code, 'METHOD_NOT_ALLOWED');
+});
+
 test('HTTP lesson and ordered questions exactly match the shared k1 contracts', async t => {
   const app = await context(t, { serve: true });
   const expectedLesson = await fixture('lesson.json');

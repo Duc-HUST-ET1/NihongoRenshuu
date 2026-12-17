@@ -10,14 +10,24 @@ export function createLearningServer(db) {
   const repository = createLessonRepository(db);
   return createServer((request, response) => {
     try {
-      const path = new URL(request.url, 'http://localhost').pathname;
+      const { pathname: path, searchParams } = new URL(request.url, 'http://localhost');
+      const isList = path === '/api/lessons';
       const route = /^\/api\/lessons\/([^/]+)(\/questions)?$/.exec(path);
-      if (!route) {
+      if (!isList && !route) {
         sendJson(response, 404, { error: { code: 'NOT_FOUND', message: 'Không tìm thấy đường dẫn.' } });
         return;
       }
       if (request.method !== 'GET') {
         sendJson(response, 405, { error: { code: 'METHOD_NOT_ALLOWED', message: 'Chỉ hỗ trợ GET.' } }, { Allow: 'GET' });
+        return;
+      }
+      if (isList) {
+        const levels = searchParams.getAll('level');
+        if (levels.length !== 1 || levels[0] !== 'N5') {
+          sendJson(response, 400, { error: { code: 'INVALID_REQUEST', message: 'Danh sách bài học yêu cầu level=N5.' } });
+          return;
+        }
+        sendJson(response, 200, repository.listLessons(levels[0]));
         return;
       }
       let lessonId;

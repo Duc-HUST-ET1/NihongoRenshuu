@@ -1,0 +1,18 @@
+{
+  "id": "k2",
+  "title": "食 — Ăn",
+  "skill": "Kanji",
+  "level": "N5",
+  "topic": "Đời sống",
+  "japanese": "食",
+  "reading": "しょく・た",
+  "meaning": "ăn, thức ăn",
+  "detail": "Động từ 食べる là một trong những động từ cơ bản nhất.",
+  "examples": [
+    {
+      "jp": "朝ご飯を食べます。",
+      "reading": "あさごはんをたべます。",
+      "vi": "Tôi ăn sáng."
+    }
+  ]
+}

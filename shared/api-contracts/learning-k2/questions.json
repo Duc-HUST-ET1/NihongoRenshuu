@@ -1,0 +1,66 @@
+[
+  {
+    "id": "k2-meaning",
+    "lessonId": "k2",
+    "prompt": "Chữ Kanji 「食」 trong bài mang nghĩa gì?",
+    "options": [
+      "Ăn, thức ăn",
+      "Nước",
+      "Ngày, mặt trời",
+      "Mới"
+    ],
+    "answer": 0,
+    "explanation": "食 xuất hiện trong các từ liên quan đến ăn uống và thức ăn.",
+    "level": "N5",
+    "skill": "Kanji",
+    "topic": "Đời sống"
+  },
+  {
+    "id": "k2-reading",
+    "lessonId": "k2",
+    "prompt": "「食べる」の読み方はどれですか。",
+    "options": [
+      "のむ",
+      "たべる",
+      "よむ",
+      "かう"
+    ],
+    "answer": 1,
+    "explanation": "食べる đọc là たべる và nghĩa là “ăn”.",
+    "level": "N5",
+    "skill": "Kanji",
+    "topic": "Đời sống"
+  },
+  {
+    "id": "k2-breakfast",
+    "lessonId": "k2",
+    "prompt": "「朝ご飯を食べます。」 có nghĩa là gì?",
+    "options": [
+      "Tôi nấu bữa sáng.",
+      "Tôi mua bữa sáng.",
+      "Tôi ăn sáng.",
+      "Tôi ăn tối."
+    ],
+    "answer": 2,
+    "explanation": "朝ご飯 là bữa sáng và 食べます là dạng lịch sự của 食べる.",
+    "level": "N5",
+    "skill": "Kanji",
+    "topic": "Đời sống"
+  },
+  {
+    "id": "k2-complete",
+    "lessonId": "k2",
+    "prompt": "Chọn động từ để câu 「パンを（　）。」 có nghĩa “Tôi ăn bánh mì”.",
+    "options": [
+      "作ります",
+      "買います",
+      "持ってきます",
+      "食べます"
+    ],
+    "answer": 3,
+    "explanation": "パン là bánh mì và 食べます nghĩa là “ăn”.",
+    "level": "N5",
+    "skill": "Kanji",
+    "topic": "Đời sống"
+  }
+]

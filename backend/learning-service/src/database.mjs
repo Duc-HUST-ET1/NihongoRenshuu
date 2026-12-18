@@ -24,6 +24,15 @@ const seedRequirements = new Map([
     questionIds: ['g1-meaning', 'g1-form', 'g1-write', 'g1-request'],
     answers: [0, 1, 2, 3],
   }],
+  ['k2', {
+    skill: 'Kanji',
+    topic: 'Đời sống',
+    japanese: '食',
+    exampleCount: 1,
+    questionIds: ['k2-meaning', 'k2-reading', 'k2-breakfast', 'k2-complete'],
+    optionCount: 4,
+    answers: [0, 1, 2, 3],
+  }],
 ]);
 
 export function openDatabase(path = defaultDatabasePath) {
@@ -83,12 +92,13 @@ function validateSeed(seed) {
   if (!lessonFields.every(field => text(lesson[field]))
     || lesson.level !== 'N5' || lesson.skill !== requirements.skill
     || (requirements.topic !== undefined && lesson.topic !== requirements.topic)
+    || (requirements.japanese !== undefined && lesson.japanese !== requirements.japanese)
     || !Array.isArray(lesson.examples) || !lesson.examples.length
     || (requirements.exampleCount !== undefined && lesson.examples.length !== requirements.exampleCount)
     || !lesson.examples.every(example => example && ['jp', 'reading', 'vi'].every(field => text(example[field])))) {
     throw new Error(`Seed must contain the complete N5 ${lesson.id} lesson and its examples.`);
   }
-  const { questionIds, answers } = requirements;
+  const { questionIds, optionCount, answers } = requirements;
   if (!Array.isArray(questions) || questions.length !== questionIds.length) {
     throw new Error(`Seed must contain exactly four ${lesson.id} questions.`);
   }
@@ -97,6 +107,7 @@ function validateSeed(seed) {
       || question.level !== lesson.level || question.skill !== lesson.skill || question.topic !== lesson.topic
       || !text(question.prompt) || !text(question.explanation)
       || !Array.isArray(question.options) || question.options.length < 2
+      || (optionCount !== undefined && question.options.length !== optionCount)
       || !question.options.every(text) || new Set(question.options).size !== question.options.length
       || !Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.options.length) {
       throw new Error(`Invalid question, order, options or answer in seed: ${questionIds[index]}.`);

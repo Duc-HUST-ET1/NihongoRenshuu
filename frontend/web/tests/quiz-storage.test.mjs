@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { QUIZ_PREFS_KEY, persistQuizResult } from '../src/quizStorage.ts';
 import { createMockAttempt } from '../src/mock.ts';
-import { gradeQuiz } from '../src/quiz.ts';
+import { questions } from '../src/data.ts';
+import { createQuizAttempt, gradeQuiz, missedQuizQuestions } from '../src/quiz.ts';
 
 function memoryStorage(initial = null) {
   let raw = initial;
@@ -76,6 +77,28 @@ test('a first result can be saved when preferences have no storage entry yet', (
   assert.deepEqual(saved.prefs.history, [2]);
   assert.equal(storage.writes, 1);
   assert.deepEqual(fallback.quizResults, []);
+});
+
+test('a missed retry appends its subset score and preserves the original result after reload', () => {
+  const storage = memoryStorage();
+  const prefs = { quizResults: [], history: [3] };
+  const scope = { type: 'lesson', lessonId: 'g1', level: 'N5' };
+  const attempt = createQuizAttempt(questions.filter(question => question.lessonId === 'g1'), scope);
+  const original = gradeQuiz(attempt, [0, 1, 0, null]);
+  persistQuizResult(storage, prefs, original);
+
+  const [reloaded] = JSON.parse(storage.raw).quizResults;
+  const retry = createQuizAttempt(missedQuizQuestions(reloaded), { ...scope, missedRetryOf: reloaded.id });
+  const completed = gradeQuiz(retry, [2, 3]);
+  persistQuizResult(storage, prefs, completed);
+  persistQuizResult(storage, prefs, completed);
+
+  const saved = JSON.parse(storage.raw);
+  assert.deepEqual(saved.quizResults, [original, completed]);
+  assert.deepEqual(saved.quizResults.map(item => [item.correctCount, item.totalCount]), [[2, 4], [2, 2]]);
+  assert.equal(saved.quizResults[1].missedRetryOf, saved.quizResults[0].id);
+  assert.deepEqual(saved.history, [3]);
+  assert.equal(storage.writes, 2);
 });
 
 test('read and write failures do not acknowledge success or mutate fallback data', () => {

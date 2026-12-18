@@ -119,6 +119,8 @@ const readyCatalog = () => page.wait(`!!document.querySelector('.library-page')&
 const practiceFilter = '.library-practice-filter input';
 const alert = () => page.wait(`!!document.querySelector('[role=alert]')`);
 const retryResource = (resource, id = 'k1') => page.click(`section[aria-label="${resource === 'lesson' ? 'bài học' : 'câu hỏi'} ${id}"] button`);
+const clickResultButton = label => observe(`[...document.querySelectorAll('.result-actions button')]
+  .find(button => button.textContent.trim() === ${JSON.stringify(label)}).click()`);
 const cases = [];
 const passed = name => { cases.push(name); console.log(`PASS ${name}`); };
 try {
@@ -184,7 +186,7 @@ try {
   // Reloaded results and retry use the saved snapshot while the API is offline.
   await page.go(`/quiz/results/${result.id}`, { lesson: { network: true }, questions: { network: true } });
   await page.wait(`!!document.querySelector('.quiz-result-score')`);
-  await page.click('.result-actions button:nth-child(2)');
+  await clickResultButton('Làm lại');
   await readyQuiz();
   assert.deepEqual(await calls(), {});
   assert.notEqual(await observe(`document.querySelector('.quiz-answer-options input').name`), attemptName);
@@ -356,7 +358,7 @@ try {
   await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && !!document.querySelector(${JSON.stringify(historyRow)})`);
   await page.click(`${historyRow} a`);
   await page.wait(`document.querySelector('.quiz-result-percentage strong')?.textContent==='50%'`);
-  await page.click('.result-actions button:nth-child(2)');
+  await clickResultButton('Làm lại');
   await readyQuiz();
   assert.deepEqual(await calls(), {});
   assert.equal(await observe(`!!document.querySelector('.quiz-answer-options input:checked')`), false);
@@ -516,11 +518,15 @@ try {
   await page.wait(`document.querySelector('.quiz-result-percentage strong')?.textContent==='50%'`);
   assert.equal(await observe(`document.querySelector('.quiz-result-score h2').textContent`), '2/4 câu đúng');
   const grammarResult = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
+  const missedAction = '.result-actions a[href$="&mode=missed"]';
+  const missedPath = resultId => `/quiz?retry=${encodeURIComponent(resultId)}&mode=missed`;
   assert.equal(grammarResult.lessonId, 'g1');
   assert.deepEqual(grammarResult.questions, grammarQuestions);
   assert.deepEqual(grammarResult.answers.map(item => item.selectedOption), grammarChoices);
   assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-review')].map(item=>item.dataset.answerState)`),
     ['correct', 'correct', 'incorrect', 'skipped']);
+  assert.equal(await observe(`document.querySelector('${missedAction}').textContent`), 'Luyện lại câu sai và bỏ qua (2 câu)');
+  assert.equal(await observe(`document.querySelector('${missedAction}').getAttribute('href')`), missedPath(grammarResult.id));
   await page.click('.result-actions a[href="/learn/g1"]');
   await page.wait(`!!document.querySelector('.detail-panel')`);
   await page.click('.back-link');
@@ -571,6 +577,132 @@ try {
   assert.equal(await observe(`!!document.querySelector('.quiz-answer-options input:checked')`), false);
   assert.equal(await historyCount(), 4);
   passed('switching between g1 and v1 clears stale questions and choices');
+
+  const questionPrompt = () => observe(`document.querySelector('#quiz-question-heading').textContent`);
+  const checkedChoices = () => observe(`document.querySelectorAll('.quiz-answer-options input:checked').length`);
+  const visibleReview = () => observe(`[...document.querySelectorAll('.answer-review h3')].map(item=>item.textContent)`);
+  const grammarResultPath = `/quiz/results/${grammarResult.id}`;
+  const perfectResult = `document.querySelector('.quiz-result-percentage strong')?.textContent==='100%'`;
+  await page.go('/progress');
+  await page.click(`${grammarHistory} a`);
+  await page.wait(`!!document.querySelector('${missedAction}')`);
+  await clickResultButton('Ôn câu sai (1)');
+  assert.equal(await observe(`document.querySelector('.review-filters button[aria-pressed="true"]').textContent`), 'Câu sai (1)');
+  assert.deepEqual(await visibleReview(), [grammarQuestions[2].prompt]);
+  await page.wait(`document.activeElement?.id==='quiz-review-heading'`);
+  await clickResultButton('Làm lại');
+  await readyQuiz();
+  for (const [index, question] of grammarQuestions.entries()) {
+    await page.click(`.quiz-desktop-nav .qmap button:nth-child(${index + 1})`);
+    assert.equal(await questionPrompt(), question.prompt);
+    assert.equal(await checkedChoices(), 0);
+  }
+  assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 4);
+  assert.equal(await observe('location.search'), `?retry=${grammarResult.id}`);
+  assert.deepEqual(await calls(), {});
+  passed('g1 Ôn câu sai still focuses the wrong-answer filter and Làm lại restarts all four saved questions');
+
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 780, deviceScaleFactor: 1, mobile: false });
+  await page.go(grammarResultPath);
+  const actionBounds = await observe(`(() => {
+    const action = document.querySelector('${missedAction}').getBoundingClientRect();
+    return { width: action.width, left: action.left, right: action.right, pageWidth: document.documentElement.scrollWidth, viewport: innerWidth };
+  })()`);
+  assert.ok(actionBounds.width > 0 && actionBounds.left >= 0 && actionBounds.right <= actionBounds.viewport, JSON.stringify(actionBounds));
+  assert.ok(actionBounds.pageWidth <= actionBounds.viewport, JSON.stringify(actionBounds));
+  await page.screenshot('missed-retry-result-320');
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await page.click(missedAction);
+  await readyQuiz();
+  assert.equal(await observe('location.pathname+location.search'), missedPath(grammarResult.id));
+  assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 2);
+  assert.match(await observe(`document.querySelector('.quiz-desktop-nav p').textContent`), /0\/2 câu đã trả lời/);
+  const missedQuestions = grammarQuestions.slice(2);
+  for (const [index, question] of missedQuestions.entries()) {
+    assert.equal(await questionPrompt(), question.prompt);
+    assert.deepEqual(await observe(`[...document.querySelectorAll('.quiz-option-text')].map(option=>option.textContent)`),
+      question.options.map((option, i) => `${'ABCD'[i]}. ${option}`));
+    assert.match(await observe(`document.querySelector('.question-card .pill').textContent`), new RegExp(`Câu ${index + 1}/2`));
+    assert.equal(await checkedChoices(), 0);
+    await page.click(`.quiz-answer-options input[value="${question.answer}"]`);
+    await page.click('.quiz-step-controls .primary');
+  }
+  await page.wait(`!!document.querySelector('dialog[open]')`);
+  await page.click('dialog .modal-actions .primary');
+  await page.wait(perfectResult);
+  assert.equal(await observe(`document.querySelector('.quiz-result-score h2').textContent`), '2/2 câu đúng');
+  assert.match(await observe(`document.querySelector('.quiz-result-page header p').textContent`), /Luyện lại câu sai và bỏ qua/);
+  assert.equal(await observe(`!!document.querySelector('${missedAction}')`), false);
+  assert.deepEqual(await visibleReview(), missedQuestions.map(question => question.prompt));
+  const [originalAfterRetry, retryResult] = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.slice(-2)`);
+  assert.deepEqual(originalAfterRetry, grammarResult);
+  assert.notEqual(retryResult.id, grammarResult.id);
+  assert.equal(retryResult.missedRetryOf, grammarResult.id);
+  assert.deepEqual(retryResult.questions, missedQuestions);
+  assert.deepEqual(retryResult.answers.map(item => item.selectedOption), [2, 3]);
+  assert.equal(await historyCount(), 5);
+  await page.go('/progress');
+  const retryHistory = `.quiz-history-row[data-result-id="${retryResult.id}"]`;
+  await observe(`document.documentElement.dataset.learningLeaving='yes'`);
+  await page.send('Page.reload', { ignoreCache: true });
+  await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && !!document.querySelector('${retryHistory}')`);
+  assert.equal(await observe(`document.querySelector('${grammarHistory} .score-tag').textContent`), '50%');
+  assert.equal(await observe(`document.querySelector('${retryHistory} .score-tag').textContent`), '100%');
+  assert.match(await observe(`document.querySelector('${retryHistory} h3').textContent`), /Luyện lại câu sai và bỏ qua/);
+  await page.click(`${retryHistory} a`);
+  await page.wait(perfectResult);
+  assert.deepEqual(await visibleReview(), missedQuestions.map(question => question.prompt));
+  await page.go('/progress');
+  await page.click(`${grammarHistory} a`);
+  await page.wait(`location.pathname===${JSON.stringify(grammarResultPath)} && !!document.querySelector('.quiz-result-score')`);
+  assert.equal(await observe(`document.querySelector('.quiz-result-score h2').textContent`), '2/4 câu đúng');
+  assert.deepEqual(await visibleReview(), grammarQuestions.map(question => question.prompt));
+  passed('g1 missed retry opens two blank ordered questions and saves separate 2/2 and 2/4 rows that reopen after reload');
+
+  const learningOffline = { lesson: { network: true }, questions: { network: true }, list: { network: true } };
+  await page.go('/quiz?lessonId=g1', learningOffline);
+  await alert();
+  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  await page.go('/progress', learningOffline);
+  await page.click(`${grammarHistory} a`);
+  await page.wait(`!!document.querySelector('${missedAction}')`);
+  await page.click(missedAction);
+  await readyQuiz();
+  assert.deepEqual(await calls(), {});
+  assert.equal(await observe('window.__learningTest.listCalls.length'), 0);
+  assert.equal(await questionPrompt(), missedQuestions[0].prompt);
+  assert.equal(await checkedChoices(), 0);
+  passed('g1 missed retry opens from Progress while Learning API requests fail and frontend stays online');
+
+  const legacyGrammar = { ...grammarResult, id: 'g1-before-snapshot' };
+  delete legacyGrammar.questions;
+  await observe(`(() => {
+    const key = 'kotoba-prototype-v1';
+    const prefs = JSON.parse(localStorage.getItem(key));
+    prefs.quizResults.push(${JSON.stringify(legacyGrammar)});
+    localStorage.setItem(key, JSON.stringify(prefs));
+  })()`);
+  for (const [resultId, message, backPath] of [
+    ['missing-result', /Không tìm thấy lượt luyện gốc/, '/progress'],
+    [legacyGrammar.id, /Cần bản chụp câu hỏi/, `/quiz/results/${legacyGrammar.id}`],
+    [retryResult.id, /không có câu sai hoặc bỏ qua/, `/quiz/results/${retryResult.id}`],
+  ]) {
+    await page.go(missedPath(resultId));
+    await alert();
+    assert.match(await observe(`document.querySelector('[role=alert]').textContent`), message);
+    assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+    assert.equal(await observe(`document.querySelector('[role=alert] a').getAttribute('href')`), backPath);
+    await page.click('[role=alert] a');
+    await page.wait(`location.pathname===${JSON.stringify(backPath)}`);
+  }
+  await page.go(`/quiz/results/${legacyGrammar.id}`);
+  assert.equal(await observe(`!!document.querySelector('${missedAction}')`), false);
+  assert.deepEqual(await visibleReview(), grammarQuestions.map(question => question.prompt));
+  await clickResultButton('Làm lại');
+  await readyQuiz();
+  assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 4);
+  assert.deepEqual(await calls(), {});
+  passed('missed retry links handle missing, incomplete and perfect results with working return links and preserve legacy full retry');
 
   const libraryTitles = () => observe(`[...document.querySelectorAll('.library-grid h3')].map(item=>item.textContent)`);
   const selectLibraryFilter = async (key, value) => {

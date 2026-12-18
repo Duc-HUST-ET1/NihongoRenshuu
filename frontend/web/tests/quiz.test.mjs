@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lessons, questions } from '../src/data.ts';
-import { answerState, createQuizAttempt, gradeQuiz, quizPercentage, quizReview, quizScore } from '../src/quiz.ts';
+import { answerState, createQuizAttempt, gradeQuiz, missedQuizQuestions, quizPercentage, quizReview, quizScore } from '../src/quiz.ts';
 
 test('question IDs, lesson links, options and answer indices are valid', () => {
   assert.equal(new Set(questions.map(question => question.id)).size, questions.length);
@@ -97,6 +97,44 @@ test('review filters distinguish wrong answers from explicitly skipped choices',
   assert.deepEqual(review.map(item => item.number), [1, 2, 3, 4]);
   assert.ok(quizReview(lessonResult([0, 1, 2, 3]), questions).every(item => item.status === 'correct'));
   assert.ok(quizReview(lessonResult([]), questions).every(item => item.status === 'skipped'));
+});
+
+test('missed retry keeps saved content and order, with a new ID and its own denominator', () => {
+  const grammar = questions.filter(question => question.lessonId === 'g1');
+  const scope = { type: 'lesson', lessonId: 'g1', level: 'N5' };
+  const first = createQuizAttempt(grammar, scope);
+  first.questions[0].prompt = 'Nội dung gốc từ API';
+  first.questions[0].answer = 2;
+  const original = gradeQuiz(first, [null, 1, 0, 3]);
+  original.questions.reverse();
+  original.answers.reverse();
+  const before = structuredClone(original);
+
+  const selected = missedQuizQuestions(original);
+  assert.deepEqual(selected.map(question => question.id), ['g1-meaning', 'g1-write']);
+  assert.equal(selected[0].prompt, 'Nội dung gốc từ API');
+  assert.equal(selected[0].answer, 2);
+  const retry = createQuizAttempt(selected, { ...scope, missedRetryOf: original.id });
+  assert.notEqual(retry.id, original.id);
+  assert.deepEqual(gradeQuiz(retry, []).answers.map(answer => answer.selectedOption), [null, null]);
+  const completed = gradeQuiz(retry, [2, 2]);
+  assert.equal(completed.missedRetryOf, original.id);
+  assert.deepEqual(quizScore(completed), { label: '2/2 câu đúng', percentage: 100 });
+  assert.deepEqual(missedQuizQuestions(completed), []);
+  assert.deepEqual(original, before);
+});
+
+test('missed retry requires a complete N5 lesson snapshot and includes skipped-only results', () => {
+  const result = lessonResult([0, 1, 2, null]);
+  assert.deepEqual(missedQuizQuestions(result).map(question => question.id), ['k1-example']);
+  const older = { ...result, questions: undefined };
+  assert.equal(quizReview(older, questions).length, 4);
+  assert.equal(missedQuizQuestions(older), null);
+  assert.equal(missedQuizQuestions({ ...result, questions: result.questions.slice(1) }), null);
+  assert.equal(missedQuizQuestions({ ...result, answers: result.answers.slice(1) }), null);
+  assert.equal(missedQuizQuestions({ ...result, level: 'N4' }), null);
+  assert.equal(missedQuizQuestions({ ...result, type: 'custom' }), null);
+  assert.equal(missedQuizQuestions({ ...result, type: 'mock' }), null);
 });
 
 test('new results retain review content after serialization and bank changes', () => {

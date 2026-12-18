@@ -447,7 +447,7 @@ try {
   }
 
   const practiceByTitle = {
-    '日 — Mặt trời, ngày': true, '食 — Ăn': false, '新 — Mới': false,
+    '日 — Mặt trời, ngày': true, '食 — Ăn': true, '新 — Mới': false,
     '水（みず）': true, '約束（やくそく）': true, '〜てください': true, '〜たことがある': true,
     'Ở quán cà phê': true, 'Hẹn gặp cuối tuần': false,
   };
@@ -718,14 +718,150 @@ try {
     await page.wait(`(new URLSearchParams(location.search).get('practice')==='1')===${enabled}
       && document.querySelector('${practiceFilter}').checked===${enabled}`);
   };
-  const n5PracticeTitles = ['日 — Mặt trời, ngày', '水（みず）', '〜てください', 'Ở quán cà phê'];
+  const k2Lesson = JSON.parse(await readFile(new URL('../../../shared/api-contracts/learning-k2/lesson.json', import.meta.url), 'utf8'));
+  const k2Questions = JSON.parse(await readFile(new URL('../../../shared/api-contracts/learning-k2/questions.json', import.meta.url), 'utf8'));
+  await page.go('/library');
+  await readyCatalog();
+  await selectLibraryFilter('level', 'N5');
+  await selectLibraryFilter('skill', 'Kanji');
+  await togglePractice(true);
+  await observe(`document.querySelector('#library-search').focus()`);
+  await page.send('Input.insertText', { text: '食' });
+  await page.wait(`new URLSearchParams(location.search).get('q')==='食'
+    && document.querySelector('.library-results-toolbar .result-count span')?.textContent.includes('“食”')`);
+  assert.deepEqual(await libraryTitles(), [k2Lesson.title]);
+  assert.equal(await observe(`document.querySelector('.lesson-practice-label').textContent`), 'Có bài luyện');
+  const k2LibraryUrl = await observe('location.pathname+location.search');
+  await openLesson(k2Lesson.title);
+  await page.wait(`!!document.querySelector('.detail-panel')`);
+  assert.match(await observe(`document.querySelector('.detail-panel').textContent`), /朝ご飯を食べます。/);
+  assert.deepEqual(Object.keys(await calls()), ['lesson']);
+  await page.click('.back-link');
+  await readyCatalog();
+  assert.equal(await observe('location.pathname+location.search'), k2LibraryUrl);
+  assert.deepEqual(await libraryTitles(), [k2Lesson.title]);
+  assert.deepEqual(await observe(`['search', 'level', 'skill'].map(key=>document.querySelector('#library-'+key).value)`),
+    ['食', 'N5', 'Kanji']);
+  assert.equal(await observe(`document.querySelector('${practiceFilter}').checked`), true);
+  await page.screenshot('k2-library-filter');
+  passed('k2 appears once under N5, Kanji and practice filters and returns to the same search');
+
+  const submitK2 = async (orderedQuestions, choices) => {
+    assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), orderedQuestions.length);
+    for (const [index, question] of orderedQuestions.entries()) {
+      assert.equal(await questionPrompt(), question.prompt);
+      assert.deepEqual(await observe(`[...document.querySelectorAll('.quiz-option-text')].map(option=>option.textContent)`),
+        question.options.map((option, i) => `${'ABCD'[i]}. ${option}`));
+      assert.equal(await checkedChoices(), 0);
+      if (choices[index] !== null) await page.click(`.quiz-answer-options input[value="${choices[index]}"]`);
+      await page.click('.quiz-step-controls .primary');
+    }
+    await page.wait(`!!document.querySelector('dialog[open]')`);
+    await page.click('dialog .modal-actions .primary');
+    await page.wait(`!!document.querySelector('.quiz-result-score')`);
+  };
+  const readK2Results = () => observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.filter(item=>item.lessonId==='k2')`);
+  const scoreText = () => observe(`document.querySelector('.quiz-result-score h2').textContent`);
+  const rateText = () => observe(`document.querySelector('.quiz-result-percentage strong').textContent`);
+  const answerStates = () => observe(`[...document.querySelectorAll('.answer-review')].map(item=>item.dataset.answerState)`);
+
+  await openLesson(k2Lesson.title);
+  await page.wait(`!!document.querySelector('.practice-callout button')`);
+  await page.click('.practice-callout button');
+  await readyQuiz();
+  assert.deepEqual(await observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`),
+    ['/api/lessons/k2', '/api/lessons/k2/questions']);
+  const k2Choices = [0, 1, 0, null];
+  await submitK2(k2Questions, k2Choices);
+  assert.equal(await scoreText(), '2/4 câu đúng');
+  assert.equal(await rateText(), '50%');
+  assert.deepEqual(await answerStates(), ['correct', 'correct', 'incorrect', 'skipped']);
+  assert.equal(await observe(`document.querySelector('${missedAction}').textContent`), 'Luyện lại câu sai và bỏ qua (2 câu)');
+  const [k2Original] = await readK2Results();
+  assert.deepEqual(k2Original.questions, k2Questions);
+  assert.deepEqual(k2Original.answers.map(answer => answer.selectedOption), k2Choices);
+  passed('k2 quiz displays the four real API questions and saves the 2/4, 50% result');
+
+  const k2Missed = k2Questions.slice(2);
+  const k2ApiCalls = await calls();
+  await page.click(missedAction);
+  await readyQuiz();
+  assert.equal(await observe('location.pathname+location.search'), missedPath(k2Original.id));
+  await submitK2(k2Missed, [2, 3]);
+  assert.equal(await scoreText(), '2/2 câu đúng');
+  assert.equal(await rateText(), '100%');
+  assert.deepEqual(await calls(), k2ApiCalls);
+  const k2Results = await readK2Results();
+  assert.equal(k2Results.length, 2);
+  const [k2OriginalAfterRetry, k2Retry] = k2Results;
+  assert.deepEqual(k2OriginalAfterRetry, k2Original);
+  assert.notEqual(k2Retry.id, k2Original.id);
+  assert.equal(k2Retry.missedRetryOf, k2Original.id);
+  assert.deepEqual(k2Retry.questions, k2Missed);
+  passed('k2 missed retry starts blank in order and scores 2/2 without another API request');
+
+  const progressLink = 'nav[aria-label="Điều hướng chính"] a[href="/progress"]';
+  await page.click(progressLink);
+  await page.wait(`location.pathname==='/progress'`);
+  await observe(`document.documentElement.dataset.learningLeaving='yes'`);
+  await page.send('Page.reload', { ignoreCache: true });
+  await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving
+    && !!document.querySelector('.quiz-history-row[data-result-id="${k2Retry.id}"]')`);
+  for (const [result, expectedQuestions, expectedStates, score, rate] of [
+    [k2Original, k2Questions, ['correct', 'correct', 'incorrect', 'skipped'], '2/4 câu đúng', '50%'],
+    [k2Retry, k2Missed, ['correct', 'correct'], '2/2 câu đúng', '100%'],
+  ]) {
+    const row = `.quiz-history-row[data-result-id="${result.id}"]`;
+    assert.equal(await observe(`document.querySelector('${row} .score-tag').textContent`), rate);
+    await page.click(`${row} a`);
+    await page.wait(`location.pathname==='/quiz/results/${result.id}' && !!document.querySelector('.quiz-result-score')`);
+    assert.equal(await scoreText(), score);
+    assert.equal(await rateText(), rate);
+    assert.deepEqual(await visibleReview(), expectedQuestions.map(question => question.prompt));
+    assert.deepEqual(await answerStates(), expectedStates);
+    const explanations = await observe(`[...document.querySelectorAll('.answer-explanation')].map(item=>item.textContent)`);
+    assert.deepEqual(explanations, expectedQuestions.map(question => `Giải thích: ${question.explanation}`));
+    await page.click(progressLink);
+    await page.wait(`location.pathname==='/progress' && !!document.querySelector('${row}')`);
+  }
+  assert.deepEqual(await calls(), {});
+  passed('k2 original and retry reopen from reloaded Progress with separate scores and the saved explanations');
+
+  await page.go('/learn/k2', { lesson: { network: true } });
+  await alert();
+  assert.equal(await observe(`!!document.querySelector('.detail-panel')`), false);
+  assert.equal(await observe(`document.querySelector('.back-link').getAttribute('href')`), '/library');
+  const k2LessonCalls = await calls();
+  await observe('window.__learningTest.rules={}');
+  await retryResource('lesson', 'k2');
+  await page.wait(`!!document.querySelector('.practice-callout button')`);
+  assert.equal(await observe(`document.querySelector('.page-heading h1').textContent`), k2Lesson.title);
+  assert.deepEqual(await calls(), { lesson: k2LessonCalls.lesson + 1 });
+  passed('direct /learn/k2 shows API errors and retries into the real lesson');
+
+  await page.go('/quiz?lessonId=k2', { questions: { delay: 750, status: 503 } });
+  await page.wait(`!!document.querySelector('section[aria-label="câu hỏi k2"] [role=status]')`);
+  await alert();
+  assert.match(await observe(`document.querySelector('[role=alert]').textContent`), /HTTP 503/);
+  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  await page.wait(`!document.querySelector('[role=status]')`);
+  const k2FailedQuizCalls = await calls();
+  await observe('window.__learningTest.rules={}');
+  await retryResource('questions', 'k2');
+  await readyQuiz();
+  assert.deepEqual(await calls(), { ...k2FailedQuizCalls, questions: k2FailedQuizCalls.questions + 1 });
+  assert.equal(await questionPrompt(), k2Questions[0].prompt);
+  assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 4);
+  passed('direct /quiz?lessonId=k2 waits for the real API and retries only the failed questions request');
+
+  const n5PracticeTitles = ['日 — Mặt trời, ngày', '食 — Ăn', '水（みず）', '〜てください', 'Ở quán cà phê'];
   await page.go('/library');
   await readyCatalog();
   await selectLibraryFilter('level', 'N5');
   await togglePractice(true);
   assert.equal(await observe(`new URLSearchParams(location.search).get('level')`), 'N5');
   assert.deepEqual(await libraryTitles(), n5PracticeTitles);
-  assert.equal(await observe(`document.querySelectorAll('.library-grid .lesson-practice-label').length`), 4);
+  assert.equal(await observe(`document.querySelectorAll('.library-grid .lesson-practice-label').length`), n5PracticeTitles.length);
   assert.deepEqual(await observe(`[...new Set(window.__learningTest.listCalls)]`), ['/api/lessons?level=N5']);
   await selectLibraryFilter('skill', 'Từ vựng');
   await selectLibraryFilter('topic', 'Đồ ăn');

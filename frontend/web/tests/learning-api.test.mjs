@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LearningApiError, loadLesson, loadLessonList, loadQuestions, parseLesson, parseLessonList, parseQuestions, requestLearning } from '../src/learningApi.ts';
+import { lessons } from '../src/data.ts';
+import { isApiLessonId, LearningApiError, loadLesson, loadLessonList, loadQuestions, parseLesson, parseLessonList, parseQuestions, requestLearning } from '../src/learningApi.ts';
 import { createQuizAttempt, gradeQuiz } from '../src/quiz.ts';
 
 const fixture = (name, id = 'k1') => JSON.parse(readFileSync(new URL(`../../../shared/api-contracts/learning-${id}/${name}.json`, import.meta.url), 'utf8'));
@@ -27,7 +28,7 @@ test('the list request uses the same-origin N5 endpoint and accepts a zero count
 });
 
 test('the published lesson and all four ordered questions map directly to existing UI types', () => {
-  for (const id of ['k1', 'v1', 'g1']) {
+  for (const id of ['k1', 'k2', 'v1', 'g1']) {
     assert.deepEqual(parseLesson(fixture('lesson', id), id), fixture('lesson', id));
     assert.deepEqual(parseQuestions(fixture('questions', id), id), fixture('questions', id));
   }
@@ -62,6 +63,21 @@ test('g1 requires its metadata, one complete example and four ordered questions 
   assert.throws(() => parseQuestions(questions.toReversed(), 'g1'), isKind('contract'));
 });
 
+test('k2 uses the existing lesson content and validates four questions with the reviewed answer key', () => {
+  const lesson = fixture('lesson', 'k2');
+  assert.equal(isApiLessonId('k2'), true);
+  assert.deepEqual(lesson, lessons.find(item => item.id === 'k2'));
+  for (const change of [{ japanese: '日' }, { topic: 'Thiên nhiên' }, { skill: 'Từ vựng' }, { examples: [] }]) {
+    assert.throws(() => parseLesson({ ...lesson, ...change }, 'k2'), isKind('contract'));
+  }
+  const questions = fixture('questions', 'k2');
+  for (const change of [{ lessonId: 'k1' }, { options: questions[0].options.slice(0, 3) }, { answer: 1 }]) {
+    assert.throws(() => parseQuestions([{ ...questions[0], ...change }, ...questions.slice(1)], 'k2'), isKind('contract'));
+  }
+  assert.throws(() => parseQuestions(questions.slice(0, 3), 'k2'), isKind('contract'));
+  assert.throws(() => parseQuestions(questions.toReversed(), 'k2'), isKind('contract'));
+});
+
 test('ID-based loaders select the right paths and the requested contract', async t => {
   const calls = [];
   t.mock.method(globalThis, 'fetch', async url => {
@@ -70,11 +86,12 @@ test('ID-based loaders select the right paths and the requested contract', async
     return json(fixture(questions ? 'questions' : 'lesson', id));
   });
   const signal = new AbortController().signal;
-  for (const id of ['k1', 'v1', 'g1']) {
+  const ids = ['k1', 'k2', 'v1', 'g1'];
+  for (const id of ids) {
     assert.deepEqual(await loadLesson(id, signal), fixture('lesson', id));
     assert.deepEqual(await loadQuestions(id, signal), fixture('questions', id));
   }
-  assert.deepEqual(calls, [['k1', false], ['k1', true], ['v1', false], ['v1', true], ['g1', false], ['g1', true]]);
+  assert.deepEqual(calls, ids.flatMap(id => [[id, false], [id, true]]));
 });
 
 test('incomplete lessons, wrong scope and missing/invalid examples are rejected', () => {

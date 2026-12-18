@@ -82,20 +82,22 @@ test('removing the practice filter preserves the query and other filters', () =>
 test('catalog counts and metadata override local duplicates, including a zero count', () => {
   const changed = { id: 'v1', title: 'Nước từ API', level: 'N5', skill: 'Từ vựng',
     topic: 'Đồ uống', japanese: '水', reading: 'みず', meaning: 'nước', questionCount: 0 };
+  const k2 = { id: 'k2', title: '食 — Ăn', level: 'N5', skill: 'Kanji',
+    topic: 'Đời sống', japanese: '食', reading: 'しょく・た', meaning: 'ăn, thức ăn', questionCount: 4 };
   const apiOnly = { ...changed, id: 'api-only', title: 'Bài mới từ API', questionCount: 2 };
-  const merged = mergeLibraryLessons([changed, apiOnly]);
+  const merged = mergeLibraryLessons([changed, k2, apiOnly]);
   assert.equal(merged.length, new Set(merged.map(lesson => lesson.id)).size);
   assert.deepEqual(merged.find(lesson => lesson.id === 'v1'), { ...changed, source: 'api' });
   assert.deepEqual(merged.find(lesson => lesson.id === 'api-only'), { ...apiOnly, source: 'api' });
   assert.equal(merged.find(lesson => lesson.id === 'l1').questionCount, 1);
-  assert.equal(merged.find(lesson => lesson.id === 'k2').questionCount, 0);
+  assert.deepEqual(merged.filter(lesson => lesson.id === 'k2'), [{ ...k2, source: 'api' }]);
   assert.equal(readLibraryFilters(new URLSearchParams({ topic: 'Đồ uống' }), 'N5', merged.map(lesson => lesson.topic)).topic, 'Đồ uống');
 });
 
 test('without a catalog response, only sample-only lessons and their exact linked counts are available', () => {
   const lessons = mergeLibraryLessons([]);
   assert.deepEqual(lessons.map(({ id, questionCount }) => [id, questionCount]),
-    [['k2', 0], ['k3', 0], ['v2', 1], ['g2', 1], ['l1', 1], ['l2', 0]]);
+    [['k3', 0], ['v2', 1], ['g2', 1], ['l1', 1], ['l2', 0]]);
 });
 
 test('updating or clearing a repeated filter leaves no stale duplicate values', () => {

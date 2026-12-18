@@ -26,6 +26,12 @@ const lessonContracts = {
     skill: 'Kanji', japanese: '日', exampleCount: 2,
     questionIds: ['k1-meaning', 'k1-reading', 'k1-sunday', 'k1-example'],
   },
+  k2: {
+    skill: 'Kanji', topic: 'Đời sống', japanese: '食', exampleCount: 1,
+    questionIds: ['k2-meaning', 'k2-reading', 'k2-breakfast', 'k2-complete'],
+    optionCount: 4,
+    answers: [0, 1, 2, 3],
+  },
   v1: {
     skill: 'Từ vựng', topic: 'Đồ ăn', japanese: '水', exampleCount: 1,
     questionIds: ['v1-reading', 'v1-meaning', 'v1-request', 'v1-complete'],

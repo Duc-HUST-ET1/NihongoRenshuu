@@ -1,6 +1,6 @@
 # Kotoba React Prototype
 
-This frontend is a React, TypeScript, and Vite prototype. The lesson pages and new practice sessions for N5 日 (`k1`), 水（みず） (`v1`), and 〜てください (`g1`) read each lesson and its four questions from the Learning API. Learner preferences, review items, progress, grading, and assessment history stay in `localStorage`.
+This frontend is a React, TypeScript, and Vite prototype. The lesson pages and new practice sessions for N5 日 (`k1`), 食 (`k2`), 水（みず） (`v1`), and 〜てください (`g1`) read each lesson and its four questions from the Learning API. Learner preferences, review items, progress, grading, and assessment history stay in `localStorage`.
 
 ## Run locally
 
@@ -13,11 +13,11 @@ Create a production build with `npm run build` and serve it with `npm run previe
 
 <a id="learning-api-for-k1"></a>
 
-## Learning API for k1, v1, and g1
+## Learning API for k1, k2, v1, and g1
 
 Start the [Learning Service](../../backend/learning-service/README.md) first (Node.js 24, migrate → seed → start). It listens on `http://127.0.0.1:3001` by default. Vite **dev and preview** forward `/api/lessons` to that server, so the browser uses the same origin without requiring CORS on the backend.
 
-If an existing local database returns `404 LESSON_NOT_FOUND` for `/api/lessons/g1`, run `npm run db:seed` from `backend/learning-service` with the same `LEARNING_DB_PATH` as the running service. Verify with `curl -i http://127.0.0.1:3001/api/lessons/g1`.
+If an existing local database returns `404 LESSON_NOT_FOUND` for `/api/lessons/k2`, run `npm run db:seed` from `backend/learning-service` with the same `LEARNING_DB_PATH` as the running service. Verify with `curl -i http://127.0.0.1:3001/api/lessons/k2`.
 
 There was no API base URL/client configured in the prototype. The integration adds these settings; copy `.env.example` to `.env.local` only if you need to change the defaults, then restart Vite (and rebuild for a production bundle):
 
@@ -28,7 +28,7 @@ There was no API base URL/client configured in the prototype. The integration ad
 
 A static production host needs a reverse proxy for `/api/lessons` to the Learning Service. An absolute browser base URL requires CORS from the destination; the current service does not provide CORS headers. Vite's proxy is local tooling, not a production deployment configuration.
 
-The client validates each direct JSON body, including the lesson metadata, examples, and ordered question IDs, options, explanations, and answer indexes. See the contracts for [`k1`](../../shared/api-contracts/learning-k1/README.md), [`v1`](../../shared/api-contracts/learning-v1/README.md), and [`g1`](../../shared/api-contracts/learning-g1/README.md). The quiz waits for both responses and checks that the questions belong to the lesson and use its metadata. Each failed request has its own **Thử lại** action. A mismatch between the two resources retries both requests. A 404 maps to a missing lesson when the response contains `LESSON_NOT_FOUND` and the matching `error.lessonId`. Requests time out after 15 seconds and are aborted or ignored when the learner leaves or changes lesson ID.
+The client validates each direct JSON body, including the lesson metadata, examples, and ordered question IDs, options, explanations, and answer indexes. See the contracts for [`k1`](../../shared/api-contracts/learning-k1/README.md), [`k2`](../../shared/api-contracts/learning-k2/README.md), [`v1`](../../shared/api-contracts/learning-v1/README.md), and [`g1`](../../shared/api-contracts/learning-g1/README.md). The quiz waits for both responses and checks that the questions belong to the lesson and use its metadata. Each failed request has its own **Thử lại** action. A mismatch between the two resources retries both requests. A 404 maps to a missing lesson when the response contains `LESSON_NOT_FOUND` and the matching `error.lessonId`. Requests time out after 15 seconds and are aborted or ignored when the learner leaves or changes lesson ID.
 
 New attempts snapshot the fetched question list once. Saved results and **Làm lại** continue using the existing browser snapshot (including older local results); they do not need a new API call. Library filters and the lesson return destination remain in the existing navigation state.
 
@@ -40,7 +40,7 @@ The Library loads [N5 lesson summaries](../../shared/api-contracts/learning-list
 - Responsive dashboard, content library, and N5/N4 sample content across Kanji, vocabulary, grammar, and listening.
 - Lesson details with interactive ruby furigana, review list, flashcards, and quiz review.
 - Custom quizzes, section-based and full mock-test flows, results, progress, and preferences.
-- Lesson practice at `/quiz?lessonId=...`, with four questions each for N5 日, 水, and 〜てください. A practice attempt fixes its questions and order when it starts.
+- Lesson practice at `/quiz?lessonId=...`, with four questions each for N5 日, 食, 水, and 〜てください. A practice attempt fixes its questions and order when it starts.
 - `/mock` offers **Đề luyện N5 mẫu**: 4 language-knowledge, 3 reading, and 2 conversation-transcript questions. Select the full 9-question/15-minute sample or one section; N4 is marked unavailable and cannot start. Conversation practice displays its transcript and does not simulate audio.
 
 Quiz submissions are saved in `quizResults` inside the existing `kotoba-prototype-v1` preferences. Each result includes an attempt ID, scope, lesson ID when applicable, level, timestamps, ordered question IDs, explicit `null` choices for skipped questions, the score/total, and a snapshot of its questions. Existing preferences and numeric `history` entries remain available.
@@ -73,4 +73,4 @@ node tests/learning-k1.e2e.mjs
 
 Use your Chrome/Chromium/Brave executable in the second command. `WEB_TEST_URL` and `BROWSER_CDP_URL` override the test defaults (`http://127.0.0.1:5176`, `http://127.0.0.1:9230`). Successful test requests reach the real API through Vite; explicit fetch fault injection covers slow/error/invalid responses and transports resolving after navigation. The suite checks the four-question flow, local results/history/retry, duplicate submit, library filters, independent request retry, and mobile loading/error layout. It blocks external Google Fonts requests to keep navigation checks independent of that service (screenshots use fallback fonts). Screenshots are written under `/tmp/learning-k1-*.png`.
 
-For each seeded API lesson, the suite opens the lesson from a filtered library, submits `[0, 1, 0, null]`, and verifies the 2/4 score, 50% result, review and local history after reload. It also checks slow, failed and invalid responses, switches lesson IDs while requests are pending, and verifies the library's **Có bài luyện** labels at 1440, 768, 390 and 320 px. The catalog cases cover saved URL filters, reset, zero counts and retry at 320 px.
+For each seeded API lesson, the suite opens the lesson from a filtered library, submits `[0, 1, 0, null]`, and verifies the 2/4 score, 50% result, review and local history after reload. It starts a missed-question retry for `k2`, checks that the 2/2 and 2/4 results both reopen from Progress, and exercises the direct `k2` routes and their request retry. It also checks slow, failed and invalid responses, switches lesson IDs while requests are pending, and verifies the library's **Có bài luyện** labels at 1440, 768, 390 and 320 px. The catalog cases cover saved URL filters, reset, zero counts and retry at 320 px.

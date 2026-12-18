@@ -2,15 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
 import { lessons, questions } from './data';
-import { quizReview, quizScore, type QuizResult } from './quiz';
+import { missedQuizQuestions, quizReview, quizScore, type QuizResult } from './quiz';
 import { mockSectionScores } from './mock';
 import { createLessonNavigationState, getApiLessonNavigation, getLessonReturnTo, type LessonNavigationState } from './lessonNavigation';
 
+const missedRetryLabel = 'Luyện lại câu sai và bỏ qua';
+
 function resultTitle(result: QuizResult) {
   if (result.type === 'mock') return `Thi thử · ${result.exam?.title ?? 'Đề mẫu đã lưu'} · ${result.exam?.scope === 'all' ? 'Toàn đề mẫu' : result.exam?.sections[0]?.title ?? 'Một phần'}`;
-  return result.type === 'lesson'
-    ? `Luyện bài: ${lessons.find(lesson => lesson.id === result.lessonId)?.title ?? 'Bài học đã lưu'}`
-    : 'Bài kiểm tra tự chọn';
+  if (result.type !== 'lesson') return 'Bài kiểm tra tự chọn';
+  const lessonTitle = lessons.find(lesson => lesson.id === result.lessonId)?.title ?? 'Bài học đã lưu';
+  return result.missedRetryOf ? `${missedRetryLabel} · ${lessonTitle}` : `Luyện bài: ${lessonTitle}`;
 }
 
 function resultTime(value: string) {
@@ -59,6 +61,7 @@ export function QuizResultView({ result, onRetry, lessonState }: { result: QuizR
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const score = quizScore(result);
   const review = quizReview(result, questions);
+  const missedCount = missedQuizQuestions(result)?.length ?? 0;
   const sectionScores = mockSectionScores(result);
   const wrong = review?.filter(item => item.status === 'incorrect').length ?? 0;
   const skipped = review?.filter(item => item.status === 'skipped').length ?? 0;
@@ -86,8 +89,9 @@ export function QuizResultView({ result, onRetry, lessonState }: { result: QuizR
     {result.type === 'mock' && <p className="mock-completion-note">{result.completionReason === 'timeout' ? 'Đã tự nộp khi hết giờ.' : 'Đã nộp bài.'} Điểm thô: mỗi câu đúng được tính một câu, câu sai hoặc bỏ qua không được tính.</p>}
     <p className="quiz-result-note">Kết quả phục vụ luyện tập, không phải điểm quy đổi hoặc dự đoán kết quả JLPT chính thức.</p>
     <div className="session-actions result-actions">
-      {wrong > 0 && <button className="button primary" onClick={reviewWrong}>Ôn câu sai ({wrong})</button>}
-      {review && <button className={`button ${wrong ? 'outline' : 'primary'}`} onClick={onRetry}><RotateCcw size={16} aria-hidden="true"/> Làm lại</button>}
+      {missedCount > 0 && <Link className="button primary" to={`/quiz?retry=${encodeURIComponent(result.id)}&mode=missed`} state={lessonState}>{missedRetryLabel} ({missedCount} câu)</Link>}
+      {wrong > 0 && <button className={`button ${missedCount ? 'outline' : 'primary'}`} onClick={reviewWrong}>Ôn câu sai ({wrong})</button>}
+      {review && <button className={`button ${wrong || missedCount ? 'outline' : 'primary'}`} onClick={onRetry}><RotateCcw size={16} aria-hidden="true"/> Làm lại</button>}
       {result.lessonId && <Link className="button outline" to={`/learn/${encodeURIComponent(result.lessonId)}`} state={lessonState}>Về bài học</Link>}
       {result.type === 'mock' && <Link className="button outline" to="/mock">Chọn đề mẫu</Link>}
       <Link className="button outline" to="/quiz">Về Kiểm tra</Link>

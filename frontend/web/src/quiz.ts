@@ -23,7 +23,10 @@ export type QuizAttempt = {
   startedAt: string;
   questions: Question[];
   exam?: ExamScope;
+  missedRetryOf?: string;
 };
+
+export type QuizScope = Pick<QuizAttempt, 'type' | 'level' | 'lessonId' | 'exam' | 'missedRetryOf'>;
 
 export type QuizResult = Omit<QuizAttempt, 'questions'> & {
   submittedAt: string;
@@ -37,7 +40,7 @@ export type QuizResult = Omit<QuizAttempt, 'questions'> & {
 
 export function createQuizAttempt(
   selected: Question[],
-  scope: Pick<QuizAttempt, 'type' | 'level' | 'lessonId' | 'exam'>,
+  scope: QuizScope,
 ): QuizAttempt {
   return {
     ...scope,
@@ -127,4 +130,12 @@ export function quizReview(result: QuizResult, bank: Question[]): QuizReviewItem
     review.push({ question, number: index + 1, choice, status: answerState(choice, question.answer) });
   }
   return review.filter(item => item.status === 'correct').length === result.correctCount ? review : null;
+}
+
+export function missedQuizQuestions(result: QuizResult): Question[] | null {
+  if (result.type !== 'lesson' || result.level !== 'N5' || !result.lessonId
+    || !Array.isArray(result.questions)) return null;
+
+  const review = quizReview(result, []);
+  return review?.filter(item => item.status !== 'correct').map(item => item.question) ?? null;
 }

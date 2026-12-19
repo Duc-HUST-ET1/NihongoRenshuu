@@ -1,0 +1,98 @@
+[
+  {
+    "id": "k1-meaning",
+    "lessonId": "k1",
+    "prompt": "Chữ Kanji「日」có nghĩa nào sau đây?",
+    "options": [
+      "Ngày, mặt trời",
+      "Nước",
+      "Ngọn núi",
+      "Ăn"
+    ],
+    "answer": 0,
+    "explanation": "日 mang nghĩa ngày hoặc mặt trời, thường gặp trong từ chỉ thời gian.",
+    "level": "N5",
+    "skill": "Kanji",
+    "topic": "Thiên nhiên"
+  },
+  {
+    "id": "k2-reading",
+    "lessonId": "k2",
+    "prompt": "「食べる」の読み方はどれですか。",
+    "options": [
+      "のむ",
+      "たべる",
+      "よむ",
+      "かう"
+    ],
+    "answer": 1,
+    "explanation": "食べる đọc là たべる và nghĩa là “ăn”.",
+    "level": "N5",
+    "skill": "Kanji",
+    "topic": "Đời sống"
+  },
+  {
+    "id": "v1-request",
+    "lessonId": "v1",
+    "prompt": "「水を一杯ください。」có nghĩa là gì?",
+    "options": [
+      "Tôi uống cà phê.",
+      "Hãy nói chậm.",
+      "Cho tôi một cốc nước.",
+      "Tôi ăn sáng."
+    ],
+    "answer": 2,
+    "explanation": "水を一杯ください là cách xin một cốc nước; 一杯 chỉ một cốc hoặc một ly.",
+    "level": "N5",
+    "skill": "Từ vựng",
+    "topic": "Đồ ăn"
+  },
+  {
+    "id": "v1-complete",
+    "lessonId": "v1",
+    "prompt": "Điền từ chỉ “nước”:「（　）を一杯ください。」",
+    "options": [
+      "山",
+      "日",
+      "本",
+      "水"
+    ],
+    "answer": 3,
+    "explanation": "Điền 水 để có câu “Cho tôi một cốc nước.”",
+    "level": "N5",
+    "skill": "Từ vựng",
+    "topic": "Đồ ăn"
+  },
+  {
+    "id": "g1-form",
+    "lessonId": "g1",
+    "prompt": "Cấu trúc nào dùng để yêu cầu lịch sự trong bài?",
+    "options": [
+      "Thể た + ことがある",
+      "Thể て + ください",
+      "Danh từ + でした",
+      "Thể từ điển + ことができる"
+    ],
+    "answer": 1,
+    "explanation": "Dùng động từ ở thể て + ください để lịch sự yêu cầu hoặc nhờ ai đó làm một việc.",
+    "level": "N5",
+    "skill": "Ngữ pháp",
+    "topic": "Yêu cầu"
+  },
+  {
+    "id": "g1-write",
+    "lessonId": "g1",
+    "prompt": "Điền vào câu:「ここに名前を（　）ください。」",
+    "options": [
+      "書きます",
+      "書いた",
+      "書いて",
+      "書く"
+    ],
+    "answer": 2,
+    "explanation": "書く chuyển sang thể て là 書いて: ここに名前を書いてください — Xin hãy viết tên vào đây.",
+    "level": "N5",
+    "skill": "Ngữ pháp",
+    "topic": "Yêu cầu"
+  }
+]

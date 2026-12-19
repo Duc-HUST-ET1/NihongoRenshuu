@@ -12,13 +12,26 @@ export function createLearningServer(db) {
     try {
       const { pathname: path, searchParams } = new URL(request.url, 'http://localhost');
       const isList = path === '/api/lessons';
+      const isN5Mixed = path === '/api/practice/n5-mixed';
       const route = /^\/api\/lessons\/([^/]+)(\/questions)?$/.exec(path);
-      if (!isList && !route) {
+      if (!isList && !isN5Mixed && !route) {
         sendJson(response, 404, { error: { code: 'NOT_FOUND', message: 'Không tìm thấy đường dẫn.' } });
         return;
       }
       if (request.method !== 'GET') {
         sendJson(response, 405, { error: { code: 'METHOD_NOT_ALLOWED', message: 'Chỉ hỗ trợ GET.' } }, { Allow: 'GET' });
+        return;
+      }
+      if (isN5Mixed) {
+        const { questions, error } = repository.getN5MixedQuestions();
+        if (error) {
+          const message = error === 'missing'
+            ? 'Bộ luyện tổng hợp N5 chưa có đủ sáu câu hỏi.'
+            : 'Câu hỏi trong bộ luyện tổng hợp N5 không đúng cấp độ, bài học hoặc cơ cấu kỹ năng.';
+          sendJson(response, 503, { error: { code: 'PRACTICE_UNAVAILABLE', message } });
+          return;
+        }
+        sendJson(response, 200, questions);
         return;
       }
       if (isList) {

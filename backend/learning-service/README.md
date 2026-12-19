@@ -15,12 +15,15 @@ Backend đọc nội dung cho bốn bài N5 **日 — Mặt trời, ngày (`k1`)
 | `GET /api/lessons/v1/questions` | `200`, mảng bốn câu trực tiếp |
 | `GET /api/lessons/g1` | `200`, object bài học trực tiếp |
 | `GET /api/lessons/g1/questions` | `200`, mảng bốn câu trực tiếp |
+| `GET /api/practice/n5-mixed` | `200`, mảng sáu câu N5 theo thứ tự cố định |
 
 Contract và JSON mẫu cho [danh sách N5](../../shared/api-contracts/learning-list/README.md), [`k1`](../../shared/api-contracts/learning-k1/README.md), [`k2`](../../shared/api-contracts/learning-k2/README.md), [`v1`](../../shared/api-contracts/learning-v1/README.md) và [`g1`](../../shared/api-contracts/learning-g1/README.md).
 
 Seed nạp bài học và bốn câu cho mỗi bài từ các tệp JSON trong `seeds/`. Màn bài học và lượt luyện mới của bốn bài đọc API. Tạo lượt luyện, chấm điểm, bản chụp, làm lại kết quả đã lưu và lịch sử tiếp tục ở trình duyệt. Cấu hình proxy local và kiểm thử nằm trong [README frontend](../../frontend/web/README.md#learning-api-for-k1).
 
 Learning Service sở hữu DB riêng và cung cấp API đọc nội dung đã seed.
+
+Bộ luyện tổng hợp đọc lại sáu câu đã seed của `k1`, `k2`, `v1`, `g1` từ SQLite. Mỗi kỹ năng Kanji, Từ vựng và Ngữ pháp có hai câu. DB cũ thiếu `k2` có thể nạp dữ liệu hiện tại bằng `npm run db:seed`. [Contract bộ luyện tổng hợp](../../shared/api-contracts/practice-n5-mixed/README.md)
 
 ## Chạy local
 
@@ -45,6 +48,7 @@ curl -i http://127.0.0.1:3001/api/lessons/v1
 curl -i http://127.0.0.1:3001/api/lessons/v1/questions
 curl -i http://127.0.0.1:3001/api/lessons/g1
 curl -i http://127.0.0.1:3001/api/lessons/g1/questions
+curl -i http://127.0.0.1:3001/api/practice/n5-mixed
 curl -i http://127.0.0.1:3001/api/lessons/unknown
 curl -i http://127.0.0.1:3001/api/lessons/unknown/questions
 ```
@@ -98,6 +102,8 @@ Hai route chi tiết kiểm tra bài tồn tại trong DB trước khi trả d�
 
 `lessonId` thay bằng ID được yêu cầu. Các route chỉ hỗ trợ GET. Phương thức khác trả `405` với `Allow: GET`. Đường dẫn không khớp route trả `404 NOT_FOUND`. Route danh sách trả `400 INVALID_REQUEST` nếu thiếu `level=N5` hoặc có nhiều tham số `level`.
 
+`/api/practice/n5-mixed` trả `503 PRACTICE_UNAVAILABLE` khi thiếu câu hoặc metadata không khớp cấp độ, bài hay kỹ năng đã chốt.
+
 ## Kiểm thử
 
 ```sh
@@ -113,6 +119,6 @@ Môi trường chạy test cần cho phép listen trên `127.0.0.1`; lỗi `list
 
 - `src/database.mjs`: kết nối SQLite, migration, xác thực và seed dữ liệu.
 - `src/lessons.mjs`: prepared SQL và ánh xạ dữ liệu DB sang contract.
-- `src/server.mjs`: route danh sách và hai route chi tiết. Import module không tự mở cổng.
+- `src/server.mjs`: các route danh sách, chi tiết, câu hỏi theo bài và bộ luyện tổng hợp.
 - `src/cli.mjs`: các lệnh migrate, seed, serve và vòng đời server.
 - `tests/learning-k1.test.mjs`: kiểm thử contract, HTTP và DB tạm.

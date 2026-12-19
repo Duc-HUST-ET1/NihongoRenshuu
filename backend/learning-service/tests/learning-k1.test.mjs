@@ -11,6 +11,7 @@ import { createLearningServer } from '../src/server.mjs';
 
 const contracts = new URL('../../../shared/api-contracts/', import.meta.url);
 const fixture = async (name, id = 'k1') => JSON.parse(await readFile(new URL(`learning-${id}/${name}`, contracts), 'utf8'));
+const mixedFixture = async name => JSON.parse(await readFile(new URL(`practice-n5-mixed/${name}`, contracts), 'utf8'));
 const seedFixture = async id => JSON.parse(await readFile(new URL(`../seeds/${id}.json`, import.meta.url), 'utf8'));
 const runFile = promisify(execFile);
 
@@ -98,6 +99,48 @@ test('lesson list returns an empty array or existing JSON errors as appropriate'
   assert.equal(response.status, 405);
   assert.equal(response.headers.get('allow'), 'GET');
   assert.equal((await response.json()).error.code, 'METHOD_NOT_ALLOWED');
+});
+
+test('N5 mixed practice returns six distinct questions in contract order using current SQLite content', async t => {
+  const { base, db } = await context(t, { serve: true });
+  const path = '/api/practice/n5-mixed';
+  const expected = await mixedFixture('questions.json');
+  const questions = await jsonResponse(base, path);
+  assert.deepEqual(questions, expected);
+  assert.equal(new Set(questions.map(question => question.id)).size, 6);
+  assert.deepEqual(questions.map(({ lessonId, skill, answer }) => [lessonId, skill, answer]), [
+    ['k1', 'Kanji', 0], ['k2', 'Kanji', 1],
+    ['v1', 'Từ vựng', 2], ['v1', 'Từ vựng', 3],
+    ['g1', 'Ngữ pháp', 1], ['g1', 'Ngữ pháp', 2],
+  ]);
+
+  const prompt = 'Câu hỏi tổng hợp đã cập nhật trong SQLite.';
+  db.prepare('UPDATE questions SET prompt = ?, answer = ? WHERE id = ?').run(prompt, 1, 'k1-meaning');
+  assert.deepEqual(await jsonResponse(base, path), [{ ...expected[0], prompt, answer: 1 }, ...expected.slice(1)]);
+
+  const response = await fetch(`${base}${path}`, { method: 'POST' });
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get('allow'), 'GET');
+});
+
+test('N5 mixed practice returns a retryable 503 for missing questions or mismatched scope', async t => {
+  const { base, db } = await context(t, { serve: true });
+  const path = '/api/practice/n5-mixed';
+  db.prepare('DELETE FROM questions WHERE id = ?').run('k2-reading');
+  assert.deepEqual(await jsonResponse(base, path, 503), await mixedFixture('unavailable.json'));
+  seedDatabase(db, await seedFixture('k2'));
+
+  for (const update of [
+    "UPDATE lessons SET skill = 'Ngữ pháp' WHERE id = 'v1'",
+    "UPDATE lessons SET level = 'N4' WHERE id = 'v1'",
+  ]) {
+    db.exec(update);
+    const { error } = await jsonResponse(base, path, 503);
+    assert.equal(error.code, 'PRACTICE_UNAVAILABLE');
+    assert.match(error.message, /cấp độ.*cơ cấu kỹ năng/);
+    seedDatabase(db, await seedFixture('v1'));
+  }
+  assert.deepEqual(await jsonResponse(base, path), await mixedFixture('questions.json'));
 });
 
 test('HTTP lesson and ordered questions exactly match the shared k1 contracts', async t => {

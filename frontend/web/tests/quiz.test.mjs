@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { lessons, questions } from '../src/data.ts';
-import { answerState, createQuizAttempt, gradeQuiz, missedQuizQuestions, quizPercentage, quizReview, quizScore } from '../src/quiz.ts';
+import { answerState, createQuizAttempt, gradeQuiz, missedQuizQuestions, mixedSkillScores, quizPercentage, quizReview, quizScore } from '../src/quiz.ts';
+
+const mixedQuestions = JSON.parse(readFileSync(new URL('../../../shared/api-contracts/practice-n5-mixed/questions.json', import.meta.url), 'utf8'));
+const mixedScope = { type: 'mixed', level: 'N5' };
 
 test('question IDs, lesson links, options and answer indices are valid', () => {
   assert.equal(new Set(questions.map(question => question.id)).size, questions.length);
@@ -97,6 +101,52 @@ test('review filters distinguish wrong answers from explicitly skipped choices',
   assert.deepEqual(review.map(item => item.number), [1, 2, 3, 4]);
   assert.ok(quizReview(lessonResult([0, 1, 2, 3]), questions).every(item => item.status === 'correct'));
   assert.ok(quizReview(lessonResult([]), questions).every(item => item.status === 'skipped'));
+});
+
+test('mixed skill scores use verified saved answers and reconcile with the whole attempt', () => {
+  const result = gradeQuiz(createQuizAttempt(mixedQuestions, mixedScope), [0, 1, 0, 3, 1, null]);
+  const saved = JSON.parse(JSON.stringify(result));
+  saved.questions.reverse();
+  saved.answers.reverse();
+
+  const review = quizReview(saved, []);
+  assert.deepEqual(review.filter(item => item.status !== 'correct').map(({ question, status }) => [question.id, question.lessonId, status]), [
+    ['v1-request', 'v1', 'incorrect'], ['g1-write', 'g1', 'skipped'],
+  ]);
+  const scores = mixedSkillScores(review);
+  assert.deepEqual(scores, [
+    { skill: 'Kanji', correctCount: 2, totalCount: 2, wrongCount: 0, skippedCount: 0 },
+    { skill: 'Từ vựng', correctCount: 1, totalCount: 2, wrongCount: 1, skippedCount: 0 },
+    { skill: 'Ngữ pháp', correctCount: 1, totalCount: 2, wrongCount: 0, skippedCount: 1 },
+  ]);
+  assert.deepEqual(quizScore(saved), { label: '4/6 câu đúng', percentage: 67 });
+  assert.equal(scores.reduce((count, score) => count + score.totalCount, 0), saved.totalCount);
+  assert.equal(scores.reduce((count, score) => count + score.correctCount, 0), saved.correctCount);
+});
+
+test('mixed skill scores follow the actual group sizes in the saved attempt', () => {
+  const selected = mixedQuestions.filter(question => !['v1-complete', 'g1-form'].includes(question.id)).reverse();
+  const result = gradeQuiz(createQuizAttempt(selected, mixedScope), [null, 2, 3, 0]);
+  assert.deepEqual(mixedSkillScores(quizReview(result, [])).map(({ skill, totalCount, correctCount }) => [skill, totalCount, correctCount]), [
+    ['Kanji', 2, 1], ['Từ vựng', 1, 1], ['Ngữ pháp', 1, 0],
+  ]);
+});
+
+test('missing or invalid mixed snapshot data does not fabricate a skill breakdown', () => {
+  const original = gradeQuiz(createQuizAttempt(mixedQuestions, mixedScope), [0, 1, 0, 3, 1, null]);
+  for (const alter of [
+    result => { delete result.questions; },
+    result => { result.questions.pop(); },
+    result => { delete result.answers[2].selectedOption; },
+    result => { delete result.questions[2].skill; },
+    result => { result.questions[2].skill = 'Nghe hiểu'; },
+    result => { result.questions[4].skill = 'Từ vựng'; result.questions[5].skill = 'Từ vựng'; },
+  ]) {
+    const result = structuredClone(original);
+    alter(result);
+    assert.equal(mixedSkillScores(quizReview(result, mixedQuestions)), null);
+    assert.deepEqual(quizScore(result), { label: '4/6 câu đúng', percentage: 67 });
+  }
 });
 
 test('missed retry keeps saved content and order, with a new ID and its own denominator', () => {

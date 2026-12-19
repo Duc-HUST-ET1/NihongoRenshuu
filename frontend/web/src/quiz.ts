@@ -133,6 +133,25 @@ export function quizReview(result: QuizResult, bank: Question[]): QuizReviewItem
   return review.filter(item => item.status === 'correct').length === result.correctCount ? review : null;
 }
 
+export function mixedSkillScores(review: readonly QuizReviewItem[] | null) {
+  if (!review) return null;
+
+  const skills = ['Kanji', 'Từ vựng', 'Ngữ pháp'] as const;
+  const scores = skills.map(skill => {
+    const items = review.filter(item => item.question.skill === skill);
+    return {
+      skill,
+      totalCount: items.length,
+      correctCount: items.filter(item => item.status === 'correct').length,
+      wrongCount: items.filter(item => item.status === 'incorrect').length,
+      skippedCount: items.filter(item => item.status === 'skipped').length,
+    };
+  });
+
+  const covered = scores.reduce((total, score) => total + score.totalCount, 0);
+  return covered === review.length && scores.every(score => score.totalCount > 0) ? scores : null;
+}
+
 export function missedQuizQuestions(result: QuizResult): Question[] | null {
   if (result.type !== 'lesson' || result.level !== 'N5' || !result.lessonId
     || !Array.isArray(result.questions)) return null;

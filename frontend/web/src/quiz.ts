@@ -1,6 +1,7 @@
 import type { Question } from './data';
 
-export type QuizKind = 'lesson' | 'custom' | 'mock';
+export type QuizKind = 'lesson' | 'custom' | 'mock' | 'mixed';
+export const n5MixedTitle = 'Luyện tổng hợp N5';
 export type ExamSection = {
   id: string;
   title: string;
@@ -112,7 +113,7 @@ export function quizReview(result: QuizResult, bank: Question[]): QuizReviewItem
     || result.answers.length !== result.totalCount
     || new Set(result.questionIds).size !== result.totalCount) return null;
 
-  const source = result.questions ?? bank;
+  const source = result.questions ?? (result.type === 'mixed' ? [] : bank);
   if (!Array.isArray(source) || (result.questions && source.length !== result.totalCount)) return null;
   const questionMap = new Map(source.map(question => [question?.id, question]));
   const answerMap = new Map(result.answers.map(answer => [answer?.questionId, answer]));

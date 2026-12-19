@@ -57,6 +57,26 @@ const hasCardFields = (value: unknown): value is Record<string, unknown> & Lesso
   record(value) && isLessonLevel(value.level) && isLessonSkill(value.skill)
   && ['id', 'title', 'topic', 'japanese', 'reading', 'meaning'].every(field => text(value[field]));
 
+function isLearningQuestion(value: unknown): value is Question & { lessonId: string } {
+  return record(value) && text(value.id) && text(value.lessonId)
+    && isLessonLevel(value.level) && isLessonSkill(value.skill)
+    && ['prompt', 'explanation', 'topic'].every(field => text(value[field]))
+    && Array.isArray(value.options) && value.options.length >= 2 && value.options.every(text)
+    && new Set(value.options).size === value.options.length
+    && typeof value.answer === 'number' && Number.isInteger(value.answer)
+    && value.answer >= 0 && value.answer < value.options.length;
+}
+
+export const n5MixedPractice = 'n5-mixed';
+const n5MixedSelection = [
+  { id: 'k1-meaning', lessonId: 'k1', skill: 'Kanji' },
+  { id: 'k2-reading', lessonId: 'k2', skill: 'Kanji' },
+  { id: 'v1-request', lessonId: 'v1', skill: 'Từ vựng' },
+  { id: 'v1-complete', lessonId: 'v1', skill: 'Từ vựng' },
+  { id: 'g1-form', lessonId: 'g1', skill: 'Ngữ pháp' },
+  { id: 'g1-write', lessonId: 'g1', skill: 'Ngữ pháp' },
+] as const;
+
 export function parseLessonList(value: unknown): LessonSummary[] {
   if (!Array.isArray(value)) return invalid('danh sách bài học phải là một mảng.');
   const ids = new Set<string>();
@@ -89,20 +109,28 @@ export function parseQuestions(value: unknown, lessonId: string): Question[] {
   }
   const ids = new Set<string>();
   for (const [index, question] of value.entries()) {
-    if (!record(question) || !text(question.id) || ids.has(question.id) || question.lessonId !== lessonId
-      || !isLessonLevel(question.level) || !isLessonSkill(question.skill)
+    if (!isLearningQuestion(question) || ids.has(question.id) || question.lessonId !== lessonId
       || (contract && (question.id !== contract.questionIds[index] || question.level !== 'N5' || question.skill !== contract.skill
         || ('topic' in contract && question.topic !== contract.topic)))
-      || !['prompt', 'explanation', 'topic'].every(field => text(question[field]))
-      || !Array.isArray(question.options) || question.options.length < 2 || !question.options.every(text)
       || (contract && 'optionCount' in contract && question.options.length !== contract.optionCount)
-      || new Set(question.options).size !== question.options.length
-      || typeof question.answer !== 'number' || !Number.isInteger(question.answer)
-      || question.answer < 0 || question.answer >= question.options.length
       || (contract && 'answers' in contract && question.answer !== contract.answers[index])) {
       return invalid(`câu ${index + 1} có ID, thứ tự, nội dung hoặc đáp án không hợp lệ.`);
     }
     ids.add(question.id);
+  }
+  return value as Question[];
+}
+
+export function parseN5MixedQuestions(value: unknown): Question[] {
+  if (!Array.isArray(value) || value.length !== n5MixedSelection.length) {
+    return invalid('Bộ luyện tổng hợp N5 phải có đúng sáu câu.');
+  }
+  for (const [index, question] of value.entries()) {
+    const { id, lessonId, skill } = n5MixedSelection[index];
+    if (!isLearningQuestion(question) || question.id !== id || question.lessonId !== lessonId
+      || question.skill !== skill || question.level !== 'N5') {
+      return invalid(`Câu ${index + 1} của bộ luyện tổng hợp N5 sai nội dung, thứ tự hoặc kỹ năng.`);
+    }
   }
   return value as Question[];
 }
@@ -142,6 +170,10 @@ async function requestLearningJson<T>(
       && body.error.code === 'LESSON_NOT_FOUND' && body.error.lessonId === lessonId && text(body.error.message)) {
       throw new LearningApiError('not-found', `Không tìm thấy bài ${lessonId} trên máy chủ.`);
     }
+    if (path === `/practice/${n5MixedPractice}` && response.status === 503 && record(body) && record(body.error)
+      && body.error.code === 'PRACTICE_UNAVAILABLE' && text(body.error.message)) {
+      throw new LearningApiError('http', body.error.message);
+    }
     if (!response.ok) throw new LearningApiError('http', `API trả lỗi HTTP ${response.status}. Vui lòng thử lại.`);
     if (response.status !== 200 || !isJson) return invalid('cần phản hồi 200 với Content-Type application/json.');
     return parse(body);
@@ -170,3 +202,5 @@ export const loadLesson = (lessonId: string, signal: AbortSignal) =>
   requestLearning(lessonId, 'lesson', value => parseLesson(value, lessonId), signal);
 export const loadQuestions = (lessonId: string, signal: AbortSignal) =>
   requestLearning(lessonId, 'questions', value => parseQuestions(value, lessonId), signal);
+export const loadN5MixedQuestions = (practice: typeof n5MixedPractice, signal: AbortSignal) =>
+  requestLearningJson(`/practice/${practice}`, parseN5MixedQuestions, signal);

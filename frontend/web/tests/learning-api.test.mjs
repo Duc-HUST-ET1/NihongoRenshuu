@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lessons } from '../src/data.ts';
-import { isApiLessonId, LearningApiError, loadLesson, loadLessonList, loadQuestions, parseLesson, parseLessonList, parseQuestions, requestLearning } from '../src/learningApi.ts';
-import { createQuizAttempt, gradeQuiz } from '../src/quiz.ts';
+import { isApiLessonId, LearningApiError, loadLesson, loadLessonList, loadN5MixedQuestions, loadQuestions, n5MixedPractice, parseLesson, parseLessonList, parseN5MixedQuestions, parseQuestions, requestLearning } from '../src/learningApi.ts';
+import { createQuizAttempt, gradeQuiz, quizReview, quizScore } from '../src/quiz.ts';
 
 const fixture = (name, id = 'k1') => JSON.parse(readFileSync(new URL(`../../../shared/api-contracts/learning-${id}/${name}.json`, import.meta.url), 'utf8'));
+const mixedFixture = name => JSON.parse(readFileSync(new URL(`../../../shared/api-contracts/practice-n5-mixed/${name}.json`, import.meta.url), 'utf8'));
 const parseK1Lesson = value => parseLesson(value, 'k1');
 const parseK1Questions = value => parseQuestions(value, 'k1');
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
@@ -92,6 +93,52 @@ test('ID-based loaders select the right paths and the requested contract', async
     assert.deepEqual(await loadQuestions(id, signal), fixture('questions', id));
   }
   assert.deepEqual(calls, ids.flatMap(id => [[id, false], [id, true]]));
+});
+
+test('N5 mixed practice validates content, IDs, lesson sources, level, skill and order', () => {
+  const questions = mixedFixture('questions');
+  assert.deepEqual(parseN5MixedQuestions(questions), questions);
+  for (const value of [questions.slice(1), questions.toReversed(),
+    ...[{ id: questions[1].id }, { lessonId: 'k2' }, { level: 'N4' }, { skill: 'Ngữ pháp' },
+      { options: ['only option'] }, { answer: 4 }, { explanation: '' }]
+      .map(change => [{ ...questions[0], ...change }, ...questions.slice(1)])]) {
+    assert.throws(() => parseN5MixedQuestions(value), isKind('contract'));
+  }
+});
+
+test('N5 mixed practice uses the same-origin path, surfaces the 503 reason and loads on retry', async t => {
+  const unavailable = mixedFixture('unavailable');
+  const requests = t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url, '/api/practice/n5-mixed');
+    return json(unavailable, 503);
+  });
+  const signal = new AbortController().signal;
+  await assert.rejects(loadN5MixedQuestions(n5MixedPractice, signal),
+    error => isKind('http')(error) && error.message === unavailable.error.message);
+  const questions = mixedFixture('questions');
+  requests.mock.mockImplementation(async url => {
+    assert.equal(url, '/api/practice/n5-mixed');
+    return json(questions);
+  });
+  assert.deepEqual(await loadN5MixedQuestions(n5MixedPractice, signal), questions);
+  assert.equal(requests.mock.callCount(), 2);
+});
+
+test('N5 mixed scores and reopens from the attempt snapshot after server content changes', () => {
+  const source = mixedFixture('questions');
+  const attempt = createQuizAttempt(parseN5MixedQuestions(source), { type: 'mixed', level: 'N5' });
+  const expected = structuredClone(source);
+  source[0].options.reverse();
+  source[0].answer = 3;
+  source.reverse();
+
+  const saved = JSON.parse(JSON.stringify(gradeQuiz(attempt, [0, 1, 2, 3, 0, null])));
+  assert.equal(saved.type, 'mixed');
+  assert.deepEqual(quizScore(saved), { percentage: 67, label: '4/6 câu đúng' });
+  const review = quizReview(saved, source);
+  assert.deepEqual(review.map(item => item.question), expected);
+  assert.deepEqual(review.map(item => item.status), ['correct', 'correct', 'correct', 'correct', 'incorrect', 'skipped']);
+  assert.equal(quizReview({ ...saved, questions: undefined }, expected), null);
 });
 
 test('incomplete lessons, wrong scope and missing/invalid examples are rejected', () => {

@@ -60,9 +60,10 @@ class Connection {
         const { pathname: path, search } = new URL(String(input), location.href);
         const match = /^\\/api\\/lessons\\/([^/]+)(\\/questions)?$/.exec(path);
         const isList = path === '/api/lessons';
-        if (!isList && !match) return original(input, init);
+        const isMixed = path === '/api/practice/n5-mixed';
+        if (!isList && !isMixed && !match) return original(input, init);
         const [, lessonId, questions] = match ?? [];
-        const resource = isList ? 'list' : questions ? 'questions' : 'lesson';
+        const resource = isList ? 'list' : isMixed ? 'mixed' : questions ? 'questions' : 'lesson';
         const rule = {...(test.rules[lessonId]?.[resource] ?? test.rules[resource])};
         if (isList) test.listCalls.push(path + search);
         else test.calls.push({path, resource, lessonId});
@@ -746,13 +747,18 @@ try {
   await page.screenshot('k2-library-filter');
   passed('k2 appears once under N5, Kanji and practice filters and returns to the same search');
 
-  const submitK2 = async (orderedQuestions, choices) => {
+  const checkBlankQuestion = async (question, index, total) => {
+    assert.equal(await questionPrompt(), question.prompt);
+    assert.equal(await observe(`document.querySelector('.question-card .pill').textContent`),
+      `Câu ${index + 1}/${total} · ${question.level} · ${question.skill}`);
+    assert.deepEqual(await observe(`[...document.querySelectorAll('.quiz-option-text')].map(option=>option.textContent)`),
+      question.options.map((option, i) => `${'ABCD'[i]}. ${option}`));
+    assert.equal(await checkedChoices(), 0);
+  };
+  const submitQuestions = async (orderedQuestions, choices) => {
     assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), orderedQuestions.length);
     for (const [index, question] of orderedQuestions.entries()) {
-      assert.equal(await questionPrompt(), question.prompt);
-      assert.deepEqual(await observe(`[...document.querySelectorAll('.quiz-option-text')].map(option=>option.textContent)`),
-        question.options.map((option, i) => `${'ABCD'[i]}. ${option}`));
-      assert.equal(await checkedChoices(), 0);
+      await checkBlankQuestion(question, index, orderedQuestions.length);
       if (choices[index] !== null) await page.click(`.quiz-answer-options input[value="${choices[index]}"]`);
       await page.click('.quiz-step-controls .primary');
     }
@@ -772,7 +778,7 @@ try {
   assert.deepEqual(await observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`),
     ['/api/lessons/k2', '/api/lessons/k2/questions']);
   const k2Choices = [0, 1, 0, null];
-  await submitK2(k2Questions, k2Choices);
+  await submitQuestions(k2Questions, k2Choices);
   assert.equal(await scoreText(), '2/4 câu đúng');
   assert.equal(await rateText(), '50%');
   assert.deepEqual(await answerStates(), ['correct', 'correct', 'incorrect', 'skipped']);
@@ -787,7 +793,7 @@ try {
   await page.click(missedAction);
   await readyQuiz();
   assert.equal(await observe('location.pathname+location.search'), missedPath(k2Original.id));
-  await submitK2(k2Missed, [2, 3]);
+  await submitQuestions(k2Missed, [2, 3]);
   assert.equal(await scoreText(), '2/2 câu đúng');
   assert.equal(await rateText(), '100%');
   assert.deepEqual(await calls(), k2ApiCalls);
@@ -944,6 +950,110 @@ try {
   assert.equal(await observe(`document.querySelector('${practiceFilter}').checked`), true);
   await page.screenshot('library-filter-320');
   passed('catalog error leaves samples visible and retry keeps the selected filters on a 320px viewport');
+
+  const mixedFixture = async name => JSON.parse(await readFile(new URL(`../../../shared/api-contracts/practice-n5-mixed/${name}.json`, import.meta.url), 'utf8'));
+  const mixedQuestions = await mixedFixture('questions');
+  const mixedUnavailable = await mixedFixture('unavailable');
+  const mixedPath = '/quiz?practice=n5-mixed';
+  const mixedAction = `.page-heading a[href="${mixedPath}"]`;
+  const mixedTitle = 'Luyện tổng hợp N5';
+  await page.go('/quiz');
+  assert.equal(await observe(`document.querySelector('${mixedAction}').textContent`), mixedTitle);
+  assert.ok(await observe('document.documentElement.scrollWidth<=innerWidth'));
+
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await page.go('/quiz', { mixed: { delay: 750, status: 503, body: mixedUnavailable } });
+  const beforeMixed = await historyCount();
+  assert.deepEqual(await calls(), {});
+  await page.click(mixedAction);
+  await page.wait(`!!document.querySelector('section[aria-label="bộ luyện tổng hợp N5"] [role=status]')`);
+  assert.equal(await observe('location.pathname+location.search'), mixedPath);
+  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  await alert();
+  assert.equal(await observe(`document.querySelector('[role=alert] p').textContent`), mixedUnavailable.error.message);
+  assert.equal(await historyCount(), beforeMixed);
+  const failedMixedCalls = await calls();
+  await observe('window.__learningTest.rules={}');
+  await page.click('section[aria-label="bộ luyện tổng hợp N5"] button');
+  await readyQuiz();
+  assert.deepEqual(await calls(), { mixed: failedMixedCalls.mixed + 1 });
+  assert.deepEqual(await observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`), ['/api/practice/n5-mixed']);
+  assert.equal(await observe(`document.querySelector('.quiz-top h1').textContent`), mixedTitle);
+  passed('mixed practice starts from Kiểm tra, shows loading and the 503 reason, then retries against the real API');
+
+  const mixedChoices = [0, 1, 2, 3, 0, null];
+  const mixedAnswerStates = ['correct', 'correct', 'correct', 'correct', 'incorrect', 'skipped'];
+  await submitQuestions(mixedQuestions, mixedChoices);
+  assert.equal(await scoreText(), '4/6 câu đúng');
+  assert.equal(await rateText(), '67%');
+  assert.deepEqual(await answerStates(), mixedAnswerStates);
+  const mixedResult = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
+  assert.equal(mixedResult.type, 'mixed');
+  assert.equal(mixedResult.level, 'N5');
+  assert.deepEqual(mixedResult.questions, mixedQuestions);
+  assert.equal(new Set(mixedResult.questionIds).size, 6);
+  assert.deepEqual(mixedResult.questionIds, mixedQuestions.map(question => question.id));
+  assert.deepEqual(mixedResult.answers.map(answer => answer.selectedOption), mixedChoices);
+  assert.equal(await historyCount(), beforeMixed + 1);
+  passed('six ordered API questions cover the three N5 skills and save an independent 4/6, 67% result');
+
+  const mixedOffline = { ...learningOffline, mixed: { network: true } };
+  await page.go(mixedPath, mixedOffline);
+  await alert();
+  assert.match(await observe(`document.querySelector('[role=alert] p').textContent`), /Không thể kết nối/);
+  await page.go('/progress', mixedOffline);
+  const mixedRow = `.quiz-history-row[data-result-id="${mixedResult.id}"]`;
+  await observe(`document.documentElement.dataset.learningLeaving='yes'`);
+  await page.send('Page.reload', { ignoreCache: true });
+  await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && !!document.querySelector('${mixedRow}')`);
+  assert.equal(await observe(`document.querySelector('${mixedRow} h3').textContent`), mixedTitle);
+  assert.equal(await observe(`document.querySelector('${mixedRow} .score-tag').textContent`), '67%');
+  await page.click(`${mixedRow} a`);
+  await page.wait(`!!document.querySelector('.quiz-result-score')`);
+  assert.equal(await scoreText(), '4/6 câu đúng');
+  assert.equal(await rateText(), '67%');
+  assert.deepEqual(await visibleReview(), mixedQuestions.map(question => question.prompt));
+  assert.deepEqual(await answerStates(), mixedAnswerStates);
+  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-choices div:nth-child(2) dd')].map(item=>item.textContent)`),
+    mixedQuestions.map(question => `${'ABCD'[question.answer]}. ${question.options[question.answer]}`));
+  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-explanation')].map(item=>item.textContent)`),
+    mixedQuestions.map(question => `Giải thích: ${question.explanation}`));
+  passed('Progress reload opens the mixed result with all answers and explanations while Learning API is offline');
+
+  await clickResultButton('Làm lại');
+  await readyQuiz();
+  assert.equal(await observe('location.search'), `?retry=${mixedResult.id}`);
+  assert.equal(await observe(`document.querySelector('.quiz-top h1').textContent`), mixedTitle);
+  assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 6);
+  assert.ok(await observe(`!document.querySelector('.quiz-answer-options input').name.includes('${mixedResult.id}')`));
+  for (const [index, question] of mixedQuestions.entries()) {
+    await page.click(`.quiz-desktop-nav .qmap button:nth-child(${index + 1})`);
+    await checkBlankQuestion(question, index, mixedQuestions.length);
+  }
+  assert.deepEqual(await calls(), {});
+  assert.equal(await observe('window.__learningTest.listCalls.length'), 0);
+  assert.equal(await historyCount(), beforeMixed + 1);
+  passed('Làm lại opens the same six blank snapshot questions with a new attempt and zero API requests');
+
+  await page.go('/quiz', mixedOffline);
+  await observe(`(() => {
+    const [level, skill] = document.querySelectorAll('.quiz-setup select');
+    level.value = 'N5';
+    level.dispatchEvent(new Event('change', { bubbles: true }));
+    skill.value = 'Kanji';
+    skill.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await page.click('.quiz-setup .primary');
+  await readyQuiz();
+  assert.equal(await observe(`document.querySelector('.quiz-top h1').textContent`), 'Bài kiểm tra tự chọn');
+  const customQuestions = JSON.parse(await readFile(new URL('../../../shared/api-contracts/learning-k1/questions.json', import.meta.url), 'utf8'));
+  await submitQuestions(customQuestions, [0, null, null, null]);
+  assert.equal(await scoreText(), '1/4 câu đúng');
+  assert.equal(await rateText(), '25%');
+  const customResult = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
+  assert.equal(customResult.type, 'custom');
+  assert.deepEqual(await calls(), {});
+  passed('custom N5 Kanji quiz still uses its local question bank and saves a graded result while the API is offline');
 
   assert.deepEqual(page.exceptions, []);
   console.log(`${cases.length} browser scenarios passed`);

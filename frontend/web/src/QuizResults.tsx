@@ -2,14 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
 import { lessons, questions } from './data';
-import { missedQuizQuestions, quizReview, quizScore, type QuizResult } from './quiz';
+import { missedQuizQuestions, n5MixedTitle, quizReview, quizScore, type QuizResult } from './quiz';
 import { mockSectionScores } from './mock';
 import { createLessonNavigationState, getApiLessonNavigation, getLessonReturnTo, type LessonNavigationState } from './lessonNavigation';
 
 const missedRetryLabel = 'Luyện lại câu sai và bỏ qua';
+const resultCategories = { lesson: 'LUYỆN THEO BÀI', custom: 'KIỂM TRA TỰ CHỌN', mock: 'THI THỬ', mixed: 'BÀI LUYỆN MẪU' };
 
 function resultTitle(result: QuizResult) {
   if (result.type === 'mock') return `Thi thử · ${result.exam?.title ?? 'Đề mẫu đã lưu'} · ${result.exam?.scope === 'all' ? 'Toàn đề mẫu' : result.exam?.sections[0]?.title ?? 'Một phần'}`;
+  if (result.type === 'mixed') return n5MixedTitle;
   if (result.type !== 'lesson') return 'Bài kiểm tra tự chọn';
   const lessonTitle = lessons.find(lesson => lesson.id === result.lessonId)?.title ?? 'Bài học đã lưu';
   return result.missedRetryOf ? `${missedRetryLabel} · ${lessonTitle}` : `Luyện bài: ${lessonTitle}`;
@@ -78,7 +80,7 @@ export function QuizResultView({ result, onRetry, lessonState }: { result: QuizR
     });
   };
   return <div className="quiz-result-page">
-    <header className="page-heading"><div><span className="eyebrow">{result.type === 'mock' ? 'THI THỬ' : result.type === 'lesson' ? 'LUYỆN THEO BÀI' : 'KIỂM TRA TỰ CHỌN'} · {result.level}</span><h1>{result.type === 'mock' ? 'Kết quả đề luyện mẫu' : 'Kết quả luyện tập'}</h1><p>{resultTitle(result)}</p></div></header>
+    <header className="page-heading"><div><span className="eyebrow">{resultCategories[result.type] ?? resultCategories.custom} · {result.level}</span><h1>{result.type === 'mock' ? 'Kết quả đề luyện mẫu' : 'Kết quả luyện tập'}</h1><p>{resultTitle(result)}</p></div></header>
     <section className="result-banner quiz-result-summary" aria-label="Tóm tắt kết quả">
       <div className="quiz-result-score"><h2>{score.label}</h2>
         {review && <dl className="quiz-result-counts"><div><dt>Câu sai</dt><dd>{wrong}</dd></div><div><dt>Bỏ qua</dt><dd>{skipped}</dd></div></dl>}

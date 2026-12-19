@@ -2080,6 +2080,10 @@ textarea:focus-visible {
   overflow-wrap: anywhere;
 }
 
+.answer-review .answer-lesson-link {
+  margin-top: 12px;
+}
+
 .quiz-history-list {
   padding: 0;
   margin: 0 0 20px;
@@ -2480,20 +2484,20 @@ html:has(.mock-exam-page.quiz-active) {
   font-size: 14px;
 }
 
-.mock-section-results {
+.result-breakdown {
   margin: 24px 0;
 }
 
-.mock-section-results h2 {
+.result-breakdown h2 {
   font-size: 20px;
 }
 
-.mock-section-results dl {
+.result-breakdown dl {
   display: grid;
   gap: 12px;
 }
 
-.mock-section-results dl > div {
+.result-breakdown dl > div {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2506,13 +2510,13 @@ html:has(.mock-exam-page.quiz-active) {
   font-size: 15px;
 }
 
-.mock-section-results dd {
+.result-breakdown dd {
   display: grid;
   gap: 6px;
   margin: 0;
 }
 
-.mock-section-results dd span {
+.result-breakdown dd span {
   color: var(--color-text-muted);
   font-size: 14px;
 }

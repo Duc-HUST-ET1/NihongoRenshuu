@@ -782,6 +782,7 @@ try {
   assert.equal(await scoreText(), '2/4 câu đúng');
   assert.equal(await rateText(), '50%');
   assert.deepEqual(await answerStates(), ['correct', 'correct', 'incorrect', 'skipped']);
+  assert.equal(await observe(`!!document.querySelector('#quiz-skill-results-title, .answer-lesson-link')`), false);
   assert.equal(await observe(`document.querySelector('${missedAction}').textContent`), 'Luyện lại câu sai và bỏ qua (2 câu)');
   const [k2Original] = await readK2Results();
   assert.deepEqual(k2Original.questions, k2Questions);
@@ -981,12 +982,29 @@ try {
   assert.equal(await observe(`document.querySelector('.quiz-top h1').textContent`), mixedTitle);
   passed('mixed practice starts from Kiểm tra, shows loading and the 503 reason, then retries against the real API');
 
-  const mixedChoices = [0, 1, 2, 3, 0, null];
-  const mixedAnswerStates = ['correct', 'correct', 'correct', 'correct', 'incorrect', 'skipped'];
+  const mixedChoices = mixedQuestions.map(({ id, answer }) => id === 'v1-request' ? 0 : id === 'g1-write' ? null : answer);
+  const mixedAnswerStates = mixedQuestions.map(({ id }) => id === 'v1-request' ? 'incorrect' : id === 'g1-write' ? 'skipped' : 'correct');
+  const skillsSection = 'section[aria-labelledby="quiz-skill-results-title"]';
+  const readBreakdown = section => observe(`[...document.querySelectorAll(${JSON.stringify(`${section} dl > div`)})]
+    .map(row => ['dt', 'strong', 'span'].map(tag => row.querySelector(tag).textContent))`);
+  const expectedSkills = [
+    ['Kanji', '2/2 câu đúng', '0 sai · 0 bỏ qua'],
+    ['Từ vựng', '1/2 câu đúng', '1 sai · 0 bỏ qua'],
+    ['Ngữ pháp', '1/2 câu đúng', '0 sai · 1 bỏ qua'],
+  ];
+  const lessonLinks = () => observe(`Object.fromEntries([...document.querySelectorAll('.answer-lesson-link')]
+    .map(link => [link.closest('article').dataset.questionId, link.getAttribute('href')]))`);
+  const expectedLinks = { 'v1-request': '/learn/v1', 'g1-write': '/learn/g1' };
+  const filterButtons = '.review-filters button';
+  const lessonLink = id => `.answer-review[data-question-id="${id}"] .answer-lesson-link`;
   await submitQuestions(mixedQuestions, mixedChoices);
   assert.equal(await scoreText(), '4/6 câu đúng');
   assert.equal(await rateText(), '67%');
   assert.deepEqual(await answerStates(), mixedAnswerStates);
+  assert.equal(await observe(`document.querySelector('#quiz-skill-results-title').textContent`), 'Kết quả theo kỹ năng');
+  assert.deepEqual(await readBreakdown(skillsSection), expectedSkills);
+  assert.deepEqual(await observe(`[...document.querySelectorAll('.quiz-result-counts dd')].map(item=>item.textContent)`), ['1', '1']);
+  assert.deepEqual(await lessonLinks(), expectedLinks);
   const mixedResult = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
   assert.equal(mixedResult.type, 'mixed');
   assert.equal(mixedResult.level, 'N5');
@@ -995,8 +1013,50 @@ try {
   assert.deepEqual(mixedResult.questionIds, mixedQuestions.map(question => question.id));
   assert.deepEqual(mixedResult.answers.map(answer => answer.selectedOption), mixedChoices);
   assert.equal(await historyCount(), beforeMixed + 1);
-  passed('six ordered API questions cover the three N5 skills and save an independent 4/6, 67% result');
+  passed('the 4/6 mixed result shows the three skill breakdowns and links only incorrect and skipped questions');
 
+  const mixedResultPath = `/quiz/results/${mixedResult.id}`;
+  await page.click(`${filterButtons}:nth-of-type(2)`);
+  assert.deepEqual(await lessonLinks(), { 'v1-request': '/learn/v1' });
+  assert.deepEqual(await readBreakdown(skillsSection), expectedSkills);
+  await page.click(lessonLink('v1-request'));
+  await page.wait(`location.pathname==='/learn/v1' && !!document.querySelector('.detail-panel')`);
+  assert.equal(await observe(`document.querySelector('.page-heading h1').textContent`), '水（みず）');
+  assert.ok(await observe(`window.__learningTest.calls.some(call => call.path === '/api/lessons/v1')`));
+  passed('the incorrect v1-request under Câu sai opens the real v1 lesson');
+
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 780, deviceScaleFactor: 1, mobile: false });
+  await page.go(mixedResultPath);
+  assert.deepEqual(await readBreakdown(skillsSection), expectedSkills);
+  assert.ok(await observe(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`));
+  await observe(`document.querySelector('${skillsSection}').scrollIntoView({ block:'start', behavior:'instant' })`);
+  await page.screenshot('mixed-skills-320');
+  const pressKey = async (key, virtualKey) => {
+    const params = { key, code: key, windowsVirtualKeyCode: virtualKey };
+    await page.send('Input.dispatchKeyEvent', { ...params, type: 'keyDown', ...(key === 'Enter' ? { text: '\r' } : {}) });
+    await page.send('Input.dispatchKeyEvent', { ...params, type: 'keyUp' });
+  };
+  await observe(`document.querySelector('${filterButtons}:first-of-type').focus()`);
+  await pressKey('Tab', 9);
+  await pressKey('Tab', 9);
+  assert.equal(await observe(`document.activeElement.textContent`), 'Bỏ qua (1)');
+  await pressKey('Enter', 13);
+  await page.wait(`!!document.querySelector('${filterButtons}[aria-pressed="true"]:last-of-type')`);
+  assert.deepEqual(await lessonLinks(), { 'g1-write': '/learn/g1' });
+  await pressKey('Tab', 9);
+  assert.equal(await observe(`document.activeElement.matches('${lessonLink('g1-write')}:focus-visible')`), true);
+  assert.ok(await observe(`(() => {
+    const bounds = document.activeElement.getBoundingClientRect();
+    return bounds.width > 0 && bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth
+      && document.documentElement.scrollWidth <= document.documentElement.clientWidth;
+  })()`));
+  await pressKey('Enter', 13);
+  await page.wait(`location.pathname==='/learn/g1' && !!document.querySelector('.detail-panel')`);
+  assert.equal(await observe(`document.querySelector('.page-heading h1').textContent`), '〜てください');
+  assert.ok(await observe(`window.__learningTest.calls.some(call => call.path === '/api/lessons/g1')`));
+  passed('at 320px the skill breakdown fits, and Tab and Enter filter Bỏ qua and open the real g1 lesson');
+
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   const mixedOffline = { ...learningOffline, mixed: { network: true } };
   await page.go(mixedPath, mixedOffline);
   await alert();
@@ -1012,13 +1072,15 @@ try {
   await page.wait(`!!document.querySelector('.quiz-result-score')`);
   assert.equal(await scoreText(), '4/6 câu đúng');
   assert.equal(await rateText(), '67%');
+  assert.deepEqual(await readBreakdown(skillsSection), expectedSkills);
+  assert.deepEqual(await lessonLinks(), expectedLinks);
   assert.deepEqual(await visibleReview(), mixedQuestions.map(question => question.prompt));
   assert.deepEqual(await answerStates(), mixedAnswerStates);
   assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-choices div:nth-child(2) dd')].map(item=>item.textContent)`),
     mixedQuestions.map(question => `${'ABCD'[question.answer]}. ${question.options[question.answer]}`));
   assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-explanation')].map(item=>item.textContent)`),
     mixedQuestions.map(question => `Giải thích: ${question.explanation}`));
-  passed('Progress reload opens the mixed result with all answers and explanations while Learning API is offline');
+  passed('Progress reload restores skill scores, answers, explanations and source links with zero Learning API requests');
 
   await clickResultButton('Làm lại');
   await readyQuiz();
@@ -1034,6 +1096,38 @@ try {
   assert.equal(await observe('window.__learningTest.listCalls.length'), 0);
   assert.equal(await historyCount(), beforeMixed + 1);
   passed('Làm lại opens the same six blank snapshot questions with a new attempt and zero API requests');
+
+  const olderMixed = [
+    { ...mixedResult, id: 'mixed-without-snapshot', questions: undefined },
+    { ...mixedResult, id: 'mixed-incomplete-snapshot', questions: mixedResult.questions.slice(1) },
+    { ...mixedResult, id: 'mixed-without-source-lessons', questions: mixedResult.questions.map(question =>
+      question.id === 'v1-request' ? { ...question, lessonId: 'unknown-source' }
+        : question.id === 'g1-write' ? { ...question, lessonId: undefined } : question) },
+  ];
+  await observe(`(() => {
+    const key = 'kotoba-prototype-v1';
+    const prefs = JSON.parse(localStorage.getItem(key));
+    prefs.quizResults.push(...${JSON.stringify(olderMixed)});
+    localStorage.setItem(key, JSON.stringify(prefs));
+  })()`);
+  for (const id of ['mixed-without-snapshot', 'mixed-incomplete-snapshot']) {
+    await page.go('/progress', mixedOffline);
+    const historyLink = `.quiz-history-row[data-result-id="${id}"] a`;
+    assert.equal(await observe(`document.querySelector('${historyLink}').textContent`), 'Xem tóm tắt');
+    await page.click(historyLink);
+    await page.wait(`!!document.querySelector('.result-summary-only')`);
+    assert.equal(await scoreText(), '4/6 câu đúng');
+    assert.equal(await rateText(), '67%');
+    assert.deepEqual(await readBreakdown(skillsSection), []);
+    assert.deepEqual(await calls(), {});
+  }
+  await page.go('/quiz/results/mixed-without-source-lessons', mixedOffline);
+  assert.deepEqual(await readBreakdown(skillsSection), expectedSkills);
+  assert.deepEqual(await lessonLinks(), {});
+  assert.deepEqual(await visibleReview(), mixedQuestions.map(question => question.prompt));
+  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-explanation')].map(item=>item.textContent)`),
+    mixedQuestions.map(question => `Giải thích: ${question.explanation}`));
+  passed('missing or invalid snapshots keep the saved summary and unknown sources keep explanations without lesson links');
 
   await page.go('/quiz', mixedOffline);
   await observe(`(() => {
@@ -1054,6 +1148,31 @@ try {
   assert.equal(customResult.type, 'custom');
   assert.deepEqual(await calls(), {});
   passed('custom N5 Kanji quiz still uses its local question bank and saves a graded result while the API is offline');
+
+  await page.go('/mock');
+  await observe(`(() => {
+    const level = document.querySelector('.mock-level-label select');
+    level.value = 'N5';
+    level.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await page.wait(`!document.querySelector('.mock-config-bottom button').disabled`);
+  await page.click('.mock-config-bottom button');
+  await readyQuiz();
+  await page.click('.quiz-answer-options input[value="0"]');
+  await page.click('.mock-exam-toolbar button');
+  await page.wait(`!!document.querySelector('dialog[open]')`);
+  await page.click('dialog .modal-actions .primary');
+  await page.wait(`!!document.querySelector('#mock-section-results-title')`);
+  assert.equal(await scoreText(), '1/9 câu đúng');
+  assert.equal(await observe(`document.querySelector('#mock-section-results-title').textContent`), 'Kết quả theo phần');
+  assert.deepEqual(await readBreakdown('.mock-section-results'), [
+    ['Kiến thức ngôn ngữ', '1/4 câu đúng', '0 sai · 3 bỏ qua'],
+    ['Đọc hiểu', '0/3 câu đúng', '0 sai · 3 bỏ qua'],
+    ['Hội thoại mẫu', '0/2 câu đúng', '0 sai · 2 bỏ qua'],
+  ]);
+  assert.deepEqual(await readBreakdown(skillsSection), []);
+  assert.deepEqual(await lessonLinks(), {});
+  passed('the mock exam keeps its existing Kết quả theo phần and all three section counts');
 
   assert.deepEqual(page.exceptions, []);
   console.log(`${cases.length} browser scenarios passed`);

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
 import { lessons, questions } from './data';
-import { missedQuizQuestions, n5MixedTitle, quizReview, quizScore, type QuizResult } from './quiz';
+import { missedQuizQuestions, mixedSkillScores, n5MixedTitle, quizReview, quizScore, type QuizResult } from './quiz';
 import { mockSectionScores } from './mock';
 import { createLessonNavigationState, getApiLessonNavigation, getLessonReturnTo, type LessonNavigationState } from './lessonNavigation';
 
@@ -65,6 +65,7 @@ export function QuizResultView({ result, onRetry, lessonState }: { result: QuizR
   const review = quizReview(result, questions);
   const missedCount = missedQuizQuestions(result)?.length ?? 0;
   const sectionScores = mockSectionScores(result);
+  const skillScores = result.type === 'mixed' ? mixedSkillScores(review) : null;
   const wrong = review?.filter(item => item.status === 'incorrect').length ?? 0;
   const skipped = review?.filter(item => item.status === 'skipped').length ?? 0;
   const visible = review?.filter(item => filter === 'all' || item.status === filter) ?? [];
@@ -98,7 +99,13 @@ export function QuizResultView({ result, onRetry, lessonState }: { result: QuizR
       {result.type === 'mock' && <Link className="button outline" to="/mock">Chọn đề mẫu</Link>}
       <Link className="button outline" to="/quiz">Về Kiểm tra</Link>
     </div>
-    {sectionScores && <section className="mock-section-results" aria-labelledby="mock-section-results-title"><h2 id="mock-section-results-title">Kết quả theo phần</h2><dl>{sectionScores.map(section => <div key={section.id} data-section-id={section.id}><dt>{section.title}</dt><dd><strong>{section.correctCount}/{section.totalCount} câu đúng</strong><span>{section.wrongCount} sai · {section.skippedCount} bỏ qua</span></dd></div>)}</dl></section>}
+    {sectionScores && <section className="result-breakdown mock-section-results" aria-labelledby="mock-section-results-title"><h2 id="mock-section-results-title">Kết quả theo phần</h2><dl>{sectionScores.map(section => <div key={section.id} data-section-id={section.id}><dt>{section.title}</dt><dd><strong>{section.correctCount}/{section.totalCount} câu đúng</strong><span>{section.wrongCount} sai · {section.skippedCount} bỏ qua</span></dd></div>)}</dl></section>}
+    {skillScores && <section className="result-breakdown" aria-labelledby="quiz-skill-results-title">
+      <h2 id="quiz-skill-results-title">Kết quả theo kỹ năng</h2>
+      <dl>{skillScores.map(({ skill, correctCount, totalCount, wrongCount, skippedCount }) => <div key={skill}>
+        <dt>{skill}</dt><dd><strong>{correctCount}/{totalCount} câu đúng</strong><span>{wrongCount} sai · {skippedCount} bỏ qua</span></dd>
+      </div>)}</dl>
+    </section>}
     {review ? <section className="quiz-result-review" aria-labelledby="quiz-review-heading">
       <div className="section-title"><div><span className="eyebrow">XEM LẠI</span><h2 id="quiz-review-heading" ref={reviewHeading} tabIndex={-1}>Giải thích từng câu</h2></div></div>
       <div className="review-filters" role="group" aria-label="Lọc câu hỏi">
@@ -106,12 +113,18 @@ export function QuizResultView({ result, onRetry, lessonState }: { result: QuizR
           <button key={item.value} className={`button ${filter === item.value ? 'soft' : 'outline'}`} aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}>{item.label} ({item.count})</button>)}
       </div>
       <p className="review-filter-count" role="status">Đang hiển thị {visible.length}/{review.length} câu</p>
-      {visible.length ? visible.map(({ question, number, choice, status }) => <article className="answer-review" key={question.id} data-answer-state={status}>
-        <span className={`answer-state ${status === 'correct' ? 'good' : status === 'incorrect' ? 'bad' : 'skipped'}`}>{status === 'correct' ? 'Đúng' : status === 'incorrect' ? 'Sai' : 'Bỏ qua'} · Câu {number}</span>
-        <h3>{question.prompt}</h3>
-        <dl className="answer-choices"><div><dt>Bạn chọn</dt><dd>{choice === null ? 'Chưa trả lời' : `${String.fromCharCode(65 + choice)}. ${question.options[choice]}`}</dd></div><div><dt>Đáp án đúng</dt><dd>{String.fromCharCode(65 + question.answer)}. {question.options[question.answer]}</dd></div></dl>
-        <p className="answer-explanation"><b>Giải thích:</b> {question.explanation}</p>
-      </article>) : <div className="empty-state">{filter === 'incorrect' ? 'Không có câu sai trong lượt luyện này.' : 'Không có câu bỏ qua trong lượt luyện này.'}</div>}
+      {visible.length ? visible.map(({ question, number, choice, status }) => {
+        const sourceLesson = result.type === 'mixed' && status !== 'correct'
+          ? lessons.find(lesson => lesson.id === question.lessonId) : undefined;
+        return <article className="answer-review" key={question.id} data-question-id={question.id} data-answer-state={status}>
+          <span className={`answer-state ${status === 'correct' ? 'good' : status === 'incorrect' ? 'bad' : 'skipped'}`}>{status === 'correct' ? 'Đúng' : status === 'incorrect' ? 'Sai' : 'Bỏ qua'} · Câu {number}</span>
+          <h3>{question.prompt}</h3>
+          <dl className="answer-choices"><div><dt>Bạn chọn</dt><dd>{choice === null ? 'Chưa trả lời' : `${String.fromCharCode(65 + choice)}. ${question.options[choice]}`}</dd></div><div><dt>Đáp án đúng</dt><dd>{String.fromCharCode(65 + question.answer)}. {question.options[question.answer]}</dd></div></dl>
+          <p className="answer-explanation"><b>Giải thích:</b> {question.explanation}</p>
+          {sourceLesson && <Link className="button outline answer-lesson-link" to={`/learn/${encodeURIComponent(sourceLesson.id)}`}
+            state={lessonState} aria-label={`Mở bài học ${sourceLesson.title}`}>Mở bài học</Link>}
+        </article>;
+      }) : <div className="empty-state">{filter === 'incorrect' ? 'Không có câu sai trong lượt luyện này.' : 'Không có câu bỏ qua trong lượt luyện này.'}</div>}
     </section> : <div className="empty-state result-summary-only"><h2>Chỉ có bản tóm tắt</h2><p>Lượt này chưa có đủ dữ liệu để xác minh lựa chọn và giải thích từng câu. Số câu đúng đã lưu vẫn được giữ lại.</p></div>}
   </div>;
 }

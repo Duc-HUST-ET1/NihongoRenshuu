@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams, type NavigateFunction } from 'react-router-dom';
 import { BookOpen, Bookmark, ChartNoAxesColumn, ChevronRight, CircleHelp, Headphones, Home, Languages, Library, Menu, Search, Settings, Sparkles, Target, X, GraduationCap, Clock3, Check, Play, Pause, RotateCcw, Flag } from 'lucide-react';
 import { lessons, questions, questionsForLesson, type Lesson, type Question, type Skill } from './data';
-import { createQuizAttempt, gradeQuiz, missedQuizQuestions, n5MixedTitle, quizReview, type QuizAttempt, type QuizResult, type QuizScope } from './quiz';
+import { createQuizAttempt, gradeQuiz, missedQuizQuestions, mixedSkillScores, n5MixedQuizTitle, n5MixedTitle, parseMixedSkillId, quizReview, type QuizAttempt, type QuizResult, type QuizScope } from './quiz';
 import { QuizHistory, QuizResultPage } from './QuizResults';
 import { ModalDialog } from './ModalDialog';
 import { QuizQuestionMap } from './QuizQuestionMap';
@@ -227,22 +227,37 @@ function QuizPage({prefs,onComplete}:{prefs:Prefs;onComplete:SaveQuizResult}) {
  const [params]=useSearchParams();
  const {state}=useLocation();
  const missed=params.get('mode')==='missed';
- if(params.has('retry')||missed){
+ const skillParam=params.get('skill');
+ if(params.has('retry')||missed||skillParam!==null){
   const retryId=params.get('retry');
   const result=retryId?prefs.quizResults.find(item=>item.id===retryId):undefined;
   if(!result)return <QuizRetryError message="Không tìm thấy lượt luyện gốc trong lịch sử trên thiết bị này."/>;
 
-  const selected=missed?missedQuizQuestions(result)
+  const skill=parseMixedSkillId(skillParam);
+  if(skillParam!==null&&!skill)return <QuizRetryError resultId={result.id} message="Kỹ năng cần luyện lại không hợp lệ."/>;
+  if(skill&&(!missed||result.type!=='mixed'||result.level!=='N5')){
+   return <QuizRetryError resultId={result.id} message="Luyện lại theo kỹ năng cần một kết quả Luyện tổng hợp N5 và chế độ luyện câu sai hoặc bỏ qua."/>;
+  }
+  const skillScore=skill?mixedSkillScores(quizReview(result,[]))?.find(score=>score.skillId===skill):undefined;
+  const selected=skill?skillScore?.missedQuestions
+   :missed?missedQuizQuestions(result)
    :result.type==='mock'?null:quizReview(result,questions)?.map(item=>item.question);
-  if(!selected)return <QuizRetryError resultId={result.id} message={missed
-   ?'Cần bản chụp câu hỏi và lựa chọn đã lưu đầy đủ của một lượt luyện theo bài N5.'
-   :'Chưa có đủ dữ liệu câu hỏi để bắt đầu lại.'}/>;
-  if(!selected.length)return <QuizRetryError resultId={result.id} message="Lượt này không có câu sai hoặc bỏ qua để luyện lại."/>;
+  if(!selected){
+   const message=skill?'Cần bản chụp câu hỏi, kỹ năng và lựa chọn đã lưu đầy đủ của lượt Luyện tổng hợp N5.'
+    :missed&&result.type==='mixed'?'Hãy chọn một kỹ năng từ kết quả Luyện tổng hợp N5.'
+    :missed?'Cần bản chụp câu hỏi và lựa chọn đã lưu đầy đủ của một lượt luyện theo bài N5.'
+    :'Chưa có đủ dữ liệu câu hỏi để bắt đầu lại.';
+   return <QuizRetryError resultId={result.id} message={message}/>;
+  }
+  if(!selected.length)return <QuizRetryError resultId={result.id} message={skillScore
+   ?`Kỹ năng ${skillScore.skill} không có câu sai hoặc bỏ qua để luyện lại.`
+   :'Lượt này không có câu sai hoặc bỏ qua để luyện lại.'}/>;
 
   const {type,lessonId,level}=result;
   const missedRetryOf=missed?result.id:result.missedRetryOf;
-  const scope={type,lessonId,level,...(missedRetryOf?{missedRetryOf}:{})};
-  return <QuizSession key={`${missed?'missed':'retry'}:${result.id}`} prefs={prefs} lessonId={lessonId} lesson={lessons.find(item=>item.id===lessonId)} preset={{questions:selected,scope}} onComplete={onComplete}/>;
+  const retrySkill=skill??parseMixedSkillId(result.retrySkill);
+  const scope={type,lessonId,level,...(missedRetryOf?{missedRetryOf}:{}),...(retrySkill?{retrySkill}:{})};
+  return <QuizSession key={`${missed?skill??'missed':'retry'}:${result.id}`} prefs={prefs} lessonId={lessonId} lesson={lessons.find(item=>item.id===lessonId)} preset={{questions:selected,scope}} onComplete={onComplete}/>;
  }
 
  if(params.get('practice')===n5MixedPractice){
@@ -392,7 +407,7 @@ function QuizSession({prefs,lessonId,lesson,lessonQuestions=[],preset,onComplete
  const question=attempt.questions[idx];
  const answered=answers.filter(choice=>choice!==null).length;
  const skipped=attempt.questions.length-answered;
- const title=attempt.type==='mixed'?n5MixedTitle:attempt.type==='lesson'?lesson?.title??'Luyện theo bài':'Bài kiểm tra tự chọn';
+ const title=attempt.type==='mixed'?n5MixedQuizTitle(attempt.retrySkill):attempt.type==='lesson'?lesson?.title??'Luyện theo bài':'Bài kiểm tra tự chọn';
  const category=attempt.missedRetryOf?'LUYỆN LẠI CÂU SAI VÀ BỎ QUA':attempt.type==='lesson'?'LUYỆN THEO BÀI':attempt.type==='mixed'?'BÀI LUYỆN MẪU':'BÀI KIỂM TRA';
  return <div className="quiz-active">
   <div className="quiz-top"><div><div className="eyebrow">{category} · {attempt.level}</div><h1>{title}</h1></div><button className="button outline" onClick={event=>openConfirm(event.currentTarget)}>Nộp bài</button></div>

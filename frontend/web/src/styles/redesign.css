@@ -2521,6 +2521,11 @@ html:has(.mock-exam-page.quiz-active) {
   font-size: 14px;
 }
 
+.result-breakdown .skill-retry-link {
+  justify-self: start;
+  scroll-margin-bottom: 84px;
+}
+
 @container page (max-width: 480px) {
   .mock-exam-page .mock-modes {
     grid-template-columns: minmax(0, 1fr);

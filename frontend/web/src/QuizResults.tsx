@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
 import { lessons, questions } from './data';
-import { missedQuizQuestions, mixedSkillScores, n5MixedTitle, quizReview, quizScore, type QuizResult } from './quiz';
+import { missedQuizQuestions, mixedSkillScores, n5MixedQuizTitle, quizReview, quizScore, type QuizResult } from './quiz';
 import { mockSectionScores } from './mock';
 import { createLessonNavigationState, getApiLessonNavigation, getLessonReturnTo, type LessonNavigationState } from './lessonNavigation';
 
@@ -11,7 +11,7 @@ const resultCategories = { lesson: 'LUYỆN THEO BÀI', custom: 'KIỂM TRA TỰ
 
 function resultTitle(result: QuizResult) {
   if (result.type === 'mock') return `Thi thử · ${result.exam?.title ?? 'Đề mẫu đã lưu'} · ${result.exam?.scope === 'all' ? 'Toàn đề mẫu' : result.exam?.sections[0]?.title ?? 'Một phần'}`;
-  if (result.type === 'mixed') return n5MixedTitle;
+  if (result.type === 'mixed') return n5MixedQuizTitle(result.retrySkill);
   if (result.type !== 'lesson') return 'Bài kiểm tra tự chọn';
   const lessonTitle = lessons.find(lesson => lesson.id === result.lessonId)?.title ?? 'Bài học đã lưu';
   return result.missedRetryOf ? `${missedRetryLabel} · ${lessonTitle}` : `Luyện bài: ${lessonTitle}`;
@@ -65,7 +65,7 @@ export function QuizResultView({ result, onRetry, lessonState }: { result: QuizR
   const review = quizReview(result, questions);
   const missedCount = missedQuizQuestions(result)?.length ?? 0;
   const sectionScores = mockSectionScores(result);
-  const skillScores = result.type === 'mixed' ? mixedSkillScores(review) : null;
+  const skillScores = result.type === 'mixed' && result.level === 'N5' ? mixedSkillScores(review) : null;
   const wrong = review?.filter(item => item.status === 'incorrect').length ?? 0;
   const skipped = review?.filter(item => item.status === 'skipped').length ?? 0;
   const visible = review?.filter(item => filter === 'all' || item.status === filter) ?? [];
@@ -102,8 +102,20 @@ export function QuizResultView({ result, onRetry, lessonState }: { result: QuizR
     {sectionScores && <section className="result-breakdown mock-section-results" aria-labelledby="mock-section-results-title"><h2 id="mock-section-results-title">Kết quả theo phần</h2><dl>{sectionScores.map(section => <div key={section.id} data-section-id={section.id}><dt>{section.title}</dt><dd><strong>{section.correctCount}/{section.totalCount} câu đúng</strong><span>{section.wrongCount} sai · {section.skippedCount} bỏ qua</span></dd></div>)}</dl></section>}
     {skillScores && <section className="result-breakdown" aria-labelledby="quiz-skill-results-title">
       <h2 id="quiz-skill-results-title">Kết quả theo kỹ năng</h2>
-      <dl>{skillScores.map(({ skill, correctCount, totalCount, wrongCount, skippedCount }) => <div key={skill}>
-        <dt>{skill}</dt><dd><strong>{correctCount}/{totalCount} câu đúng</strong><span>{wrongCount} sai · {skippedCount} bỏ qua</span></dd>
+      <dl>{skillScores.map(({ skillId, skill, correctCount, totalCount, wrongCount, skippedCount, missedQuestions }) => <div key={skillId}>
+        <dt>{skill}</dt>
+        <dd>
+          <strong>{correctCount}/{totalCount} câu đúng</strong>
+          <span>{wrongCount} sai · {skippedCount} bỏ qua</span>
+          {missedQuestions.length > 0 && <Link className="button outline skill-retry-link"
+            to={`/quiz?retry=${encodeURIComponent(result.id)}&mode=missed&skill=${skillId}`}
+            state={lessonState} aria-label={`Luyện lại ${skill} (${missedQuestions.length} câu)`}
+            onFocus={event => {
+              if (event.currentTarget.matches(':focus-visible')) {
+                event.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+              }
+            }}>Luyện lại ({missedQuestions.length} câu)</Link>}
+        </dd>
       </div>)}</dl>
     </section>}
     {review ? <section className="quiz-result-review" aria-labelledby="quiz-review-heading">

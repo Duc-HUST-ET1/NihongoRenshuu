@@ -3,6 +3,42 @@
 ## Project overview
 Japanese Learning Platform is an online platform for Japanese learning, covering Kanji, vocabulary, grammar, listening practice, JLPT levels N5–N1, authentication, learning history, progress tracking, responsive web access, and content administration.
 
+## Run locally
+
+Use **Node.js 24.x** and npm. Run the Learning Service and the web frontend in two separate terminals, starting each from the repository root.
+
+### 1. Start the Learning Service
+
+```sh
+cd backend/learning-service
+npm run db:migrate
+npm run db:seed
+npm start
+```
+
+The migration creates the SQLite database and the seed loads the four N5 lessons used by the app. The API listens on `http://127.0.0.1:3001` by default. Keep this terminal running while using the frontend. For database paths and other settings, see the [Learning Service README](backend/learning-service/README.md).
+
+### 2. Start the web frontend
+
+```sh
+cd frontend/web
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite, usually `http://localhost:5173`. Vite proxies `/api/lessons` and `/api/practice` to the Learning Service. To verify both components, open **Kiểm tra → Luyện tổng hợp N5** and check that the six questions load.
+
+### Preview the production build
+
+With the Learning Service still running, run these commands in `frontend/web` and open the preview URL printed by Vite.
+
+```sh
+npm run build
+npm run preview
+```
+
+See the [frontend README](frontend/web/README.md#verify-quiz-data-and-scoring) for local tests and browser integration checks.
+
 ## Project goals
 Establish a technology-neutral monorepo structure for independently developed, tested, built, and deployed frontend and backend components, with a future VPS deployment and CI/CD direction.
 
@@ -25,13 +61,13 @@ The frontend is separated from the backend. The backend contains an API Gateway 
 Each service is intended to build, test, and deploy independently. Services must not access another service's database directly. The frontend uses API contracts and does not import backend internals.
 
 ## Current development phase
-The web frontend is a React, TypeScript, and Vite prototype with local learning state. The [Learning Service](backend/learning-service/README.md) implements two read APIs for the N5 日 (`k1`) lesson and its four practice questions, using Node.js 24, JavaScript ES modules, `node:http`, and SQLite through `node:sqlite`. The [shared API contract](shared/api-contracts/learning-k1/README.md) defines the payloads. `/learn/k1` and new `/quiz?lessonId=k1` sessions use these APIs with runtime validation, loading/error states and retry. Grading, saved snapshots, retrying saved results, and assessment history remain in the browser. Local proxy configuration and integration checks are documented in the [frontend README](frontend/web/README.md#learning-api-for-k1).
+The web frontend is a React, TypeScript, and Vite prototype. The Learning Service uses Node.js 24, `node:http`, and SQLite to serve the N5 catalog, four lessons (`k1`, `k2`, `v1`, `g1`), their practice questions, and the six-question N5 mixed practice set. The browser handles grading, saves question snapshots and results, and uses those snapshots for review and retry. See the [frontend README](frontend/web/README.md#learning-api-for-k1) for local proxy settings.
 
 Other backend services and infrastructure remain at the skeleton stage. No deployment/container stack or executable CI/CD workflow is selected here.
 
 ## Pending architecture decisions
 - Technology choices for the other backend services.
-- API versioning and contract lifecycle beyond the scoped k1 read APIs.
+- API versioning and contract lifecycle for the Learning API.
 - Inter-service communication patterns and event delivery requirements.
 - Persistence technologies for the other services and further data ownership details.
 - Identity, authorization, and session model.

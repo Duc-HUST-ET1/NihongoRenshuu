@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lessons, questions } from '../src/data.ts';
-import { answerState, createQuizAttempt, gradeQuiz, missedQuizQuestions, mixedSkillScores, quizPercentage, quizReview, quizScore } from '../src/quiz.ts';
+import { answerState, createQuizAttempt, gradeQuiz, missedQuizQuestions, mixedSkillScores, n5MixedQuizTitle, parseMixedSkillId, quizPercentage, quizReview, quizScore } from '../src/quiz.ts';
 
 const mixedQuestions = JSON.parse(readFileSync(new URL('../../../shared/api-contracts/practice-n5-mixed/questions.json', import.meta.url), 'utf8'));
 const mixedScope = { type: 'mixed', level: 'N5' };
@@ -114,10 +114,10 @@ test('mixed skill scores use verified saved answers and reconcile with the whole
     ['v1-request', 'v1', 'incorrect'], ['g1-write', 'g1', 'skipped'],
   ]);
   const scores = mixedSkillScores(review);
-  assert.deepEqual(scores, [
-    { skill: 'Kanji', correctCount: 2, totalCount: 2, wrongCount: 0, skippedCount: 0 },
-    { skill: 'Từ vựng', correctCount: 1, totalCount: 2, wrongCount: 1, skippedCount: 0 },
-    { skill: 'Ngữ pháp', correctCount: 1, totalCount: 2, wrongCount: 0, skippedCount: 1 },
+  assert.deepEqual(scores.map(({ missedQuestions, ...score }) => ({ ...score, missedIds: missedQuestions.map(q => q.id) })), [
+    { skillId: 'kanji', skill: 'Kanji', correctCount: 2, totalCount: 2, wrongCount: 0, skippedCount: 0, missedIds: [] },
+    { skillId: 'vocabulary', skill: 'Từ vựng', correctCount: 1, totalCount: 2, wrongCount: 1, skippedCount: 0, missedIds: ['v1-request'] },
+    { skillId: 'grammar', skill: 'Ngữ pháp', correctCount: 1, totalCount: 2, wrongCount: 0, skippedCount: 1, missedIds: ['g1-write'] },
   ]);
   assert.deepEqual(quizScore(saved), { label: '4/6 câu đúng', percentage: 67 });
   assert.equal(scores.reduce((count, score) => count + score.totalCount, 0), saved.totalCount);
@@ -132,12 +132,51 @@ test('mixed skill scores follow the actual group sizes in the saved attempt', ()
   ]);
 });
 
+test('mixed skill retries use each ordered saved subset and grade independently', () => {
+  const attempt = createQuizAttempt(mixedQuestions, mixedScope);
+  attempt.questions[0].explanation = 'Giải thích từ bản chụp đã lưu';
+  const original = gradeQuiz(attempt, attempt.questions.map((question, index) =>
+    index % 2 === 0 ? null : (question.answer + 1) % question.options.length));
+  const saved = JSON.parse(JSON.stringify(original));
+  saved.questions.reverse();
+  saved.answers.reverse();
+  const before = structuredClone(saved);
+
+  const scores = mixedSkillScores(quizReview(saved, []));
+  for (const { skill, skillId, missedQuestions, wrongCount, skippedCount } of scores) {
+    assert.equal(parseMixedSkillId(skillId), skillId);
+    assert.equal(n5MixedQuizTitle(skillId), `Luyện lại · ${skill}`);
+    assert.deepEqual(missedQuestions, original.questions.filter(question => question.skill === skill));
+    assert.equal(missedQuestions.length, wrongCount + skippedCount);
+    const retry = createQuizAttempt(missedQuestions, { ...mixedScope, missedRetryOf: saved.id, retrySkill: skillId });
+    assert.notEqual(retry.id, saved.id);
+    assert.ok(gradeQuiz(retry, []).answers.every(answer => answer.selectedOption === null));
+    const completed = JSON.parse(JSON.stringify(gradeQuiz(retry, missedQuestions.map(question => question.answer))));
+    assert.equal(completed.retrySkill, skillId);
+    assert.equal(completed.missedRetryOf, saved.id);
+    assert.equal(completed.totalCount, missedQuestions.length);
+    assert.equal(quizScore(completed).percentage, 100);
+    assert.deepEqual(quizReview(completed, []).map(item => item.question), missedQuestions);
+  }
+  assert.deepEqual(saved, before);
+});
+
+test('a perfect mixed result has no missed questions in any skill', () => {
+  const original = gradeQuiz(createQuizAttempt(mixedQuestions, mixedScope), mixedQuestions.map(question => question.answer));
+  const scores = mixedSkillScores(quizReview(original, []));
+  assert.ok(scores.every(score => score.missedQuestions.length === 0));
+  for (const invalid of [null, '', 'KANJI', 'listening', 'constructor', 'Từ vựng']) {
+    assert.equal(parseMixedSkillId(invalid), undefined);
+  }
+});
+
 test('missing or invalid mixed snapshot data does not fabricate a skill breakdown', () => {
   const original = gradeQuiz(createQuizAttempt(mixedQuestions, mixedScope), [0, 1, 0, 3, 1, null]);
   for (const alter of [
     result => { delete result.questions; },
     result => { result.questions.pop(); },
     result => { delete result.answers[2].selectedOption; },
+    result => { delete result.questions[2].level; },
     result => { delete result.questions[2].skill; },
     result => { result.questions[2].skill = 'Nghe hiểu'; },
     result => { result.questions[4].skill = 'Từ vựng'; result.questions[5].skill = 'Từ vựng'; },

@@ -2,6 +2,18 @@ import type { Question } from './data';
 
 export type QuizKind = 'lesson' | 'custom' | 'mock' | 'mixed';
 export const n5MixedTitle = 'Luyện tổng hợp N5';
+const mixedSkills = { kanji: 'Kanji', vocabulary: 'Từ vựng', grammar: 'Ngữ pháp' } as const;
+type MixedSkillId = keyof typeof mixedSkills;
+
+export function parseMixedSkillId(value: unknown): MixedSkillId | undefined {
+  return typeof value === 'string' && Object.hasOwn(mixedSkills, value) ? value as MixedSkillId : undefined;
+}
+
+export function n5MixedQuizTitle(retrySkill?: MixedSkillId) {
+  const skill = parseMixedSkillId(retrySkill);
+  return skill ? `Luyện lại · ${mixedSkills[skill]}` : n5MixedTitle;
+}
+
 export type ExamSection = {
   id: string;
   title: string;
@@ -25,9 +37,10 @@ export type QuizAttempt = {
   questions: Question[];
   exam?: ExamScope;
   missedRetryOf?: string;
+  retrySkill?: MixedSkillId;
 };
 
-export type QuizScope = Pick<QuizAttempt, 'type' | 'level' | 'lessonId' | 'exam' | 'missedRetryOf'>;
+export type QuizScope = Pick<QuizAttempt, 'type' | 'level' | 'lessonId' | 'exam' | 'missedRetryOf' | 'retrySkill'>;
 
 export type QuizResult = Omit<QuizAttempt, 'questions'> & {
   submittedAt: string;
@@ -134,17 +147,21 @@ export function quizReview(result: QuizResult, bank: Question[]): QuizReviewItem
 }
 
 export function mixedSkillScores(review: readonly QuizReviewItem[] | null) {
-  if (!review) return null;
+  if (!review || review.some(item => item.question.level !== 'N5')) return null;
 
-  const skills = ['Kanji', 'Từ vựng', 'Ngữ pháp'] as const;
-  const scores = skills.map(skill => {
+  const scores = (Object.keys(mixedSkills) as MixedSkillId[]).map(skillId => {
+    const skill = mixedSkills[skillId];
     const items = review.filter(item => item.question.skill === skill);
+    const missed = items.filter(item => item.status !== 'correct');
+    const skippedCount = missed.filter(item => item.status === 'skipped').length;
     return {
+      skillId,
       skill,
       totalCount: items.length,
-      correctCount: items.filter(item => item.status === 'correct').length,
-      wrongCount: items.filter(item => item.status === 'incorrect').length,
-      skippedCount: items.filter(item => item.status === 'skipped').length,
+      correctCount: items.length - missed.length,
+      wrongCount: missed.length - skippedCount,
+      skippedCount,
+      missedQuestions: missed.map(item => item.question),
     };
   });
 

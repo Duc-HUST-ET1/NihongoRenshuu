@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
 import { lessons, questions } from './data';
-import { missedQuizQuestions, mixedSkillScores, n5MixedQuizTitle, quizReview, quizScore, type QuizResult } from './quiz';
+import { groupQuizHistory, missedQuizQuestions, mixedSkillScores, n5MixedQuizTitle, quizReview, quizScore, type QuizResult } from './quiz';
 import { mockSectionScores } from './mock';
 import { createLessonNavigationState, getApiLessonNavigation, getLessonReturnTo, type LessonNavigationState } from './lessonNavigation';
 
@@ -23,24 +23,41 @@ function resultTime(value: string) {
     : date.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 }
 
-export function QuizHistory({ results, legacy }: { results: QuizResult[]; legacy: number[] }) {
+function QuizHistoryResult({ result, retries = [], nested = false }: { result: QuizResult; retries?: QuizResult[]; nested?: boolean }) {
+  const score = quizScore(result);
+  const time = resultTime(result.submittedAt);
+  const title = resultTitle(result);
+  const linkLabel = quizReview(result, questions) ? 'Xem chi tiết' : 'Xem tóm tắt';
+  const grouped = nested || retries.length > 0;
+  const Title = nested ? 'h4' : 'h3';
+
+  return <li className="quiz-history-row" data-result-id={result.id}>
+    <div className="quiz-history-copy"><Title>{title}</Title><p>{score.label} · {result.level}</p>
+      {time && <time dateTime={result.submittedAt}>{time}</time>}
+      {score.percentage === null && <p className="quiz-history-note">Chưa có tổng số câu hợp lệ để tính tỷ lệ.</p>}
+    </div>
+    <div className="quiz-history-actions">
+      {score.percentage !== null && <span className="score-tag" aria-label={`Tỷ lệ đúng ${score.percentage}%`}>{score.percentage}%</span>}
+      <Link className="button outline" to={`/quiz/results/${encodeURIComponent(result.id)}`}
+        aria-label={grouped ? `${linkLabel} · ${title} · ${score.label}` : undefined}
+        onFocus={grouped ? event => {
+          if (event.currentTarget.matches(':focus-visible')) {
+            event.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+          }
+        } : undefined}>{linkLabel}</Link>
+    </div>
+    {retries.length > 0 && <ul className="quiz-history-retries" role="list" aria-label="Lượt luyện lại theo kỹ năng">
+      {retries.map(retry => <QuizHistoryResult key={retry.id} result={retry} nested />)}
+    </ul>}
+  </li>;
+}
+
+export function QuizHistory({ results, legacy, groupSkillRetries = false }: { results: QuizResult[]; legacy: number[]; groupSkillRetries?: boolean }) {
   if (!results.length && !legacy.length) return <div className="empty-state">Chưa có kết quả nào. Hãy thử bài kiểm tra đầu tiên!</div>;
   return <ul className="history-list quiz-history-list">
-    {results.slice().reverse().map(result => {
-      const score = quizScore(result);
-      const time = resultTime(result.submittedAt);
-      const complete = quizReview(result, questions) !== null;
-      return <li className="quiz-history-row" key={result.id} data-result-id={result.id}>
-        <div className="quiz-history-copy"><h3>{resultTitle(result)}</h3><p>{score.label} · {result.level}</p>
-          {time && <time dateTime={result.submittedAt}>{time}</time>}
-          {score.percentage === null && <p className="quiz-history-note">Chưa có tổng số câu hợp lệ để tính tỷ lệ.</p>}
-        </div>
-        <div className="quiz-history-actions">
-          {score.percentage !== null && <span className="score-tag" aria-label={`Tỷ lệ đúng ${score.percentage}%`}>{score.percentage}%</span>}
-          <Link className="button outline" to={`/quiz/results/${encodeURIComponent(result.id)}`}>{complete ? 'Xem chi tiết' : 'Xem tóm tắt'}</Link>
-        </div>
-      </li>;
-    })}
+    {groupSkillRetries
+      ? groupQuizHistory(results).map(({ result, retries }) => <QuizHistoryResult key={result.id} result={result} retries={retries} />)
+      : results.slice().reverse().map(result => <QuizHistoryResult key={result.id} result={result} />)}
     {legacy.slice().reverse().map((correctCount, index) => <li className="quiz-history-row" key={`legacy-${index}`}>
       <div className="quiz-history-copy"><h3>Kết quả đã lưu trước đây / thi thử</h3><p>{quizScore({ correctCount }).label}</p><p className="quiz-history-note">Chưa lưu tổng số câu và lựa chọn từng câu.</p></div>
     </li>)}

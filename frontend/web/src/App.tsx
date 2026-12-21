@@ -472,7 +472,7 @@ function ProgressPage({prefs}:{prefs:Prefs}) {
   <div className="section-title"><div><span className="eyebrow">KẾT QUẢ ĐÁNH GIÁ</span><h2>Kết quả luyện tập</h2></div></div>
   {total?<>
    <p className="progress-quiz-caption">{total} lượt đánh giá đã lưu · {prefs.quizResults.length} lượt có dữ liệu luyện tập, {prefs.history.length} bản ghi cũ / thi thử.</p>
-   <QuizHistory results={prefs.quizResults} legacy={prefs.history}/>
+   <QuizHistory results={prefs.quizResults} legacy={prefs.history} groupSkillRetries/>
   </>:<div className="empty-state">Chưa có bài đánh giá nào.</div>}
  </>;
 }

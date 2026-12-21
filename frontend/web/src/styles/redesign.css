@@ -2107,7 +2107,8 @@ textarea:focus-visible {
   min-width: 0;
 }
 
-.quiz-history-copy h3 {
+.quiz-history-copy h3,
+.quiz-history-copy h4 {
   margin: 0 0 7px;
   font-size: 16px;
   line-height: 1.6;
@@ -2137,6 +2138,35 @@ textarea:focus-visible {
   padding: 8px 12px;
   font-size: 16px;
   font-weight: 700;
+}
+
+.quiz-history-retries {
+  display: grid;
+  flex: 0 0 100%;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  padding-inline-start: clamp(8px, 2vw, 16px);
+  border-inline-start: 2px solid var(--color-border);
+  list-style: none;
+}
+
+.quiz-history-retries > .quiz-history-row {
+  gap: 8px 16px;
+  padding: clamp(10px, 2vw, 14px);
+  border-radius: 12px;
+  background: var(--color-canvas);
+}
+
+.quiz-history-retries .quiz-history-copy {
+  flex-basis: 180px;
+}
+
+.quiz-history-row:has(> .quiz-history-retries) > .quiz-history-actions .button,
+.quiz-history-retries .quiz-history-actions .button {
+  scroll-margin-top: calc(var(--app-topbar-height) + 8px);
+  scroll-margin-bottom: calc(90px + env(safe-area-inset-bottom));
 }
 
 .progress-quiz-caption {

@@ -15,7 +15,7 @@ const mixedFixture = async name => JSON.parse(await readFile(new URL(`practice-n
 const seedFixture = async id => JSON.parse(await readFile(new URL(`../seeds/${id}.json`, import.meta.url), 'utf8'));
 const runFile = promisify(execFile);
 
-async function context(t, { seed = true, serve = false } = {}) {
+async function context(t, { seed = true, serve = false, migrate = true } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'kotoba-learning-k1-'));
   const path = join(directory, 'nested', 'learning.sqlite');
   let db;
@@ -26,7 +26,7 @@ async function context(t, { seed = true, serve = false } = {}) {
     await rm(directory, { recursive: true, force: true });
   });
   db = openDatabase(path);
-  migrateDatabase(db);
+  if (migrate) migrateDatabase(db);
   if (seed) seedDatabase(db);
   let base;
   if (serve) {
@@ -62,12 +62,12 @@ function questionCounts(db) {
   return Object.fromEntries(rows.map(({ id, count }) => [id, count]));
 }
 
-const seededCounts = { g1: 4, k1: 4, k2: 4, v1: 4 };
+const seededCounts = { g1: 4, k1: 4, k2: 4, r1: 3, v1: 4 };
 
 test('N5 lesson list matches all seeded lesson summaries and question counts', async t => {
   const { base } = await context(t, { serve: true });
   const expected = await Promise.all(Object.keys(seededCounts).map(async id => {
-    const { detail, examples, ...summary } = await fixture('lesson.json', id);
+    const { detail, examples, passage, ...summary } = await fixture('lesson.json', id);
     return { ...summary, questionCount: seededCounts[id] };
   }));
   assert.deepEqual(await jsonResponse(base, '/api/lessons?level=N5'), expected);
@@ -76,6 +76,7 @@ test('N5 lesson list matches all seeded lesson summaries and question counts', a
 test('N5 lesson list reflects SQLite updates, includes lessons with no questions and excludes other levels', async t => {
   const { base, db } = await context(t, { serve: true });
   const copy = db.prepare(`INSERT INTO lessons
+    (id, title, skill, level, topic, japanese, reading, meaning, detail, examples_json)
     SELECT ?, ?, skill, ?, topic, japanese, reading, meaning, detail, examples_json
     FROM lessons WHERE id = 'k1'`);
   copy.run('empty-n5', 'Bài N5 không có câu hỏi', 'N5');
@@ -84,7 +85,7 @@ test('N5 lesson list reflects SQLite updates, includes lessons with no questions
   db.prepare("DELETE FROM questions WHERE id = 'v1-reading'").run();
   const rows = await jsonResponse(base, '/api/lessons?level=N5');
   assert.deepEqual(rows.map(({ id, questionCount }) => [id, questionCount]),
-    [['empty-n5', 0], ['g1', 4], ['k1', 4], ['k2', 4], ['v1', 3]]);
+    [['empty-n5', 0], ['g1', 4], ['k1', 4], ['k2', 4], ['r1', 3], ['v1', 3]]);
   assert.equal(rows.at(-1).title, 'Tiêu đề đã sửa trong SQLite');
 });
 
@@ -205,6 +206,24 @@ test('both k2 routes match the shared contracts and the reviewed answers in orde
   ]);
 });
 
+test('r1 reads the shared passage and three ordered questions from SQLite', async t => {
+  const { db, base } = await context(t, { serve: true });
+  const lesson = await fixture('lesson.json', 'r1');
+  const questions = await jsonResponse(base, '/api/lessons/r1/questions');
+  assert.deepEqual(await jsonResponse(base, '/api/lessons/r1'), lesson);
+  assert.deepEqual(questions, await fixture('questions.json', 'r1'));
+  assert.deepEqual(questions.map(({ id, answer, options }) => [id, options[answer], new Set(options).size]), [
+    ['r1-closed-days', '土曜日と日曜日', 4],
+    ['r1-opening-time', '午前９時', 4],
+    ['r1-closing-time', '午後５時', 4],
+  ]);
+
+  const passage = '今日、図書館は午前１０時から開いています。';
+  db.prepare('UPDATE lessons SET passage = ? WHERE id = ?').run(passage, 'r1');
+  assert.deepEqual(await jsonResponse(base, '/api/lessons/r1'), { ...lesson, passage });
+  assert.deepEqual(await jsonResponse(base, '/api/lessons/r1/questions'), questions);
+});
+
 test('both lesson routes return the same explicit 404 contract for unseeded IDs', async t => {
   const app = await context(t, { serve: true });
   const template = await fixture('not-found.json');
@@ -217,7 +236,7 @@ test('both lesson routes return the same explicit 404 contract for unseeded IDs'
   }
 });
 
-test('versioned migrations and repeated seeding retain four questions per lesson after reopen', async t => {
+test('versioned migrations and repeated seeding retain per-lesson question counts after reopen', async t => {
   const app = await context(t, { seed: false });
   migrateDatabase(app.db);
   seedDatabase(app.db);
@@ -245,6 +264,39 @@ test('versioned migrations and repeated seeding retain four questions per lesson
     assert.equal(row.answer, questions[index].answer);
     assert.equal(row.explanation, questions[index].explanation);
   });
+});
+
+test('the passage migration upgrades the original schema and repeated seeding adds one r1', async t => {
+  const app = await context(t, { seed: false, migrate: false });
+  const initialMigration = '001_learning_content.sql';
+  app.db.exec(await readFile(new URL(`../migrations/${initialMigration}`, import.meta.url), 'utf8'));
+  app.db.exec('CREATE TABLE schema_migrations (version TEXT PRIMARY KEY NOT NULL, applied_at TEXT NOT NULL) STRICT');
+  app.db.prepare('INSERT INTO schema_migrations VALUES (?, ?)').run(initialMigration, new Date().toISOString());
+
+  const lesson = await fixture('lesson.json');
+  app.db.prepare('INSERT INTO lessons VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    lesson.id, lesson.title, lesson.skill, lesson.level, lesson.topic, lesson.japanese, lesson.reading,
+    lesson.meaning, lesson.detail, JSON.stringify(lesson.examples));
+  const question = (await fixture('questions.json'))[0];
+  app.db.prepare('INSERT INTO questions VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+    question.id, lesson.id, 1, question.prompt, JSON.stringify(question.options), question.answer, question.explanation);
+  const oldLesson = app.db.prepare('SELECT * FROM lessons WHERE id = ?').get('k1');
+  const oldQuestion = app.db.prepare('SELECT * FROM questions WHERE id = ?').get(question.id);
+
+  app.reopen();
+  assert.deepEqual(migrateDatabase(app.db), ['002_lesson_passage.sql']);
+  assert.deepEqual(migrateDatabase(app.db), []);
+  assert.deepEqual({ ...app.db.prepare('SELECT * FROM lessons WHERE id = ?').get('k1') }, { ...oldLesson, passage: null });
+  assert.deepEqual(app.db.prepare('SELECT * FROM questions WHERE id = ?').get(question.id), oldQuestion);
+
+  for (let i = 0; i < 2; i += 1) {
+    seedDatabase(app.db);
+    assert.deepEqual(questionCounts(app.db), seededCounts);
+  }
+  const reading = await fixture('lesson.json', 'r1');
+  assert.equal(app.db.prepare('SELECT passage FROM lessons WHERE id = ?').get('r1').passage, reading.passage);
+  assert.deepEqual(app.db.prepare('SELECT position, answer FROM questions WHERE lesson_id = ? ORDER BY position').all('r1')
+    .map(({ position, answer }) => [position, answer]), [[1, 0], [2, 1], [3, 2]]);
 });
 
 test('repeated seeding in a database that already has only k1 adds the missing lessons without duplicates', async t => {
@@ -295,7 +347,7 @@ test('seeding twice upgrades a database with k1, v1 and g1 and keeps one k2 with
     seedDatabase(db);
     assert.deepEqual(questionCounts(db), seededCounts);
     const list = await jsonResponse(base, '/api/lessons?level=N5');
-    assert.deepEqual(list.filter(lesson => lesson.id !== 'k2'), before);
+    assert.deepEqual(list.filter(lesson => !['k2', 'r1'].includes(lesson.id)), before);
     assert.deepEqual(list.filter(lesson => lesson.id === 'k2').map(lesson => lesson.questionCount), [4]);
     assert.deepEqual(await jsonResponse(base, '/api/lessons/k2/questions'), await fixture('questions.json', 'k2'));
   }
@@ -404,6 +456,25 @@ for (const id of ['v1', 'g1', 'k2']) {
   });
 }
 
+test('r1 requires a passage, three questions and the reviewed order and answers', async t => {
+  const { db } = await context(t, { seed: false });
+  const source = await seedFixture('r1');
+  for (const alter of [
+    seed => { delete seed.lesson.passage; },
+    seed => { seed.lesson.passage = '   '; },
+    seed => { seed.questions.pop(); },
+    seed => { seed.questions.reverse(); },
+    seed => { seed.questions[1].answer = 0; },
+    seed => { seed.questions[1].position = 3; },
+    seed => { seed.questions[2].options[0] = seed.questions[2].options[1]; },
+  ]) {
+    const invalid = structuredClone(source);
+    alter(invalid);
+    assert.throws(() => seedDatabase(db, invalid), /reading passage|exactly 3 r1 questions|in seed: r1-/);
+    assert.deepEqual(questionCounts(db), {});
+  }
+});
+
 test('a database failure while writing k2 rolls back lesson and question upserts for the entire batch', async t => {
   const { db } = await context(t, { seed: false });
   const source = { lesson: await fixture('lesson.json'), questions: await fixture('questions.json') };
@@ -461,6 +532,7 @@ test('documented CLI commands migrate, seed twice, serve HTTP and stop cleanly',
     assert.match(seeded.stdout, /Seeded lesson k2: 4 questions/);
     assert.match(seeded.stdout, /Seeded lesson v1: 4 questions/);
     assert.match(seeded.stdout, /Seeded lesson g1: 4 questions/);
+    assert.match(seeded.stdout, /Seeded lesson r1: 3 questions/);
   }
   child = spawn(process.execPath, [cli, 'serve'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   exited = new Promise((resolve, reject) => {
@@ -488,6 +560,8 @@ test('documented CLI commands migrate, seed twice, serve HTTP and stop cleanly',
   assert.deepEqual(await jsonResponse(base, '/api/lessons/v1/questions'), await fixture('questions.json', 'v1'));
   assert.deepEqual(await jsonResponse(base, '/api/lessons/g1'), await fixture('lesson.json', 'g1'));
   assert.deepEqual(await jsonResponse(base, '/api/lessons/g1/questions'), await fixture('questions.json', 'g1'));
+  assert.deepEqual(await jsonResponse(base, '/api/lessons/r1'), await fixture('lesson.json', 'r1'));
+  assert.deepEqual(await jsonResponse(base, '/api/lessons/r1/questions'), await fixture('questions.json', 'r1'));
   assert.deepEqual(await jsonResponse(base, '/api/lessons/unknown', 404), await fixture('not-found.json'));
   assert.deepEqual(await jsonResponse(base, '/api/lessons/unknown/questions', 404), await fixture('not-found.json'));
   child.kill('SIGTERM');

@@ -1,0 +1,13 @@
+{
+  "id": "r1",
+  "title": "Thông báo thư viện",
+  "skill": "Đọc hiểu",
+  "level": "N5",
+  "topic": "Thông báo",
+  "japanese": "図書館のお知らせ",
+  "reading": "としょかんのおしらせ",
+  "meaning": "Thông báo của thư viện",
+  "detail": "Đọc thông báo để xác định ngày nghỉ, giờ mở cửa và giờ đóng cửa.",
+  "examples": [],
+  "passage": "図書館は月曜日から金曜日まで、午前９時から午後５時まで開いています。土曜日と日曜日は休みです。"
+}

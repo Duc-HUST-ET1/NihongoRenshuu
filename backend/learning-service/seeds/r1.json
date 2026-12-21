@@ -1,0 +1,53 @@
+{
+  "lesson": {
+    "id": "r1",
+    "title": "Thông báo thư viện",
+    "skill": "Đọc hiểu",
+    "level": "N5",
+    "topic": "Thông báo",
+    "japanese": "図書館のお知らせ",
+    "reading": "としょかんのおしらせ",
+    "meaning": "Thông báo của thư viện",
+    "detail": "Đọc thông báo để xác định ngày nghỉ, giờ mở cửa và giờ đóng cửa.",
+    "examples": [],
+    "passage": "図書館は月曜日から金曜日まで、午前９時から午後５時まで開いています。土曜日と日曜日は休みです。"
+  },
+  "questions": [
+    {
+      "id": "r1-closed-days",
+      "lessonId": "r1",
+      "position": 1,
+      "prompt": "図書館はいつ休みですか。",
+      "options": ["土曜日と日曜日", "月曜日と火曜日", "毎日", "金曜日"],
+      "answer": 0,
+      "explanation": "「土曜日と日曜日は休みです」 nghĩa là thư viện nghỉ vào thứ Bảy và Chủ nhật.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Thông báo"
+    },
+    {
+      "id": "r1-opening-time",
+      "lessonId": "r1",
+      "position": 2,
+      "prompt": "月曜日、図書館は何時から開いていますか。",
+      "options": ["午前８時", "午前９時", "午前１０時", "午後５時"],
+      "answer": 1,
+      "explanation": "「午前９時から」 nghĩa là từ 9 giờ sáng. Thứ Hai thuộc khoảng ngày mở cửa từ thứ Hai đến thứ Sáu.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Thông báo"
+    },
+    {
+      "id": "r1-closing-time",
+      "lessonId": "r1",
+      "position": 3,
+      "prompt": "金曜日、図書館は何時まで開いていますか。",
+      "options": ["午前９時", "午後３時", "午後５時", "午後６時"],
+      "answer": 2,
+      "explanation": "「午後５時まで」 nghĩa là đến 5 giờ chiều. Thứ Sáu thuộc khoảng ngày mở cửa từ thứ Hai đến thứ Sáu.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Thông báo"
+    }
+  ]
+}

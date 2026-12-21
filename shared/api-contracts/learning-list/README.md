@@ -16,6 +16,6 @@
 }
 ```
 
-`questionCount` là số nguyên không âm, đếm các câu gắn với bài trong SQLite tại thời điểm truy vấn. Danh sách bao gồm bài có 0 câu. DB seed có bốn bài `g1`, `k1`, `k2`, `v1`, mỗi bài có bốn câu. Nếu DB chưa có bài N5, body là `[]`.
+`questionCount` là số nguyên không âm, đếm các câu gắn với bài trong SQLite tại thời điểm truy vấn. Danh sách bao gồm bài có 0 câu. Seed nạp bốn câu cho mỗi bài `g1`, `k1`, `k2`, `v1` và ba câu cho [`r1`](../learning-r1/README.md). Nếu DB chưa có bài N5, body là `[]`.
 
 Tham số `level=N5` xuất hiện đúng một lần. Giá trị thiếu hoặc không hợp lệ trả `400 INVALID_REQUEST`. Phương thức ngoài GET trả `405 METHOD_NOT_ALLOWED` và `Allow: GET`. Hai route chi tiết vẫn dùng contract của từng bài.

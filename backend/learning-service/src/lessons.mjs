@@ -23,7 +23,7 @@ export function createLessonRepository(db) {
     FROM lessons l LEFT JOIN questions q ON q.lesson_id = l.id
     WHERE l.level = ? GROUP BY l.id ORDER BY l.id ASC`);
   const lessonById = db.prepare(`SELECT
-    id, title, skill, level, topic, japanese, reading, meaning, detail, examples_json
+    id, title, skill, level, topic, japanese, reading, meaning, detail, examples_json, passage
     FROM lessons WHERE id = ?`);
   const questionsByLesson = db.prepare(`${questionFields}
     WHERE q.lesson_id = ? ORDER BY q.position ASC`);
@@ -38,8 +38,8 @@ export function createLessonRepository(db) {
     getLesson(id) {
       const row = lessonById.get(id);
       if (!row) return null;
-      const { examples_json, ...lesson } = row;
-      return { ...lesson, examples: JSON.parse(examples_json) };
+      const { examples_json, passage, ...lesson } = row;
+      return { ...lesson, examples: JSON.parse(examples_json), ...(passage === null ? {} : { passage }) };
     },
     getQuestions(lessonId) {
       return questionsByLesson.all(lessonId).map(questionFromRow);

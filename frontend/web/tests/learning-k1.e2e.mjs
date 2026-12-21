@@ -1047,7 +1047,7 @@ try {
     await page.send('Input.dispatchKeyEvent', { ...params, type: 'keyDown', ...(key === 'Enter' ? { text: '\r' } : {}) });
     await page.send('Input.dispatchKeyEvent', { ...params, type: 'keyUp' });
   };
-  const mobileRetryIsFocused = link => observe(`(() => {
+  const mobileLinkIsFocused = (link, inset = 0) => observe(`(() => {
     const active = document.activeElement;
     const bounds = active.getBoundingClientRect();
     const bar = document.querySelector('.topbar').getBoundingClientRect();
@@ -1055,14 +1055,14 @@ try {
     return active.matches(${JSON.stringify(`${link}:focus-visible`)})
       && getComputedStyle(active).outlineWidth === '3px' && bounds.height >= 44
       && bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth
-      && bounds.top >= Math.max(0, bar.bottom) && bounds.bottom <= nav.top
+      && bounds.top - ${inset} >= Math.max(0, bar.bottom) && bounds.bottom + ${inset} <= nav.top
       && active.scrollWidth <= active.clientWidth;
   })()`);
   await observe(`document.querySelector('.result-actions a:last-child').focus()`);
   for (const skill of ['vocabulary', 'grammar']) {
     await pressKey('Tab', 9);
     await page.wait(`document.activeElement.matches(${JSON.stringify(skillRetryLink(mixedResult.id, skill))})`);
-    assert.equal(await mobileRetryIsFocused(skillRetryLink(mixedResult.id, skill)), true, skill);
+    assert.equal(await mobileLinkIsFocused(skillRetryLink(mixedResult.id, skill)), true, skill);
   }
   await page.screenshot('mixed-skills-320');
   await pressKey('Enter', 13);
@@ -1096,17 +1096,34 @@ try {
 
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   const mixedOffline = { ...learningOffline, mixed: { network: true } };
+  const historyRowFor = id => `.quiz-history-row[data-result-id="${id}"]`;
+  const historyDetailsLink = id => `${historyRowFor(id)} > .quiz-history-actions > a`;
+  const savedResultIds = () => observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.map(result => result.id)`);
+  const displayedResultIds = selector => observe(`[...document.querySelectorAll(${JSON.stringify(selector)})].map(row => row.dataset.resultId)`);
+  const topLevelResults = '.quiz-history-list > .quiz-history-row[data-result-id]';
+  const childResults = id => `${historyRowFor(id)} > .quiz-history-retries > .quiz-history-row[data-result-id]`;
+  const checkSavedReview = async (result, title) => {
+    await page.wait(`location.pathname===${JSON.stringify(`/quiz/results/${result.id}`)} && !!document.querySelector('.quiz-result-score')`);
+    assert.equal(await scoreText(), `${result.correctCount}/${result.totalCount} câu đúng`);
+    assert.equal(await observe(`document.querySelector('.quiz-result-page .page-heading p').textContent`), title);
+    assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-review')].map(item=>item.dataset.questionId)`), result.questionIds);
+    assert.deepEqual(await visibleReview(), result.questions.map(question => question.prompt));
+    assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-explanation')].map(item=>item.textContent)`),
+      result.questions.map(question => `Giải thích: ${question.explanation}`));
+    assert.deepEqual(await calls(), {});
+    assert.equal(await observe('window.__learningTest.listCalls.length'), 0);
+  };
   await page.go(mixedPath, mixedOffline);
   await alert();
   assert.match(await observe(`document.querySelector('[role=alert] p').textContent`), /Không thể kết nối/);
   await page.go('/progress', mixedOffline);
-  const mixedRow = `.quiz-history-row[data-result-id="${mixedResult.id}"]`;
+  const mixedRow = historyRowFor(mixedResult.id);
   await observe(`document.documentElement.dataset.learningLeaving='yes'`);
   await page.send('Page.reload', { ignoreCache: true });
   await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && !!document.querySelector('${mixedRow}')`);
   assert.equal(await observe(`document.querySelector('${mixedRow} h3').textContent`), mixedTitle);
   assert.equal(await observe(`document.querySelector('${mixedRow} .score-tag').textContent`), '67%');
-  await page.click(`${mixedRow} a`);
+  await page.click(historyDetailsLink(mixedResult.id));
   await page.wait(`!!document.querySelector('.quiz-result-score')`);
   assert.equal(await scoreText(), '4/6 câu đúng');
   assert.equal(await rateText(), '67%');
@@ -1138,34 +1155,94 @@ try {
   assert.equal(vocabularyResult.retrySkill, 'vocabulary');
   assert.deepEqual(vocabularyResult.questions, [vocabularyQuestion]);
   assert.deepEqual(vocabularyResult.answers, [{ questionId: vocabularyQuestion.id, selectedOption: vocabularyQuestion.answer }]);
-  const vocabularyRow = `.quiz-history-row[data-result-id="${vocabularyResult.id}"]`;
+
+  await page.go(mixedPath);
+  await readyQuiz();
+  await submitQuestions(mixedQuestions, mixedQuestions.map(question => question.answer));
+  assert.equal(await scoreText(), '6/6 câu đúng');
+  assert.equal(await rateText(), '100%');
+  assert.deepEqual(await skillRetryActions(), []);
+  const perfectMixed = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
+  passed('a perfect 6/6 mixed result shows no skill retry link');
+
+  await page.go(mixedResultPath, mixedOffline);
+  await page.click(skillRetryLink(mixedResult.id, 'grammar'));
+  await readyQuiz();
+  await checkAttemptTitle('Ngữ pháp');
+  await checkBlankQuestion(grammarQuestion, 0, 1);
+  await submitQuestions([grammarQuestion], [grammarQuestion.answer]);
+  assert.equal(await scoreText(), '1/1 câu đúng');
+  assert.equal(await rateText(), '100%');
+  const grammarSkillResult = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
+  assert.equal(grammarSkillResult.missedRetryOf, mixedResult.id);
+  assert.equal(grammarSkillResult.retrySkill, 'grammar');
+  assert.deepEqual(grammarSkillResult.questions, [grammarQuestion]);
+  assert.deepEqual(grammarSkillResult.answers, [{ questionId: grammarQuestion.id, selectedOption: grammarQuestion.answer }]);
+
   await page.go('/progress', mixedOffline);
   await observe(`document.documentElement.dataset.learningLeaving='yes'`);
   await page.send('Page.reload', { ignoreCache: true });
-  await page.wait(`!document.documentElement.dataset.learningLeaving && !!document.querySelector('${vocabularyRow}')`);
-  assert.equal(await observe(`document.querySelector('${vocabularyRow} h3').textContent`), 'Luyện lại · Từ vựng');
-  assert.equal(await observe(`document.querySelector('${vocabularyRow} .score-tag').textContent`), '100%');
-  assert.equal(await observe(`document.querySelector('${mixedRow} .score-tag').textContent`), '67%');
+  await page.wait(`!document.documentElement.dataset.learningLeaving && !!document.querySelector('${historyRowFor(grammarSkillResult.id)}')`);
+  const latestFirst = (await savedResultIds()).reverse();
+  const retryIds = [grammarSkillResult.id, vocabularyResult.id];
+  assert.deepEqual(await displayedResultIds(topLevelResults), latestFirst.filter(id => !retryIds.includes(id)));
+  assert.deepEqual(await displayedResultIds(childResults(mixedResult.id)), retryIds);
+  assert.deepEqual(await displayedResultIds(childResults(perfectMixed.id)), []);
+  assert.deepEqual((await displayedResultIds('.quiz-history-row[data-result-id]')).sort(), [...latestFirst].sort());
+  const groupedReviewCases = [
+    [mixedResult, mixedTitle, '4/6 câu đúng', '67%'],
+    [grammarSkillResult, 'Luyện lại · Ngữ pháp', '1/1 câu đúng', '100%'],
+    [vocabularyResult, 'Luyện lại · Từ vựng', '1/1 câu đúng', '100%'],
+  ];
+  for (const [result, title, score, rate] of [...groupedReviewCases, [perfectMixed, mixedTitle, '6/6 câu đúng', '100%']]) {
+    const row = historyRowFor(result.id);
+    assert.equal(await observe(`document.querySelector('${row} > .quiz-history-copy :is(h3,h4)').textContent`), title);
+    assert.equal(await observe(`document.querySelector('${row} > .quiz-history-copy p').textContent`), `${score} · N5`);
+    assert.equal(await observe(`document.querySelector('${row} > .quiz-history-actions .score-tag').textContent`), rate);
+    assert.equal(await observe(`document.querySelector('${historyDetailsLink(result.id)}').getAttribute('href')`), `/quiz/results/${result.id}`);
+  }
+  passed('reloaded Progress groups both 1/1 skill retries under the 4/6 mixed result, newest first, with the separate 6/6 and every other result shown once');
+  await observe(`document.querySelector('${mixedRow}').scrollIntoView({ block: 'center', behavior: 'instant' })`);
   await page.screenshot('mixed-skill-history');
-  await page.click(`${vocabularyRow} a`);
-  await page.wait(`!!document.querySelector('.quiz-result-score')`);
-  assert.equal(await scoreText(), '1/1 câu đúng');
-  assert.deepEqual(await visibleReview(), [vocabularyQuestion.prompt]);
-  assert.equal(await observe(`document.querySelector('.answer-explanation').textContent`), `Giải thích: ${vocabularyQuestion.explanation}`);
+  for (const [result, title] of groupedReviewCases) {
+    await page.click(historyDetailsLink(result.id));
+    await checkSavedReview(result, title);
+    await page.go('/progress', mixedOffline);
+  }
+  passed('all three grouped links reopen the saved scores, questions, and explanations with the Learning API offline');
+
+  await page.go('/quiz', mixedOffline);
+  assert.equal(await observe(`document.querySelectorAll('.quiz-history-retries').length`), 0);
+  assert.deepEqual(await displayedResultIds(topLevelResults), latestFirst);
+  passed('Kiểm tra keeps the flat quiz history in reverse save order');
+
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 780, deviceScaleFactor: 1, mobile: false });
+  await page.go('/progress', mixedOffline);
+  assert.ok(await observe('document.documentElement.scrollWidth<=document.documentElement.clientWidth'));
+  await observe(`document.querySelector('${historyDetailsLink(perfectMixed.id)}').focus()`);
+  for (const [result] of groupedReviewCases) {
+    const link = historyDetailsLink(result.id);
+    await pressKey('Tab', 9);
+    await page.wait(`document.activeElement.matches(${JSON.stringify(link)})`);
+    assert.equal(await mobileLinkIsFocused(link, 6), true, result.id);
+  }
+  await page.screenshot('mixed-skill-history-320');
+  await pressKey('Enter', 13);
+  await checkSavedReview(vocabularyResult, 'Luyện lại · Từ vựng');
+  passed('at 320px grouped history fits, Tab follows parent and child order with visible focus, and Enter opens the vocabulary result');
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await page.screenshot('mixed-vocabulary-result');
   await clickResultButton('Làm lại');
   await readyQuiz();
   await checkAttemptTitle('Từ vựng');
   await checkBlankQuestion(vocabularyQuestion, 0, 1);
   await page.go('/progress', mixedOffline);
-  await page.click(`${mixedRow} a`);
+  await page.click(historyDetailsLink(mixedResult.id));
   await page.wait(`!!document.querySelector('.quiz-result-score')`);
   assert.equal(await scoreText(), '4/6 câu đúng');
   assert.deepEqual(await visibleReview(), mixedQuestions.map(question => question.prompt));
   assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-explanation')].map(item=>item.textContent)`),
     mixedQuestions.map(question => `Giải thích: ${question.explanation}`));
-  passed('submitting v1-request saves 1/1 (100%) under Từ vựng and both independent snapshots reopen from reloaded Progress');
-
   await clickResultButton('Làm lại');
   await readyQuiz();
   assert.equal(await observe('location.search'), `?retry=${mixedResult.id}`);
@@ -1178,7 +1255,7 @@ try {
   }
   assert.deepEqual(await calls(), {});
   assert.equal(await observe('window.__learningTest.listCalls.length'), 0);
-  assert.equal(await historyCount(), beforeMixed + 2);
+  assert.equal(await historyCount(), beforeMixed + 4);
   passed('Làm lại opens the same six blank snapshot questions with a new attempt and zero API requests');
 
   const olderMixed = [
@@ -1190,12 +1267,25 @@ try {
       question.id === 'v1-request' ? { ...question, lessonId: 'unknown-source' }
         : question.id === 'g1-write' ? { ...question, lessonId: undefined } : question) },
   ];
+  const standaloneRetries = [
+    { ...vocabularyResult, id: 'mixed-retry-missing-parent', missedRetryOf: 'missing-parent' },
+    { ...vocabularyResult, id: 'mixed-retry-invalid-parent', missedRetryOf: grammarResult.id },
+  ];
   await observe(`(() => {
     const key = 'kotoba-prototype-v1';
     const prefs = JSON.parse(localStorage.getItem(key));
-    prefs.quizResults.push(...${JSON.stringify(olderMixed)});
+    prefs.quizResults.push(...${JSON.stringify([...olderMixed, ...standaloneRetries])});
+    (prefs.history ??= []).push(3);
     localStorage.setItem(key, JSON.stringify(prefs));
   })()`);
+  for (const result of standaloneRetries) {
+    await page.go('/progress', mixedOffline);
+    assert.ok((await displayedResultIds(topLevelResults)).includes(result.id));
+    assert.equal(await observe(`document.querySelectorAll('${historyRowFor(result.id)}').length`), 1);
+    await page.click(historyDetailsLink(result.id));
+    await checkSavedReview(result, 'Luyện lại · Từ vựng');
+  }
+  passed('skill retries with a missing parent or a lesson parent remain standalone and open their saved reviews offline');
   for (const id of ['mixed-without-snapshot', 'mixed-incomplete-snapshot']) {
     await page.go('/progress', mixedOffline);
     const historyLink = `.quiz-history-row[data-result-id="${id}"] a`;
@@ -1235,15 +1325,6 @@ try {
     kanjiQuestions.map(question => question.id));
   assert.deepEqual(await calls(), callsBeforeKanjiRetry);
   passed('a wrong and skipped Kanji produce one two-question retry in original order, blank and independently graded 2/2');
-
-  await page.go(mixedPath);
-  await readyQuiz();
-  await submitQuestions(mixedQuestions, mixedQuestions.map(question => question.answer));
-  assert.equal(await scoreText(), '6/6 câu đúng');
-  assert.equal(await rateText(), '100%');
-  assert.deepEqual(await skillRetryActions(), []);
-  const perfectMixed = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
-  passed('a perfect 6/6 mixed result shows no skill retry link');
 
   const beforeInvalidSkillLinks = await historyCount();
   for (const [path, message, backPath] of [
@@ -1313,6 +1394,26 @@ try {
   assert.deepEqual(await readBreakdown(skillsSection), []);
   assert.deepEqual(await lessonLinks(), {});
   passed('the mock exam keeps its existing Kết quả theo phần and all three section counts');
+
+  const mockResult = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
+  await page.go('/progress', mixedOffline);
+  const legacyRow = '.quiz-history-list > .quiz-history-row:not([data-result-id])';
+  assert.equal(await observe(`document.querySelector('${legacyRow} h3').textContent`), 'Kết quả đã lưu trước đây / thi thử');
+  assert.equal(await observe(`document.querySelector('${legacyRow} p').textContent`), '3 câu đúng');
+  assert.equal(await observe(`document.querySelectorAll('${legacyRow} :is(.score-tag,a)').length`), 0);
+  for (const [result, title] of [
+    [grammarResult, 'Luyện bài: 〜てください'],
+    [retryResult, 'Luyện lại câu sai và bỏ qua · 〜てください'],
+    [customResult, 'Bài kiểm tra tự chọn'],
+    [mockResult, 'Thi thử · Đề luyện N5 mẫu · Toàn đề mẫu'],
+  ]) {
+    assert.ok((await displayedResultIds(topLevelResults)).includes(result.id));
+    assert.equal(await observe(`document.querySelector('${historyRowFor(result.id)} h3').textContent`), title);
+    await page.click(historyDetailsLink(result.id));
+    await checkSavedReview(result, title);
+    await page.go('/progress', mixedOffline);
+  }
+  passed('lesson practice, lesson retries, custom quizzes, mock exams and numeric legacy scores keep their own Progress rows');
 
   assert.deepEqual(page.exceptions, []);
   console.log(`${cases.length} browser scenarios passed`);

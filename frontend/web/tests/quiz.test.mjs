@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lessons, questions } from '../src/data.ts';
-import { answerState, createQuizAttempt, gradeQuiz, missedQuizQuestions, mixedSkillScores, n5MixedQuizTitle, parseMixedSkillId, quizPercentage, quizReview, quizScore } from '../src/quiz.ts';
+import { answerState, createQuizAttempt, gradeQuiz, groupQuizHistory, missedQuizQuestions, mixedSkillScores, n5MixedQuizTitle, parseMixedSkillId, quizPercentage, quizReview, quizScore } from '../src/quiz.ts';
 
 const mixedQuestions = JSON.parse(readFileSync(new URL('../../../shared/api-contracts/practice-n5-mixed/questions.json', import.meta.url), 'utf8'));
 const mixedScope = { type: 'mixed', level: 'N5' };
@@ -159,6 +159,62 @@ test('mixed skill retries use each ordered saved subset and grade independently'
     assert.deepEqual(quizReview(completed, []).map(item => item.question), missedQuestions);
   }
   assert.deepEqual(saved, before);
+});
+
+function savedMixedResult(id, fields = {}) {
+  const submittedAt = '2026-12-20T08:00:00Z';
+  return { id, ...mixedScope, startedAt: submittedAt, submittedAt, correctCount: 1, questionIds: [], answers: [], ...fields };
+}
+
+test('quiz history groups skill retries by original ID and sorts retries independently of saved order', () => {
+  const first = savedMixedResult('first', { submittedAt: '2026-12-20T08:30:00Z' });
+  const second = savedMixedResult('second');
+  const vocabulary = { missedRetryOf: first.id, retrySkill: 'vocabulary' };
+  const grammar = { missedRetryOf: first.id, retrySkill: 'grammar' };
+  const newer = savedMixedResult('newer', { ...vocabulary, submittedAt: '2026-12-20T09:30:00Z' });
+  const older = savedMixedResult('older', { ...grammar, submittedAt: '2026-12-20T09:00:00Z' });
+  const tied = savedMixedResult('tied', { ...grammar, submittedAt: newer.submittedAt });
+  const undated = savedMixedResult('undated', { ...vocabulary, submittedAt: undefined });
+  const invalidDate = savedMixedResult('invalid-date', { ...vocabulary, submittedAt: 'bad date' });
+  const kanji = savedMixedResult('kanji', { missedRetryOf: second.id, retrySkill: 'kanji' });
+  const saved = JSON.parse(JSON.stringify([first, newer, second, older, undated, kanji, tied, invalidDate]));
+  const before = structuredClone(saved);
+
+  assert.deepEqual(groupQuizHistory(saved).map(({ result, retries }) => [result.id, retries.map(retry => retry.id)]), [
+    ['second', ['kanji']],
+    ['first', ['tied', 'newer', 'older', 'invalid-date', 'undated']],
+  ]);
+  assert.deepEqual(saved, before);
+});
+
+test('quiz history leaves missing, invalid, and indirect retry relationships at the top level', () => {
+  const original = savedMixedResult('original');
+  const otherLevel = savedMixedResult('other-level', { level: 'N4' });
+  const lesson = savedMixedResult('lesson', { type: 'lesson' });
+  const skillRetry = { missedRetryOf: original.id, retrySkill: 'grammar' };
+  const valid = savedMixedResult('valid', skillRetry);
+  const ungrouped = [
+    savedMixedResult('orphan', { ...skillRetry, missedRetryOf: 'removed' }),
+    savedMixedResult('self', { ...skillRetry, missedRetryOf: 'self' }),
+    savedMixedResult('indirect', { ...skillRetry, missedRetryOf: valid.id }),
+    savedMixedResult('wrong-parent-level', { ...skillRetry, missedRetryOf: otherLevel.id }),
+    savedMixedResult('wrong-parent-type', { ...skillRetry, missedRetryOf: lesson.id }),
+    savedMixedResult('wrong-retry-level', { ...skillRetry, level: 'N4' }),
+    savedMixedResult('lesson-retry', { ...skillRetry, type: 'lesson', missedRetryOf: lesson.id }),
+    savedMixedResult('custom', { ...skillRetry, type: 'custom' }),
+    savedMixedResult('mock', { ...skillRetry, type: 'mock' }),
+    savedMixedResult('unknown-skill', { ...skillRetry, retrySkill: 'constructor' }),
+    savedMixedResult('no-skill', { missedRetryOf: original.id }),
+    savedMixedResult('no-parent-id', { retrySkill: 'grammar' }),
+    savedMixedResult('bad-parent-id', { ...skillRetry, missedRetryOf: 3 }),
+  ];
+
+  assert.deepEqual(groupQuizHistory([original, otherLevel, lesson, valid, ...ungrouped]), [
+    ...ungrouped.slice().reverse().map(result => ({ result, retries: [] })),
+    { result: lesson, retries: [] },
+    { result: otherLevel, retries: [] },
+    { result: original, retries: [valid] },
+  ]);
 });
 
 test('a perfect mixed result has no missed questions in any skill', () => {

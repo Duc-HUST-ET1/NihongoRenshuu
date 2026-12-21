@@ -52,6 +52,35 @@ export type QuizResult = Omit<QuizAttempt, 'questions'> & {
   completionReason?: 'manual' | 'timeout';
 };
 
+type QuizHistoryEntry = { result: QuizResult; retries: QuizResult[] };
+
+function submittedTime(result: QuizResult) {
+  const time = Date.parse(result.submittedAt);
+  return Number.isNaN(time) ? -Infinity : time;
+}
+
+export function groupQuizHistory(results: readonly QuizResult[]): QuizHistoryEntry[] {
+  const entries = results.slice().reverse().map((result): QuizHistoryEntry => ({ result, retries: [] }));
+  const originals = new Map(entries.filter(({ result }) => result.type === 'mixed' && result.level === 'N5'
+    && result.missedRetryOf === undefined && result.retrySkill === undefined)
+    .map(entry => [entry.result.id, entry]));
+
+  const history: QuizHistoryEntry[] = [];
+  for (const entry of entries) {
+    const { id, type, level, missedRetryOf, retrySkill } = entry.result;
+    const original = type === 'mixed' && level === 'N5' && parseMixedSkillId(retrySkill)
+      && typeof missedRetryOf === 'string' && missedRetryOf.trim() && missedRetryOf !== id
+      ? originals.get(missedRetryOf) : undefined;
+    if (original) original.retries.push(entry.result);
+    else history.push(entry);
+  }
+  // Stable sorting keeps reverse save order for ties and for missing dates.
+  for (const { retries } of history) {
+    retries.sort((a, b) => submittedTime(b) - submittedTime(a) || 0);
+  }
+  return history;
+}
+
 export function createQuizAttempt(
   selected: Question[],
   scope: QuizScope,

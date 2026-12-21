@@ -447,11 +447,14 @@ try {
     passed(name);
   }
 
+  const readingFixture = async name => JSON.parse(await readFile(new URL(`../../../shared/api-contracts/learning-r1/${name}.json`, import.meta.url), 'utf8'));
+  const readingLesson = await readingFixture('lesson');
   const practiceByTitle = {
     '日 — Mặt trời, ngày': true, '食 — Ăn': true, '新 — Mới': false,
     '水（みず）': true, '約束（やくそく）': true, '〜てください': true, '〜たことがある': true,
-    'Ở quán cà phê': true, 'Hẹn gặp cuối tuần': false,
+    'Ở quán cà phê': true, 'Hẹn gặp cuối tuần': false, [readingLesson.title]: true,
   };
+  const catalogSize = Object.keys(practiceByTitle).length;
   const allLessonsUrl = '/library?level=' + encodeURIComponent('Tất cả');
   for (const [width, height] of [[1440, 1000], [768, 1024], [390, 844], [320, 720]]) {
     await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
@@ -470,13 +473,14 @@ try {
         fits: [...meta, ...controls].every(contained) && meta.every((_, i) => disjoint(meta.slice(i))) && disjoint(controls),
       };
     })`);
+    assert.equal(cards.length, catalogSize, `No duplicate cards at ${width}px`);
     assert.deepEqual(Object.fromEntries(cards.map(({ title, practice }) => [title, practice])), practiceByTitle, `${width}px`);
     assert.ok(cards.every(card => card.fits), `Card labels and controls fit at ${width}px`);
     assert.ok(await observe('document.documentElement.scrollWidth<=innerWidth'), `No page overflow at ${width}px`);
     assert.deepEqual(await calls(), {});
     await observe(`document.querySelector('.library-grid').scrollIntoView({ behavior:'instant', block:'start' })`);
     await page.screenshot(`library-practice-${width}`);
-    passed(`library practice labels match all 9 sample lessons and fit at ${width}px`);
+    passed(`library practice labels match all ${catalogSize} lessons and fit at ${width}px`);
   }
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await page.go(allLessonsUrl);
@@ -487,7 +491,7 @@ try {
     await page.wait(`!!document.querySelector('.practice-callout')`);
     assert.equal(await observe(`!!document.querySelector('.practice-callout button')`), available, title);
     await page.click('.back-link');
-    await page.wait(`document.querySelectorAll('.library-grid .lesson-card').length===9`);
+    await page.wait(`document.querySelectorAll('.library-grid .lesson-card').length===${catalogSize}`);
   }
   passed('library labels and lesson practice buttons agree for all sample lessons');
 
@@ -861,7 +865,7 @@ try {
   assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 4);
   passed('direct /quiz?lessonId=k2 waits for the real API and retries only the failed questions request');
 
-  const n5PracticeTitles = ['日 — Mặt trời, ngày', '食 — Ăn', '水（みず）', '〜てください', 'Ở quán cà phê'];
+  const n5PracticeTitles = ['日 — Mặt trời, ngày', '食 — Ăn', '水（みず）', '〜てください', 'Ở quán cà phê', readingLesson.title];
   await page.go('/library');
   await readyCatalog();
   await selectLibraryFilter('level', 'N5');
@@ -1370,6 +1374,145 @@ try {
   assert.deepEqual(await calls(), {});
   passed('custom N5 Kanji quiz still uses its local question bank and saves a graded result while the API is offline');
 
+  const readingQuestions = await readingFixture('questions');
+  const readingQuizPath = '/quiz?lessonId=r1';
+  const readingPassage = '.reading-passage [lang=ja]';
+  const readingApiPaths = () => observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`);
+  const checkReadingPassage = async (width = 1440) => {
+    assert.deepEqual(await observe(`[...document.querySelectorAll('${readingPassage}')].map(item=>item.textContent)`), [readingLesson.passage]);
+    assert.ok(await observe(`(() => {
+      const passage = document.querySelector('${readingPassage}');
+      const styles = getComputedStyle(passage);
+      const fontSize = parseFloat(styles.fontSize);
+      const range = document.createRange();
+      range.selectNodeContents(passage);
+      const lines = [...range.getClientRects()];
+      const bounds = passage.getBoundingClientRect();
+      return innerWidth === ${width} && document.documentElement.scrollWidth <= document.documentElement.clientWidth
+        && bounds.width > 0 && bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth
+        && fontSize >= 16 && parseFloat(styles.lineHeight) >= 1.5 * fontSize
+        && lines.length >= ${width === 320 ? 2 : 1}
+        && lines.every(line => line.left >= bounds.left - 1 && line.right <= bounds.right + 1);
+    })()`), `The reading passage wraps and fits at ${width}px`);
+  };
+  await page.go('/library');
+  await readyCatalog();
+  await selectLibraryFilter('level', 'N5');
+  await selectLibraryFilter('skill', 'Đọc hiểu');
+  await togglePractice(true);
+  const readingLibraryUrl = await observe('location.pathname+location.search');
+  assert.deepEqual(await libraryTitles(), [readingLesson.title]);
+  assert.equal(await observe(`document.querySelector('.lesson-practice-label').textContent`), 'Có bài luyện');
+  assert.deepEqual(await observe(`fetch('/api/lessons?level=N5').then(response=>response.json()).then(rows=>rows
+    .filter(row=>row.id==='r1').map(({id,skill,questionCount})=>({id,skill,questionCount})))`),
+    [{ id: 'r1', skill: 'Đọc hiểu', questionCount: 3 }]);
+  await openLesson(readingLesson.title);
+  await page.wait(`location.pathname==='/learn/r1' && !!document.querySelector('${readingPassage}')`);
+  await checkReadingPassage();
+  await page.screenshot('r1-lesson-desktop');
+  await page.click('.back-link');
+  await readyCatalog();
+  assert.equal(await observe('location.pathname+location.search'), readingLibraryUrl);
+  assert.deepEqual(await libraryTitles(), [readingLesson.title]);
+  await openLesson(readingLesson.title);
+  await page.wait(`!!document.querySelector('.practice-callout button')`);
+  await page.click('.practice-callout button');
+  await readyQuiz();
+  assert.equal(await observe('location.pathname+location.search'), readingQuizPath);
+  assert.deepEqual(await readingApiPaths(), ['/api/lessons/r1', '/api/lessons/r1/questions']);
+  await checkReadingPassage();
+  passed('N5 Reading and practice filters show r1 once, with three API questions, a desktop passage and preserved library filters');
+
+  const beforeReading = await historyCount();
+  const readingChoices = [0, 0, null];
+  const readingStates = ['correct', 'incorrect', 'skipped'];
+  await submitQuestions(readingQuestions, readingChoices);
+  assert.equal(await scoreText(), '1/3 câu đúng');
+  assert.equal(await rateText(), '33%');
+  assert.deepEqual(await answerStates(), readingStates);
+  await checkReadingPassage();
+  const readingOriginal = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
+  assert.equal(readingOriginal.lessonId, 'r1');
+  assert.equal(readingOriginal.passage, readingLesson.passage);
+  assert.deepEqual(readingOriginal.questions, readingQuestions);
+  assert.deepEqual(readingOriginal.answers.map(answer => answer.selectedOption), readingChoices);
+  passed('the r1 original saves the passage, three ordered questions and the 1/3 (33%) score');
+
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 780, deviceScaleFactor: 1, mobile: false });
+  await page.go('/learn/r1');
+  await page.wait(`!!document.querySelector('${readingPassage}')`);
+  assert.deepEqual(await readingApiPaths(), ['/api/lessons/r1']);
+  await checkReadingPassage(320);
+  await page.screenshot('r1-lesson-320');
+  await page.go(readingQuizPath);
+  await readyQuiz();
+  assert.deepEqual(await readingApiPaths(), ['/api/lessons/r1', '/api/lessons/r1/questions']);
+  assert.equal(await observe(`document.querySelector('.quiz-top h1').textContent`), readingLesson.title);
+  await checkBlankQuestion(readingQuestions[0], 0, 3);
+  await checkReadingPassage(320);
+  await page.screenshot('r1-quiz-320');
+  passed('direct r1 lesson and quiz routes use the real API and the passage wraps without overflow at 320px');
+
+  await page.go(readingQuizPath, learningOffline);
+  await alert();
+  assert.match(await observe(`document.querySelector('[role=alert] p').textContent`), /Không thể kết nối/);
+  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  await page.go('/progress', learningOffline);
+  await page.click(historyDetailsLink(readingOriginal.id));
+  await checkSavedReview(readingOriginal, `Luyện bài: ${readingLesson.title}`);
+  assert.equal(await observe(`document.querySelector('${missedAction}').textContent`), 'Luyện lại câu sai và bỏ qua (2 câu)');
+  await page.click(missedAction);
+  await readyQuiz();
+  assert.equal(await observe('location.pathname+location.search'), missedPath(readingOriginal.id));
+  await checkReadingPassage(320);
+  const readingMissed = readingQuestions.slice(1);
+  await submitQuestions(readingMissed, readingMissed.map(question => question.answer));
+  assert.equal(await scoreText(), '2/2 câu đúng');
+  assert.equal(await rateText(), '100%');
+  assert.deepEqual(await answerStates(), ['correct', 'correct']);
+  const readingRetry = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
+  assert.notEqual(readingRetry.id, readingOriginal.id);
+  assert.equal(readingRetry.missedRetryOf, readingOriginal.id);
+  assert.equal(readingRetry.passage, readingLesson.passage);
+  assert.deepEqual(readingRetry.questions, readingMissed);
+  assert.equal(await historyCount(), beforeReading + 2);
+  assert.deepEqual(await calls(), {});
+  passed('the r1 missed retry opens only the incorrect and skipped questions offline and independently scores 2/2');
+
+  await page.go('/progress', learningOffline);
+  await observe(`document.documentElement.dataset.learningLeaving='yes'`);
+  await page.send('Page.reload', { ignoreCache: true });
+  await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving
+    && !!document.querySelector('${historyRowFor(readingRetry.id)}')`);
+  for (const [result, title, rate, states] of [
+    [readingRetry, `Luyện lại câu sai và bỏ qua · ${readingLesson.title}`, '100%', ['correct', 'correct']],
+    [readingOriginal, `Luyện bài: ${readingLesson.title}`, '33%', readingStates],
+  ]) {
+    const row = historyRowFor(result.id);
+    assert.equal(await observe(`document.querySelectorAll('${row}').length`), 1);
+    assert.equal(await observe(`document.querySelector('${row} h3').textContent`), title);
+    assert.equal(await observe(`document.querySelector('${row} .score-tag').textContent`), rate);
+    await page.click(historyDetailsLink(result.id));
+    await checkSavedReview(result, title);
+    assert.equal(await rateText(), rate);
+    assert.deepEqual(await answerStates(), states);
+    await checkReadingPassage(320);
+    await page.screenshot(`r1-${result.missedRetryOf ? 'retry' : 'original'}-result-320`);
+    await clickResultButton('Làm lại');
+    await readyQuiz();
+    await checkReadingPassage(320);
+    for (const [index, question] of result.questions.entries()) {
+      await checkBlankQuestion(question, index, result.questions.length);
+      if (index < result.questions.length - 1) await page.click('.quiz-step-controls .primary');
+    }
+    assert.deepEqual(await calls(), {});
+    assert.equal(await observe('window.__learningTest.listCalls.length'), 0);
+    await page.go('/progress', learningOffline);
+  }
+  assert.equal(await historyCount(), beforeReading + 2);
+  passed('reloaded Progress opens both saved r1 passages, explanations and scores, and both full replays work offline');
+
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await page.go('/mock');
   await observe(`(() => {
     const level = document.querySelector('.mock-level-label select');
@@ -1380,6 +1523,11 @@ try {
   await page.click('.mock-config-bottom button');
   await readyQuiz();
   await page.click('.quiz-answer-options input[value="0"]');
+  await page.click('.mock-exam-sections button:nth-of-type(2)');
+  assert.equal(await observe(`document.querySelector('.mock-exam-sections [aria-current=step]').textContent`), 'Đọc hiểu (3)');
+  assert.equal(await questionPrompt(), `Đọc thông báo sau:\n${readingLesson.passage}\n\n図書館はいつ休みですか。`);
+  await page.click('.quiz-step-controls .primary');
+  assert.equal(await questionPrompt(), `Đọc thông báo sau:\n${readingLesson.passage}\n\n月曜日、図書館は何時まで開いていますか。`);
   await page.click('.mock-exam-toolbar button');
   await page.wait(`!!document.querySelector('dialog[open]')`);
   await page.click('dialog .modal-actions .primary');
@@ -1393,7 +1541,7 @@ try {
   ]);
   assert.deepEqual(await readBreakdown(skillsSection), []);
   assert.deepEqual(await lessonLinks(), {});
-  passed('the mock exam keeps its existing Kết quả theo phần and all three section counts');
+  passed('the mock exam keeps its two original library prompts, Kết quả theo phần and all three section counts');
 
   const mockResult = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
   await page.go('/progress', mixedOffline);

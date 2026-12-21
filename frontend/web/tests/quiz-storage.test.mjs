@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { QUIZ_PREFS_KEY, persistQuizResult } from '../src/quizStorage.ts';
 import { createMockAttempt } from '../src/mock.ts';
 import { questions } from '../src/data.ts';
-import { createQuizAttempt, gradeQuiz, missedQuizQuestions } from '../src/quiz.ts';
+import { createQuizAttempt, gradeQuiz, missedQuizQuestions, quizReview, quizScore } from '../src/quiz.ts';
 
 function memoryStorage(initial = null) {
   let raw = initial;
@@ -99,6 +100,39 @@ test('a missed retry appends its subset score and preserves the original result 
   assert.equal(saved.quizResults[1].missedRetryOf, saved.quizResults[0].id);
   assert.deepEqual(saved.history, [3]);
   assert.equal(storage.writes, 2);
+});
+
+test('the reading passage and question snapshots survive storage and a missed retry', () => {
+  const fixture = name => JSON.parse(readFileSync(
+    new URL(`../../../shared/api-contracts/learning-r1/${name}.json`, import.meta.url), 'utf8'));
+  const lesson = fixture('lesson');
+  const selected = fixture('questions');
+  const storage = memoryStorage();
+  const prefs = { quizResults: [] };
+  const attempt = createQuizAttempt(selected, {
+    type: 'lesson', lessonId: lesson.id, level: lesson.level, passage: lesson.passage, lessonTitle: lesson.title,
+  });
+  const original = gradeQuiz(attempt, [0, 0, null]);
+  persistQuizResult(storage, prefs, original);
+
+  const [reloaded] = JSON.parse(storage.raw).quizResults;
+  const { type, lessonId, level, lessonTitle, passage } = reloaded;
+  const missed = missedQuizQuestions(reloaded);
+  assert.deepEqual(missed, selected.slice(1));
+  const retry = gradeQuiz(createQuizAttempt(missed, {
+    type, lessonId, level, lessonTitle, passage, missedRetryOf: reloaded.id,
+  }), missed.map(question => question.answer));
+  persistQuizResult(storage, prefs, retry);
+
+  const saved = JSON.parse(storage.raw).quizResults;
+  assert.deepEqual(saved.map(quizScore), [
+    { percentage: 33, label: '1/3 câu đúng' }, { percentage: 100, label: '2/2 câu đúng' },
+  ]);
+  assert.deepEqual(saved.map(result => [result.lessonTitle, result.passage]), [
+    [lesson.title, lesson.passage], [lesson.title, lesson.passage],
+  ]);
+  assert.deepEqual(saved.map(result => quizReview(result, []).map(item => item.question)), [selected, selected.slice(1)]);
+  assert.equal(saved[1].missedRetryOf, saved[0].id);
 });
 
 test('read and write failures do not acknowledge success or mutate fallback data', () => {

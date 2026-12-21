@@ -1,4 +1,4 @@
-import type { Lesson, Question } from './data';
+import { lessonSkills, type Lesson, type Question } from './data.ts';
 
 export type LearningErrorKind = 'not-found' | 'network' | 'http' | 'contract';
 type LessonCardFields = Pick<Lesson, 'id' | 'title' | 'level' | 'skill' | 'topic' | 'japanese' | 'reading' | 'meaning'>;
@@ -43,6 +43,12 @@ const lessonContracts = {
     optionCount: 4,
     answers: [0, 1, 2, 3],
   },
+  r1: {
+    skill: 'Đọc hiểu', topic: 'Thông báo', japanese: '図書館のお知らせ', exampleCount: 0,
+    questionIds: ['r1-closed-days', 'r1-opening-time', 'r1-closing-time'],
+    optionCount: 4,
+    answers: [0, 1, 2],
+  },
 } as const;
 
 export type ApiLessonId = keyof typeof lessonContracts;
@@ -52,7 +58,7 @@ export function isApiLessonId(id: string | undefined): id is ApiLessonId {
 }
 
 const isLessonLevel = (level: unknown) => level === 'N5' || level === 'N4';
-const isLessonSkill = (skill: unknown) => typeof skill === 'string' && ['Kanji', 'Từ vựng', 'Ngữ pháp', 'Nghe hiểu'].includes(skill);
+const isLessonSkill = (skill: unknown) => lessonSkills.some(value => value === skill);
 const hasCardFields = (value: unknown): value is Record<string, unknown> & LessonCardFields =>
   record(value) && isLessonLevel(value.level) && isLessonSkill(value.skill)
   && ['id', 'title', 'topic', 'japanese', 'reading', 'meaning'].every(field => text(value[field]));
@@ -99,13 +105,18 @@ export function parseLesson(value: unknown, lessonId: string): Lesson {
     || !value.examples.every(example => record(example) && ['jp', 'reading', 'vi'].every(field => text(example[field])))) {
     return invalid(`bài ${lessonId} thiếu nội dung, metadata hoặc ví dụ hợp lệ.`);
   }
+  if ((value.skill === 'Đọc hiểu' || value.passage !== undefined) && !text(value.passage)) {
+    return invalid(`bài ${lessonId} thiếu đoạn đọc hợp lệ.`);
+  }
   return value as Lesson;
 }
 
 export function parseQuestions(value: unknown, lessonId: string): Question[] {
   const contract = isApiLessonId(lessonId) ? lessonContracts[lessonId] : undefined;
-  if (!Array.isArray(value) || (contract && value.length !== contract.questionIds.length)) {
-    return invalid(contract ? `bài ${lessonId} phải có đúng bốn câu luyện.` : 'câu hỏi phải là một mảng.');
+  if (!Array.isArray(value)) return invalid('câu hỏi phải là một mảng.');
+  if (contract && value.length !== contract.questionIds.length) {
+    const count = contract.questionIds.length;
+    return invalid(`bài ${lessonId} phải có đúng ${count === 4 ? 'bốn' : 'ba'} câu luyện.`);
   }
   const ids = new Set<string>();
   for (const [index, question] of value.entries()) {

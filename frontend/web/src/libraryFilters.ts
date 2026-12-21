@@ -1,4 +1,4 @@
-import { lessons, questionsForLesson } from './data.ts';
+import { lessons, lessonSkills, questionsForLesson } from './data.ts';
 import { isApiLessonId, type LessonSummary } from './learningApi.ts';
 
 export const libraryFilterKeys = ['q', 'level', 'skill', 'topic', 'status', 'practice'] as const;
@@ -24,7 +24,7 @@ export function readLibraryFilters(params: URLSearchParams, targetLevel: string,
   return {
     query: params.get('q') ?? '',
     level: validValue(params.get('level'), [all, ...levels], validValue(targetLevel, levels, 'N5')),
-    skill: validValue(params.get('skill'), [all, ...new Set(lessons.map(lesson => lesson.skill))], all),
+    skill: validValue(params.get('skill'), [all, ...lessonSkills], all),
     topic: validValue(params.get('topic'), [all, ...topics], all),
     status: validValue(params.get('status'), [all, 'Đã học', 'Chưa học'], all),
     practice: params.get('practice') === '1',

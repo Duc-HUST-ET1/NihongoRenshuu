@@ -32,6 +32,8 @@ export type QuizAttempt = {
   id: string;
   type: QuizKind;
   lessonId?: string;
+  lessonTitle?: string;
+  passage?: string;
   level: string;
   startedAt: string;
   questions: Question[];
@@ -40,7 +42,7 @@ export type QuizAttempt = {
   retrySkill?: MixedSkillId;
 };
 
-export type QuizScope = Pick<QuizAttempt, 'type' | 'level' | 'lessonId' | 'exam' | 'missedRetryOf' | 'retrySkill'>;
+export type QuizScope = Pick<QuizAttempt, 'type' | 'level' | 'lessonId' | 'lessonTitle' | 'passage' | 'exam' | 'missedRetryOf' | 'retrySkill'>;
 
 export type QuizResult = Omit<QuizAttempt, 'questions'> & {
   submittedAt: string;

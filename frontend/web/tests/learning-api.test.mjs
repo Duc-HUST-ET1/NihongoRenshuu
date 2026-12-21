@@ -79,6 +79,26 @@ test('k2 uses the existing lesson content and validates four questions with the 
   assert.throws(() => parseQuestions(questions.toReversed(), 'k2'), isKind('contract'));
 });
 
+test('r1 requires a reading passage and validates its three ordered questions', () => {
+  const lesson = fixture('lesson', 'r1');
+  const questions = fixture('questions', 'r1');
+  const { detail, examples, passage, ...fields } = lesson;
+  const summary = { ...fields, questionCount: 3 };
+  assert.equal(isApiLessonId('r1'), true);
+  assert.deepEqual(parseLessonList([summary]), [summary]);
+  assert.deepEqual(parseLesson(lesson, 'r1'), lesson);
+  assert.deepEqual(parseQuestions(questions, 'r1'), questions);
+
+  for (const change of [{ passage: undefined }, { passage: '  ' }, { passage: [passage] }, { skill: 'Nghe hiểu' }]) {
+    assert.throws(() => parseLesson({ ...lesson, ...change }, 'r1'), isKind('contract'));
+  }
+  for (const invalid of [questions.slice(0, 2), [...questions, questions[0]], questions.toReversed(),
+    ...[{ answer: 1 }, { skill: 'Nghe hiểu' }, { options: questions[0].options.slice(0, 3) }, { explanation: '' }]
+      .map(change => [{ ...questions[0], ...change }, ...questions.slice(1)])]) {
+    assert.throws(() => parseQuestions(invalid, 'r1'), isKind('contract'));
+  }
+});
+
 test('ID-based loaders select the right paths and the requested contract', async t => {
   const calls = [];
   t.mock.method(globalThis, 'fetch', async url => {
@@ -87,7 +107,7 @@ test('ID-based loaders select the right paths and the requested contract', async
     return json(fixture(questions ? 'questions' : 'lesson', id));
   });
   const signal = new AbortController().signal;
-  const ids = ['k1', 'k2', 'v1', 'g1'];
+  const ids = ['k1', 'k2', 'v1', 'g1', 'r1'];
   for (const id of ids) {
     assert.deepEqual(await loadLesson(id, signal), fixture('lesson', id));
     assert.deepEqual(await loadQuestions(id, signal), fixture('questions', id));

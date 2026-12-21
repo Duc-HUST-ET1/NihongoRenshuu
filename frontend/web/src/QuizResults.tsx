@@ -4,6 +4,7 @@ import { RotateCcw } from 'lucide-react';
 import { lessons, questions } from './data';
 import { groupQuizHistory, missedQuizQuestions, mixedSkillScores, n5MixedQuizTitle, quizReview, quizScore, type QuizResult } from './quiz';
 import { mockSectionScores } from './mock';
+import { ReadingPassage } from './ReadingPassage';
 import { createLessonNavigationState, getApiLessonNavigation, getLessonReturnTo, type LessonNavigationState } from './lessonNavigation';
 
 const missedRetryLabel = 'Luyện lại câu sai và bỏ qua';
@@ -13,7 +14,7 @@ function resultTitle(result: QuizResult) {
   if (result.type === 'mock') return `Thi thử · ${result.exam?.title ?? 'Đề mẫu đã lưu'} · ${result.exam?.scope === 'all' ? 'Toàn đề mẫu' : result.exam?.sections[0]?.title ?? 'Một phần'}`;
   if (result.type === 'mixed') return n5MixedQuizTitle(result.retrySkill);
   if (result.type !== 'lesson') return 'Bài kiểm tra tự chọn';
-  const lessonTitle = lessons.find(lesson => lesson.id === result.lessonId)?.title ?? 'Bài học đã lưu';
+  const lessonTitle = result.lessonTitle ?? lessons.find(lesson => lesson.id === result.lessonId)?.title ?? 'Bài học đã lưu';
   return result.missedRetryOf ? `${missedRetryLabel} · ${lessonTitle}` : `Luyện bài: ${lessonTitle}`;
 }
 
@@ -137,6 +138,7 @@ export function QuizResultView({ result, onRetry, lessonState }: { result: QuizR
     </section>}
     {review ? <section className="quiz-result-review" aria-labelledby="quiz-review-heading">
       <div className="section-title"><div><span className="eyebrow">XEM LẠI</span><h2 id="quiz-review-heading" ref={reviewHeading} tabIndex={-1}>Giải thích từng câu</h2></div></div>
+      {result.passage && <ReadingPassage text={result.passage} />}
       <div className="review-filters" role="group" aria-label="Lọc câu hỏi">
         {([{ value: 'all', label: 'Tất cả', count: review.length }, { value: 'incorrect', label: 'Câu sai', count: wrong }, { value: 'skipped', label: 'Bỏ qua', count: skipped }] as const).map(item =>
           <button key={item.value} className={`button ${filter === item.value ? 'soft' : 'outline'}`} aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}>{item.label} ({item.count})</button>)}

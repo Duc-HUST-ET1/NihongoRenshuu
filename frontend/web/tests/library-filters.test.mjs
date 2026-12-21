@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { mergeLibraryLessons, readLibraryFilters, updateLibraryFilters, resetLibraryFilters } from '../src/libraryFilters.ts';
 
 test('Japanese search and Vietnamese filter values survive a URL round trip', () => {
@@ -98,6 +99,18 @@ test('without a catalog response, only sample-only lessons and their exact linke
   const lessons = mergeLibraryLessons([]);
   assert.deepEqual(lessons.map(({ id, questionCount }) => [id, questionCount]),
     [['k3', 0], ['v2', 1], ['g2', 1], ['l1', 1], ['l2', 0]]);
+});
+
+test('the N5 reading and practice filters survive a URL round trip and keep the r1 catalog row', () => {
+  const { detail, examples, passage, ...summary } = JSON.parse(readFileSync(
+    new URL('../../../shared/api-contracts/learning-r1/lesson.json', import.meta.url), 'utf8'));
+  const r1 = { ...summary, questionCount: 3 };
+  const params = updateLibraryFilters(new URLSearchParams(), { level: 'N5', skill: 'Đọc hiểu', practice: '1' });
+  assert.deepEqual(readLibraryFilters(new URLSearchParams(params.toString()), 'N4'), {
+    query: '', level: 'N5', skill: 'Đọc hiểu', topic: 'Tất cả', status: 'Tất cả', practice: true,
+  });
+  assert.deepEqual(mergeLibraryLessons([r1]).filter(lesson => lesson.skill === 'Đọc hiểu'),
+    [{ ...r1, source: 'api' }]);
 });
 
 test('updating or clearing a repeated filter leaves no stale duplicate values', () => {

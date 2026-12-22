@@ -1,4 +1,5 @@
 import type { Question } from './data';
+import type { ListeningMaterial } from './listening';
 
 export type QuizKind = 'lesson' | 'custom' | 'mock' | 'mixed';
 export const n5MixedTitle = 'Luyện tổng hợp N5';
@@ -34,6 +35,7 @@ export type QuizAttempt = {
   lessonId?: string;
   lessonTitle?: string;
   passage?: string;
+  listening?: ListeningMaterial;
   level: string;
   startedAt: string;
   questions: Question[];
@@ -42,7 +44,7 @@ export type QuizAttempt = {
   retrySkill?: MixedSkillId;
 };
 
-export type QuizScope = Pick<QuizAttempt, 'type' | 'level' | 'lessonId' | 'lessonTitle' | 'passage' | 'exam' | 'missedRetryOf' | 'retrySkill'>;
+export type QuizScope = Pick<QuizAttempt, 'type' | 'level' | 'lessonId' | 'lessonTitle' | 'passage' | 'listening' | 'exam' | 'missedRetryOf' | 'retrySkill'>;
 
 export type QuizResult = Omit<QuizAttempt, 'questions'> & {
   submittedAt: string;
@@ -90,6 +92,7 @@ export function createQuizAttempt(
   return {
     ...scope,
     ...(scope.exam ? { exam: structuredClone(scope.exam) } : {}),
+    ...(scope.listening ? { listening: structuredClone(scope.listening) } : {}),
     id: crypto.randomUUID(),
     startedAt: new Date().toISOString(),
     // Keep the content and order fixed even if preferences or filters change.
@@ -110,6 +113,7 @@ export function gradeQuiz(attempt: QuizAttempt, choices: (number | null)[]): Qui
   return {
     ...metadata,
     ...(metadata.exam ? { exam: structuredClone(metadata.exam) } : {}),
+    ...(metadata.listening ? { listening: structuredClone(metadata.listening) } : {}),
     questions: questions.map(question => ({ ...question, options: [...question.options] })),
     submittedAt: new Date().toISOString(),
     questionIds: questions.map(question => question.id),

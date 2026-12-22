@@ -1,5 +1,5 @@
 import { lessons, lessonSkills, questionsForLesson } from './data.ts';
-import { isApiLessonId, type LessonSummary } from './learningApi.ts';
+import { isApiLessonId, isListeningLessonId, type LessonSummary } from './learningApi.ts';
 
 export const libraryFilterKeys = ['q', 'level', 'skill', 'topic', 'status', 'practice'] as const;
 type FilterKey = typeof libraryFilterKeys[number];
@@ -10,13 +10,18 @@ const sampleTopics = [...new Set(lessons.map(lesson => lesson.topic))];
 const validValue = (value: string | null, options: string[], fallback: string) =>
   value !== null && options.includes(value) ? value : fallback;
 
-export function mergeLibraryLessons(apiLessons: LessonSummary[]): LibraryLesson[] {
+export function mergeLibraryLessons(learningLessons: LessonSummary[], listeningLessons: LessonSummary[] = []): LibraryLesson[] {
   const byId = new Map<string, LibraryLesson | null>();
   for (const lesson of lessons) {
     byId.set(lesson.id, isApiLessonId(lesson.id) ? null
       : { ...lesson, source: 'sample', questionCount: questionsForLesson(lesson.id).length });
   }
-  for (const lesson of apiLessons) byId.set(lesson.id, { ...lesson, source: 'api' });
+  for (const lesson of learningLessons) {
+    if (!isListeningLessonId(lesson.id)) byId.set(lesson.id, { ...lesson, source: 'api' });
+  }
+  for (const lesson of listeningLessons) {
+    if (isListeningLessonId(lesson.id)) byId.set(lesson.id, { ...lesson, source: 'api' });
+  }
   return [...byId.values()].filter(lesson => lesson !== null);
 }
 

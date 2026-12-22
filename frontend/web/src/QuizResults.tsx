@@ -5,6 +5,9 @@ import { lessons, questions } from './data';
 import { groupQuizHistory, missedQuizQuestions, mixedSkillScores, n5MixedQuizTitle, quizReview, quizScore, type QuizResult } from './quiz';
 import { mockSectionScores } from './mock';
 import { ReadingPassage } from './ReadingPassage';
+import { ListeningPlayer } from './ListeningPlayer';
+import { ListeningTranscript } from './ListeningTranscript';
+import { isListeningMaterial } from './listening';
 import { createLessonNavigationState, getApiLessonNavigation, getLessonReturnTo, type LessonNavigationState } from './lessonNavigation';
 
 const missedRetryLabel = 'Luyện lại câu sai và bỏ qua';
@@ -135,6 +138,11 @@ export function QuizResultView({ result, onRetry, lessonState }: { result: QuizR
             }}>Luyện lại ({missedQuestions.length} câu)</Link>}
         </dd>
       </div>)}</dl>
+    </section>}
+    {isListeningMaterial(result.listening) && <section aria-labelledby="listening-transcript-title">
+      <div className="section-title"><h2 id="listening-transcript-title">Lời thoại</h2></div>
+      <ListeningPlayer audioPath={result.listening.audioPath} />
+      <ListeningTranscript transcript={result.listening.transcript} />
     </section>}
     {review ? <section className="quiz-result-review" aria-labelledby="quiz-review-heading">
       <div className="section-title"><div><span className="eyebrow">XEM LẠI</span><h2 id="quiz-review-heading" ref={reviewHeading} tabIndex={-1}>Giải thích từng câu</h2></div></div>

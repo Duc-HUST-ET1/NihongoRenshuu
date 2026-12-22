@@ -1,0 +1,20 @@
+Ở quán cà phê (l1) — l1-cafe.wav
+
+Hội thoại tổng hợp tiếng Nhật bằng Open JTalk 1.11 và HTS Engine 1.10.
+https://open-jtalk.sourceforge.net/
+
+店員 — HTS Voice “Mei” (Normal), MMDAgent Project Team.
+© 2009–2013 Nagoya Institute of Technology, Department of Computer Science.
+https://github.com/r9y9/pyopenjtalk/blob/v0.4.1/pyopenjtalk/htsvoice/LICENSE_mei_normal.htsvoice
+
+客 — HTS Voice “NIT ATR503 M001” 1.05, HTS Working Group.
+© 2003–2012 Nagoya Institute of Technology, Department of Computer Science.
+© 2003–2008 Tokyo Institute of Technology, Interdisciplinary Graduate School of Science and Engineering.
+https://salsa.debian.org/tts-team/hts-voice-nitech-jp-atr503-m001
+
+Hai giọng dùng giấy phép Creative Commons Attribution 3.0.
+https://creativecommons.org/licenses/by/3.0/
+
+Năm lượt thoại lấy từ hợp đồng bài l1. Từng lượt được tổng hợp ở tốc độ
+0,92 lần, cắt khoảng lặng ở hai đầu, cân mức âm lượng, ghép với khoảng nghỉ
+0,30 giây và xuất WAV PCM 16-bit mono 24 kHz.

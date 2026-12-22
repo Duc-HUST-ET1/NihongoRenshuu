@@ -135,6 +135,33 @@ test('the reading passage and question snapshots survive storage and a missed re
   assert.equal(saved[1].missedRetryOf, saved[0].id);
 });
 
+test('listening media is snapshotted independently for saved results and missed retries', () => {
+  const fixture = name => JSON.parse(readFileSync(
+    new URL(`../../../shared/api-contracts/listening-l1/${name}.json`, import.meta.url), 'utf8'));
+  const { id, title, level, listening } = fixture('lesson');
+  const selected = fixture('questions');
+  const expected = structuredClone(listening);
+  const scope = { type: 'lesson', lessonId: id, level, lessonTitle: title, listening };
+  const attempt = createQuizAttempt(selected, scope);
+  listening.transcript[0].text = 'Changed at source';
+  const completed = gradeQuiz(attempt, [0, 0, null]);
+  attempt.listening.transcript[0].speaker = 'Changed in session';
+  const storage = memoryStorage();
+  const prefs = { quizResults: [] };
+  persistQuizResult(storage, prefs, completed);
+  const [original] = JSON.parse(storage.raw).quizResults;
+  const missed = missedQuizQuestions(original);
+  assert.deepEqual(missed, selected.slice(1));
+  const retry = createQuizAttempt(missed, { ...scope, listening: original.listening, missedRetryOf: original.id });
+  persistQuizResult(storage, prefs, gradeQuiz(retry, [1, 2]));
+
+  const results = JSON.parse(storage.raw).quizResults;
+  assert.deepEqual(results.map(result => result.listening), [expected, expected]);
+  assert.deepEqual(results.map(quizScore), [
+    { percentage: 33, label: '1/3 câu đúng' }, { percentage: 100, label: '2/2 câu đúng' },
+  ]);
+});
+
 test('read and write failures do not acknowledge success or mutate fallback data', () => {
   const incoming = result();
   const fallback = { quizResults: [], history: [3] };

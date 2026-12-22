@@ -1,4 +1,5 @@
 import { lessonSkills, type Lesson, type Question } from './data.ts';
+import { isListeningMaterial } from './listening.ts';
 
 export type LearningErrorKind = 'not-found' | 'network' | 'http' | 'contract';
 type LessonCardFields = Pick<Lesson, 'id' | 'title' | 'level' | 'skill' | 'topic' | 'japanese' | 'reading' | 'meaning'>;
@@ -49,12 +50,22 @@ const lessonContracts = {
     optionCount: 4,
     answers: [0, 1, 2],
   },
+  l1: {
+    skill: 'Nghe hiểu', topic: 'Đời sống', japanese: 'コーヒーを一つお願いします。', exampleCount: 0,
+    questionIds: ['l1-audio-order', 'l1-audio-place', 'l1-audio-price'],
+    optionCount: 4,
+    answers: [0, 1, 2],
+  },
 } as const;
 
 export type ApiLessonId = keyof typeof lessonContracts;
 
 export function isApiLessonId(id: string | undefined): id is ApiLessonId {
   return id !== undefined && Object.hasOwn(lessonContracts, id);
+}
+
+export function isListeningLessonId(id: string): id is 'l1' {
+  return id === 'l1';
 }
 
 const isLessonLevel = (level: unknown) => level === 'N5' || level === 'N4';
@@ -108,6 +119,9 @@ export function parseLesson(value: unknown, lessonId: string): Lesson {
   if ((value.skill === 'Đọc hiểu' || value.passage !== undefined) && !text(value.passage)) {
     return invalid(`bài ${lessonId} thiếu đoạn đọc hợp lệ.`);
   }
+  if ((isListeningLessonId(lessonId) || value.listening !== undefined) && !isListeningMaterial(value.listening)) {
+    return invalid(`bài ${lessonId} thiếu đường dẫn audio hoặc lời thoại hợp lệ.`);
+  }
   return value as Lesson;
 }
 
@@ -146,9 +160,9 @@ export function parseN5MixedQuestions(value: unknown): Question[] {
   return value as Question[];
 }
 
-// There was no API client/base URL in the prototype. Use the published /api
-// prefix on this origin; Vite proxies it locally, deployment needs the same route.
+// The default API prefixes are served on the same origin through Vite's proxy.
 const apiBase = (import.meta.env?.VITE_LEARNING_API_BASE_URL || '/api').replace(/\/+$/, '');
+const listeningBase = (import.meta.env?.VITE_LISTENING_API_BASE_URL || '/api/listening').replace(/\/+$/, '');
 
 async function requestLearningJson<T>(
   path: string,
@@ -201,7 +215,7 @@ export function requestLearning<T>(
   resource: 'lesson' | 'questions',
   parse: (value: unknown) => T,
   signal?: AbortSignal,
-  base = apiBase,
+  base = isListeningLessonId(lessonId) ? listeningBase : apiBase,
 ): Promise<T> {
   const path = `/lessons/${encodeURIComponent(lessonId)}${resource === 'questions' ? '/questions' : ''}`;
   return requestLearningJson(path, parse, signal, base, lessonId);
@@ -209,6 +223,8 @@ export function requestLearning<T>(
 
 export const loadLessonList = (level: 'N5', signal: AbortSignal) =>
   requestLearningJson(`/lessons?${new URLSearchParams({ level })}`, parseLessonList, signal);
+export const loadListeningLessonList = (level: 'N5', signal: AbortSignal) =>
+  requestLearningJson(`/lessons?${new URLSearchParams({ level })}`, parseLessonList, signal, listeningBase);
 export const loadLesson = (lessonId: string, signal: AbortSignal) =>
   requestLearning(lessonId, 'lesson', value => parseLesson(value, lessonId), signal);
 export const loadQuestions = (lessonId: string, signal: AbortSignal) =>

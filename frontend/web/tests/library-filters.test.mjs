@@ -90,7 +90,7 @@ test('catalog counts and metadata override local duplicates, including a zero co
   assert.equal(merged.length, new Set(merged.map(lesson => lesson.id)).size);
   assert.deepEqual(merged.find(lesson => lesson.id === 'v1'), { ...changed, source: 'api' });
   assert.deepEqual(merged.find(lesson => lesson.id === 'api-only'), { ...apiOnly, source: 'api' });
-  assert.equal(merged.find(lesson => lesson.id === 'l1').questionCount, 1);
+  assert.equal(merged.find(lesson => lesson.id === 'l1'), undefined);
   assert.deepEqual(merged.filter(lesson => lesson.id === 'k2'), [{ ...k2, source: 'api' }]);
   assert.equal(readLibraryFilters(new URLSearchParams({ topic: 'Đồ uống' }), 'N5', merged.map(lesson => lesson.topic)).topic, 'Đồ uống');
 });
@@ -98,7 +98,7 @@ test('catalog counts and metadata override local duplicates, including a zero co
 test('without a catalog response, only sample-only lessons and their exact linked counts are available', () => {
   const lessons = mergeLibraryLessons([]);
   assert.deepEqual(lessons.map(({ id, questionCount }) => [id, questionCount]),
-    [['k3', 0], ['v2', 1], ['g2', 1], ['l1', 1], ['l2', 0]]);
+    [['k3', 0], ['v2', 1], ['g2', 1], ['l2', 0]]);
 });
 
 test('the N5 reading and practice filters survive a URL round trip and keep the r1 catalog row', () => {
@@ -111,6 +111,18 @@ test('the N5 reading and practice filters survive a URL round trip and keep the 
   });
   assert.deepEqual(mergeLibraryLessons([r1]).filter(lesson => lesson.skill === 'Đọc hiểu'),
     [{ ...r1, source: 'api' }]);
+});
+
+test('the l1 summary is shown once from Listening and a stale Learning row stays hidden', () => {
+  const { detail, examples, listening, ...summary } = JSON.parse(readFileSync(
+    new URL('../../../shared/api-contracts/listening-l1/lesson.json', import.meta.url), 'utf8'));
+  const l1 = { ...summary, questionCount: 3 };
+  const stale = { ...l1, title: 'Lượt cũ', questionCount: 1 };
+  assert.deepEqual(mergeLibraryLessons([stale], [l1]).filter(lesson => lesson.id === 'l1'),
+    [{ ...l1, source: 'api' }]);
+  assert.equal(mergeLibraryLessons([stale]).some(lesson => lesson.id === 'l1'), false);
+  assert.deepEqual(mergeLibraryLessons([], [l1]).filter(lesson => lesson.id === 'l1'),
+    [{ ...l1, source: 'api' }]);
 });
 
 test('updating or clearing a repeated filter leaves no stale duplicate values', () => {

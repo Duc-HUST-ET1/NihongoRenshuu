@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lessons } from '../src/data.ts';
-import { isApiLessonId, LearningApiError, loadLesson, loadLessonList, loadN5MixedQuestions, loadQuestions, n5MixedPractice, parseLesson, parseLessonList, parseN5MixedQuestions, parseQuestions, requestLearning } from '../src/learningApi.ts';
+import { isApiLessonId, LearningApiError, loadLesson, loadLessonList, loadListeningLessonList, loadN5MixedQuestions, loadQuestions, n5MixedPractice, parseLesson, parseLessonList, parseN5MixedQuestions, parseQuestions, requestLearning } from '../src/learningApi.ts';
 import { createQuizAttempt, gradeQuiz, quizReview, quizScore } from '../src/quiz.ts';
 
-const fixture = (name, id = 'k1') => JSON.parse(readFileSync(new URL(`../../../shared/api-contracts/learning-${id}/${name}.json`, import.meta.url), 'utf8'));
+const fixture = (name, id = 'k1') => JSON.parse(readFileSync(new URL(`../../../shared/api-contracts/${id === 'l1' ? 'listening' : 'learning'}-${id}/${name}.json`, import.meta.url), 'utf8'));
 const mixedFixture = name => JSON.parse(readFileSync(new URL(`../../../shared/api-contracts/practice-n5-mixed/${name}.json`, import.meta.url), 'utf8'));
 const parseK1Lesson = value => parseLesson(value, 'k1');
 const parseK1Questions = value => parseQuestions(value, 'k1');
@@ -26,6 +26,25 @@ test('the list request uses the same-origin N5 endpoint and accepts a zero count
       .map(change => [{ ...summary, ...change }])]) {
     assert.throws(() => parseLessonList(invalid), isKind('contract'));
   }
+});
+
+test('the Listening catalog uses its own same-origin URL and retries independently', async t => {
+  const { detail, examples, listening, ...fields } = fixture('lesson', 'l1');
+  const summary = { ...fields, questionCount: 3 };
+  const paths = [];
+  let listeningAvailable = false;
+  t.mock.method(globalThis, 'fetch', async path => {
+    paths.push(path);
+    if (path === '/api/lessons?level=N5') return json([]);
+    if (listeningAvailable) return json([summary]);
+    throw new TypeError('Listening connection failed');
+  });
+  const signal = new AbortController().signal;
+  await assert.rejects(loadListeningLessonList('N5', signal), isKind('network'));
+  assert.deepEqual(await loadLessonList('N5', signal), []);
+  listeningAvailable = true;
+  assert.deepEqual(await loadListeningLessonList('N5', signal), [summary]);
+  assert.deepEqual(paths, ['/api/listening/lessons?level=N5', '/api/lessons?level=N5', '/api/listening/lessons?level=N5']);
 });
 
 test('the published lesson and all four ordered questions map directly to existing UI types', () => {
@@ -99,20 +118,41 @@ test('r1 requires a reading passage and validates its three ordered questions', 
   }
 });
 
+test('l1 requires a same-origin audio path and transcript and validates three ordered questions', () => {
+  const lesson = fixture('lesson', 'l1');
+  const questions = fixture('questions', 'l1');
+  assert.equal(isApiLessonId('l1'), true);
+  assert.deepEqual(parseLesson(lesson, 'l1'), lesson);
+  assert.deepEqual(parseQuestions(questions, 'l1'), questions);
+  for (const listening of [undefined, { ...lesson.listening, transcript: [] },
+    { ...lesson.listening, transcript: [{ speaker: '客', text: ' ' }] },
+    ...['https://example.com/l1.wav', '//example.com/l1.wav', '/audio/../l1.wav', '/audio/n5/l1.html']
+      .map(audioPath => ({ ...lesson.listening, audioPath }))]) {
+    assert.throws(() => parseLesson({ ...lesson, listening }, 'l1'), isKind('contract'));
+  }
+  for (const badQuestions of [questions.toReversed(), questions.slice(1),
+    [{ ...questions[0], answer: 1 }, ...questions.slice(1)]]) {
+    assert.throws(() => parseQuestions(badQuestions, 'l1'), isKind('contract'));
+  }
+});
+
 test('ID-based loaders select the right paths and the requested contract', async t => {
   const calls = [];
   t.mock.method(globalThis, 'fetch', async url => {
     const [, id, questions] = /\/lessons\/([^/]+)(\/questions)?$/.exec(url);
-    calls.push([id, Boolean(questions)]);
+    calls.push(url);
     return json(fixture(questions ? 'questions' : 'lesson', id));
   });
   const signal = new AbortController().signal;
-  const ids = ['k1', 'k2', 'v1', 'g1', 'r1'];
+  const ids = ['k1', 'k2', 'v1', 'g1', 'r1', 'l1'];
   for (const id of ids) {
     assert.deepEqual(await loadLesson(id, signal), fixture('lesson', id));
     assert.deepEqual(await loadQuestions(id, signal), fixture('questions', id));
   }
-  assert.deepEqual(calls, ids.flatMap(id => [[id, false], [id, true]]));
+  assert.deepEqual(calls, ids.flatMap(id => {
+    const path = id === 'l1' ? '/api/listening/lessons/l1' : `/api/lessons/${id}`;
+    return [path, `${path}/questions`];
+  }));
 });
 
 test('N5 mixed practice validates content, IDs, lesson sources, level, skill and order', () => {

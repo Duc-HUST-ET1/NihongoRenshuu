@@ -1,0 +1,78 @@
+import { createServer, request as requestHttp } from 'node:http';
+import { request as requestHttps } from 'node:https';
+
+const hopByHopHeaders = new Set([
+  'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
+  'proxy-connection', 'te', 'trailer', 'transfer-encoding', 'upgrade',
+]);
+
+function endToEndHeaders(headers) {
+  const connectionFields = new Set(headers.connection?.toLowerCase().split(',').map(field => field.trim()));
+  return Object.fromEntries(Object.entries(headers).filter(([name]) =>
+    !hopByHopHeaders.has(name) && !connectionFields.has(name)));
+}
+
+function configuredOrigin(value, name) {
+  const target = URL.parse(value);
+  if (!target || !['http:', 'https:'].includes(target.protocol) || target.username || target.password
+    || target.href !== `${target.origin}/`) {
+    throw new Error(`${name} must be an HTTP or HTTPS origin without a path, query or credentials.`);
+  }
+  return target;
+}
+
+function sendError(response, status, code, message) {
+  if (response.writableEnded || response.destroyed) return;
+  if (response.headersSent) {
+    response.destroy();
+    return;
+  }
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  response.end(JSON.stringify({ error: { code, message } }));
+}
+
+export function createGateway({ learningTarget = 'http://127.0.0.1:3001', listeningTarget = 'http://127.0.0.1:3002',
+  upstreamTimeoutMs = 5000 } = {}) {
+  const learning = { name: 'Learning', origin: configuredOrigin(learningTarget, 'LEARNING_API_TARGET') };
+  const listening = { name: 'Listening', origin: configuredOrigin(listeningTarget, 'LISTENING_API_TARGET') };
+  const routes = [['/api/lessons', learning], ['/api/practice', learning], ['/api/listening', listening]];
+  if (!Number.isInteger(upstreamTimeoutMs) || upstreamTimeoutMs < 1 || upstreamTimeoutMs > 2_147_483_647) {
+    throw new Error('UPSTREAM_TIMEOUT_MS must be an integer between 1 and 2147483647.');
+  }
+
+  return createServer((request, response) => {
+    const [path] = request.url.split('?', 1);
+    const route = routes.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`));
+    if (!route) {
+      sendError(response, 404, 'NOT_FOUND', 'Không tìm thấy đường dẫn.');
+      return;
+    }
+
+    const [, { name, origin }] = route;
+    const unavailable = () => sendError(response, 502, 'UPSTREAM_UNAVAILABLE',
+      `Không thể kết nối hoặc đọc phản hồi từ dịch vụ ${name}. Vui lòng thử lại.`);
+    const forward = origin.protocol === 'https:' ? requestHttps : requestHttp;
+    const upstream = forward(origin, {
+      method: request.method,
+      path: request.url,
+      headers: { ...endToEndHeaders(request.headers), host: origin.host },
+    }, upstreamResponse => {
+      upstreamResponse.on('error', unavailable);
+      response.writeHead(upstreamResponse.statusCode, endToEndHeaders(upstreamResponse.headers));
+      upstreamResponse.pipe(response);
+    });
+    const deadline = setTimeout(() => {
+      sendError(response, 504, 'UPSTREAM_TIMEOUT', `Dịch vụ ${name} phản hồi quá lâu. Vui lòng thử lại.`);
+      upstream.destroy();
+    }, upstreamTimeoutMs);
+
+    response.once('finish', () => clearTimeout(deadline));
+    response.once('close', () => {
+      clearTimeout(deadline);
+      if (!response.writableFinished) upstream.destroy();
+    });
+    request.once('error', () => upstream.destroy());
+    upstream.once('error', unavailable);
+    request.pipe(upstream);
+  });
+}

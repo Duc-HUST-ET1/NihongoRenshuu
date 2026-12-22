@@ -1,16 +1,47 @@
 # API Gateway
 
-## Purpose and responsibilities
-Provides the backend's client-facing request boundary and routes requests to the appropriate service. It may centralize cross-cutting request handling as architecture is defined.
+Gateway là điểm vào HTTP chung cho Learning và Listening. Nó chuyển tiếp phương thức, path và query gốc tới dịch vụ tương ứng, rồi trả mã HTTP và nội dung phản hồi từ dịch vụ. Mỗi dịch vụ quản lý nội dung và SQLite của mình. Vite phục vụ audio của `l1` tại `/audio/n5/l1-cafe.wav`.
 
-## Planned modules
-Request routing, API boundary definitions, and gateway configuration are expected areas. Exact modules remain to be decided.
+| Tiền tố | Dịch vụ |
+| --- | --- |
+| `/api/lessons` | Learning |
+| `/api/practice` | Learning |
+| `/api/listening` | Listening |
 
-## API boundary
-Exposes the backend API to the frontend using shared API contracts. It does not expose internal service source code.
+## Chạy local
 
-## Data ownership
-The gateway does not own service business data and must not access service databases directly.
+Dùng Node.js 24.x. Khởi động [Learning](../learning-service/README.md) và [Listening](../listening-service/README.md), rồi chạy từ thư mục gốc repo trong terminal riêng.
 
-## Testing responsibility
-Tests should cover gateway request boundaries, routing behavior, and interactions with service interfaces.
+```sh
+cd backend/api-gateway
+npm start
+```
+
+Gateway mặc định lắng nghe tại `http://127.0.0.1:3000`. Các biến sau có thể được đặt trong môi trường của tiến trình.
+
+| Biến | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `HOST` | `127.0.0.1` | Địa chỉ lắng nghe |
+| `PORT` | `3000` | Cổng lắng nghe |
+| `LEARNING_API_TARGET` | `http://127.0.0.1:3001` | Origin HTTP(S) của Learning |
+| `LISTENING_API_TARGET` | `http://127.0.0.1:3002` | Origin HTTP(S) của Listening |
+| `UPSTREAM_TIMEOUT_MS` | `5000` | Hạn chót chuyển tiếp một yêu cầu, tính bằng mili giây |
+
+Địa chỉ dịch vụ là origin gồm giao thức, máy chủ và cổng. Nếu đổi cổng Gateway, đặt `GATEWAY_API_TARGET` ở Vite dev hoặc preview cho khớp.
+
+## Kiểm tra nhanh
+
+```sh
+curl -i 'http://127.0.0.1:3000/api/lessons?level=N5'
+curl -i http://127.0.0.1:3000/api/lessons/r1
+curl -i http://127.0.0.1:3000/api/practice/n5-mixed
+curl -i 'http://127.0.0.1:3000/api/listening/lessons?level=N5'
+curl -i http://127.0.0.1:3000/api/listening/lessons/l1/questions
+curl -i http://127.0.0.1:3000/api/lessons/missing
+```
+
+Lệnh cuối trả `404 LESSON_NOT_FOUND` từ Learning. Khi dừng một dịch vụ, yêu cầu tới dịch vụ đó nhận `502 UPSTREAM_UNAVAILABLE` nếu mất kết nối hoặc `504 UPSTREAM_TIMEOUT` nếu quá hạn. Gateway trả các lỗi này dưới dạng JSON `{"error":{"code":"...","message":"..."}}`, để frontend hiển thị thông báo và nút **Thử lại**. Nếu kết nối đứt sau khi Gateway đã gửi header, Gateway đóng phản hồi đang dang dở.
+
+## Test
+
+Chạy `npm test` trong `backend/api-gateway`. Bộ test tạo các máy chủ HTTP loopback tạm để kiểm tra định tuyến, path và query, phản hồi nguyên vẹn, lỗi kết nối, thời gian chờ và phục hồi của từng đích.

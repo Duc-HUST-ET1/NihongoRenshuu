@@ -4,8 +4,10 @@ This frontend is a React, TypeScript, and Vite prototype. Learning supplies `k1`
 
 ## Run locally
 
+Start Learning, Listening, and API Gateway before running the frontend. [Four-terminal setup](../../README.md#run-locally)
+
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 
@@ -15,20 +17,19 @@ Create a production build with `npm run build` and serve it with `npm run previe
 
 ## Learning and Listening APIs for N5 lessons
 
-Start both backends with Node.js 24 in separate terminals. In each service directory, run `npm run db:migrate`, seed a fresh database with `npm run db:seed`, then run `npm start`. [Learning Service](../../backend/learning-service/README.md) defaults to `http://127.0.0.1:3001`. [Listening Service](../../backend/listening-service/README.md) defaults to `http://127.0.0.1:3002`. Vite **dev and preview** proxy `/api/lessons` and `/api/practice` to Learning, and `/api/listening` to Listening.
+With Node.js 24, start Learning on port `3001` and Listening on port `3002`, then start API Gateway on port `3000`. Vite **dev and preview** send `/api` to the Gateway. It routes `/api/lessons` and `/api/practice` to Learning and `/api/listening` to Listening. Vite serves `/audio/n5/l1-cafe.wav` directly from the web origin. [Gateway configuration](../../backend/api-gateway/README.md)
 
 To upgrade a Sprint 10 Learning database, run `npm run db:migrate` against its existing `LEARNING_DB_PATH`. The migration removes the old `l1` rows in place. Listening uses its own SQLite file configured by `LISTENING_DB_PATH`.
 
-There was no API base URL/client configured in the prototype. The integration adds these settings; copy `.env.example` to `.env.local` only if you need to change the defaults, then restart Vite (and rebuild for a production bundle):
+To change a default, copy `.env.example` to `.env.local` and restart Vite. Rebuild after changing a browser API prefix.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `VITE_LEARNING_API_BASE_URL` | `/api` | Browser API prefix for lessons and practice. Compiled into the bundle. |
-| `LEARNING_API_TARGET` | `http://127.0.0.1:3001` | Vite dev/preview proxy target; never exposed to the browser. |
 | `VITE_LISTENING_API_BASE_URL` | `/api/listening` | Browser API prefix for the listening catalog, lesson and questions. |
-| `LISTENING_API_TARGET` | `http://127.0.0.1:3002` | Vite dev/preview Listening proxy target. |
+| `GATEWAY_API_TARGET` | `http://127.0.0.1:3000` | Gateway target shared by Vite dev and preview. |
 
-A static host needs equivalent routes to both services. An absolute browser base URL requires CORS from the destination. Vite provides both proxies for local runs.
+A static host needs equivalent routing from `/api` to the Gateway. An absolute browser API prefix requires CORS support at its destination.
 
 The client validates each direct JSON body, including the lesson metadata, examples, and ordered question IDs, options, explanations, and answer indexes. See the contracts for [`k1`](../../shared/api-contracts/learning-k1/README.md), [`k2`](../../shared/api-contracts/learning-k2/README.md), [`v1`](../../shared/api-contracts/learning-v1/README.md), and [`g1`](../../shared/api-contracts/learning-g1/README.md). The quiz waits for both responses and checks that the questions belong to the lesson and use its metadata. Each failed request has its own **Thử lại** action. A mismatch between the two resources retries both requests. A 404 maps to a missing lesson when the response contains `LESSON_NOT_FOUND` and the matching `error.lessonId`. Requests time out after 15 seconds and are aborted or ignored when the learner leaves or changes lesson ID.
 
@@ -67,7 +68,7 @@ node --experimental-strip-types --test tests/*.test.mjs
 npm run build
 ```
 
-Browser integration tests use Node.js built-ins and a separate incognito browser context. With both services running, start these in separate terminals:
+Browser integration tests use Node.js built-ins and a separate incognito browser context. With Learning, Listening, and API Gateway running, start these in separate terminals:
 
 ```sh
 npm run dev -- --host 127.0.0.1 --port 5176 --strictPort
@@ -75,7 +76,7 @@ brave --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --remote-deb
 node tests/learning-k1.e2e.mjs
 ```
 
-Use your Chrome/Chromium/Brave executable in the second command. `WEB_TEST_URL` and `BROWSER_CDP_URL` override the test defaults (`http://127.0.0.1:5176`, `http://127.0.0.1:9230`). Successful test requests reach the real API through Vite; explicit fetch fault injection covers slow/error/invalid responses and transports resolving after navigation. The suite checks the four-question flow, local results/history/retry, duplicate submit, library filters, independent request retry, and mobile loading/error layout. It blocks external Google Fonts requests to keep navigation checks independent of that service (screenshots use fallback fonts). Screenshots are written under `/tmp/learning-k1-*.png`.
+Use your Chrome/Chromium/Brave executable in the second command. `WEB_TEST_URL` and `BROWSER_CDP_URL` override the test defaults (`http://127.0.0.1:5176`, `http://127.0.0.1:9230`). Successful requests travel through Vite and the Gateway to the real APIs. Explicit fetch fault injection covers slow responses, errors, invalid payloads, and transports resolving after navigation. The suite checks quiz flows, audio playback, local results/history/retry, duplicate submit, library filters, independent request retry, and mobile loading/error layout. It blocks external Google Fonts requests to keep navigation checks independent of that service (screenshots use fallback fonts). Screenshots are written under `/tmp/learning-k1-*.png`.
 
 To exercise an actual pre-move `l1` result, pass its single `QuizResult` JSON object using `LEGACY_LISTENING_RESULT_PATH=/path/to/result.json node tests/learning-k1.e2e.mjs`. Use a result submitted with A, A and the last question skipped. The suite otherwise uses a record with the Sprint 10 snapshot format.
 

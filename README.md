@@ -5,7 +5,7 @@ Japanese Learning Platform is an online platform for Japanese learning, covering
 
 ## Run locally
 
-Use **Node.js 24.x** and npm. Run each backend and the web frontend in a separate terminal, starting each from the repository root.
+Use **Node.js 24.x** and npm. Open four terminals at the repository root and start the processes in the following order.
 
 ### 1. Start the Learning Service
 
@@ -18,6 +18,8 @@ npm start
 
 This service uses `backend/learning-service/data/learning.sqlite` and listens on `http://127.0.0.1:3001` by default. On an existing Sprint 10 database, run `db:migrate` and `start`. The migration removes the old `l1` lesson and its linked questions in place. Use `db:seed` for a fresh database or to reload the sample content. [Learning Service README](backend/learning-service/README.md)
 
+To start with a temporary database, run `export LEARNING_DB_PATH="$(mktemp -d)/learning.sqlite"` in this terminal before the migration.
+
 ### 2. Start the Listening Service
 
 ```sh
@@ -29,7 +31,18 @@ npm start
 
 This service uses `backend/listening-service/data/listening.sqlite` and listens on `http://127.0.0.1:3002` by default. Its seed loads **Ở quán cà phê** (`l1`) and the three listening questions. [Listening Service README](backend/listening-service/README.md)
 
-### 3. Start the web frontend
+To start with a temporary database, run `export LISTENING_DB_PATH="$(mktemp -d)/listening.sqlite"` in this terminal before the migration.
+
+### 3. Start the API Gateway
+
+```sh
+cd backend/api-gateway
+npm start
+```
+
+The Gateway listens on `http://127.0.0.1:3000`. It forwards `/api/lessons` and `/api/practice` to Learning, and `/api/listening` to Listening. If the services use different addresses, set `LEARNING_API_TARGET` and `LISTENING_API_TARGET` in the Gateway terminal. [API Gateway README](backend/api-gateway/README.md)
+
+### 4. Start the web frontend
 
 ```sh
 cd frontend/web
@@ -37,11 +50,11 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite, usually `http://localhost:5173`. Vite proxies `/api/lessons` and `/api/practice` to Learning, and `/api/listening` to Listening. Open **Thư viện → N5 → Nghe hiểu → Có bài luyện** to find `l1`. The frontend serves its audio from `/audio/n5/l1-cafe.wav`.
+Open the URL printed by Vite, usually `http://localhost:5173`. Vite sends `/api` requests to the Gateway. Set `GATEWAY_API_TARGET` in this terminal if the Gateway uses a different address. Open **Thư viện → N5 → Nghe hiểu → Có bài luyện** to find `l1`. Vite serves its audio from `/audio/n5/l1-cafe.wav` on the same origin.
 
 ### Preview the production build
 
-With both services running, run these commands in `frontend/web` and open the preview URL printed by Vite.
+With all three backend processes running, run these commands in `frontend/web` and open the preview URL printed by Vite.
 
 ```sh
 npm run build
@@ -72,7 +85,7 @@ The frontend is separated from the backend. The backend contains an API Gateway 
 Each service is intended to build, test, and deploy independently. Services must not access another service's database directly. The frontend uses API contracts and does not import backend internals.
 
 ## Current development phase
-The web frontend is a React, TypeScript, and Vite prototype. Learning serves `k1`, `k2`, `v1`, `g1`, `r1` and the six-question N5 mixed practice set. Listening serves `l1`. Each service uses Node.js 24, `node:http` and its own SQLite database. The browser grades attempts and uses saved snapshots for review and retry. [Local proxy settings](frontend/web/README.md#learning-api-for-k1)
+The web frontend is a React, TypeScript, and Vite prototype. Learning serves `k1`, `k2`, `v1`, `g1`, `r1` and the six-question N5 mixed practice set. Listening serves `l1`. Each service uses Node.js 24, `node:http` and its own SQLite database. The HTTP Gateway routes requests to both services. The browser grades attempts and uses saved snapshots for review and retry. [Local proxy settings](frontend/web/README.md#learning-api-for-k1)
 
 Other backend services and infrastructure remain at the skeleton stage. No deployment/container stack or executable CI/CD workflow is selected here.
 

@@ -280,6 +280,22 @@ test('HTTP, network and invalid success payloads remain distinct and retry calls
   assert.equal(fetch.mock.callCount(), 7);
 });
 
+test('Gateway connection and timeout errors keep their retryable messages', async t => {
+  const cases = [
+    { status: 502, code: 'UPSTREAM_UNAVAILABLE', message: 'Không thể kết nối tới Learning.' },
+    { status: 504, code: 'UPSTREAM_TIMEOUT', message: 'Listening phản hồi quá thời gian chờ.' },
+  ];
+  const fetch = t.mock.method(globalThis, 'fetch');
+  for (const { status, code, message } of cases) {
+    fetch.mock.mockImplementation(async () => json({ error: { code, message } }, status));
+    await assert.rejects(loadLesson('k1', new AbortController().signal),
+      error => isKind('http')(error) && error.message === message);
+  }
+  fetch.mock.mockImplementation(async () => json({ error: { code: 'UPSTREAM_TIMEOUT', message: 'Không khớp mã HTTP.' } }, 502));
+  await assert.rejects(loadLesson('k1', new AbortController().signal),
+    error => isKind('http')(error) && /HTTP 502/.test(error.message));
+});
+
 test('timeouts become a visible retryable connection error; navigation aborts are preserved', async t => {
   t.mock.method(AbortSignal, 'timeout', () => AbortSignal.abort(new DOMException('Timed out', 'TimeoutError')));
   t.mock.method(globalThis, 'fetch', async (_url, { signal }) => { signal.throwIfAborted(); });

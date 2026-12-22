@@ -199,6 +199,12 @@ async function requestLearningJson<T>(
       && body.error.code === 'PRACTICE_UNAVAILABLE' && text(body.error.message)) {
       throw new LearningApiError('http', body.error.message);
     }
+    const gatewayErrorCode = response.status === 502 ? 'UPSTREAM_UNAVAILABLE'
+      : response.status === 504 ? 'UPSTREAM_TIMEOUT' : undefined;
+    if (gatewayErrorCode && record(body) && record(body.error)
+      && body.error.code === gatewayErrorCode && text(body.error.message)) {
+      throw new LearningApiError('http', body.error.message);
+    }
     if (!response.ok) throw new LearningApiError('http', `API trả lỗi HTTP ${response.status}. Vui lòng thử lại.`);
     if (response.status !== 200 || !isJson) return invalid('cần phản hồi 200 với Content-Type application/json.');
     return parse(body);

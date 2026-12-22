@@ -5,7 +5,7 @@ Japanese Learning Platform is an online platform for Japanese learning, covering
 
 ## Run locally
 
-Use **Node.js 24.x** and npm. Run the Learning Service and the web frontend in two separate terminals, starting each from the repository root.
+Use **Node.js 24.x** and npm. Run each backend and the web frontend in a separate terminal, starting each from the repository root.
 
 ### 1. Start the Learning Service
 
@@ -16,9 +16,20 @@ npm run db:seed
 npm start
 ```
 
-The migration creates the SQLite database and the seed loads the four N5 lessons used by the app. The API listens on `http://127.0.0.1:3001` by default. Keep this terminal running while using the frontend. For database paths and other settings, see the [Learning Service README](backend/learning-service/README.md).
+This service uses `backend/learning-service/data/learning.sqlite` and listens on `http://127.0.0.1:3001` by default. On an existing Sprint 10 database, run `db:migrate` and `start`. The migration removes the old `l1` lesson and its linked questions in place. Use `db:seed` for a fresh database or to reload the sample content. [Learning Service README](backend/learning-service/README.md)
 
-### 2. Start the web frontend
+### 2. Start the Listening Service
+
+```sh
+cd backend/listening-service
+npm run db:migrate
+npm run db:seed
+npm start
+```
+
+This service uses `backend/listening-service/data/listening.sqlite` and listens on `http://127.0.0.1:3002` by default. Its seed loads **Ở quán cà phê** (`l1`) and the three listening questions. [Listening Service README](backend/listening-service/README.md)
+
+### 3. Start the web frontend
 
 ```sh
 cd frontend/web
@@ -26,11 +37,11 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite, usually `http://localhost:5173`. Vite proxies `/api/lessons` and `/api/practice` to the Learning Service. To verify both components, open **Kiểm tra → Luyện tổng hợp N5** and check that the six questions load.
+Open the URL printed by Vite, usually `http://localhost:5173`. Vite proxies `/api/lessons` and `/api/practice` to Learning, and `/api/listening` to Listening. Open **Thư viện → N5 → Nghe hiểu → Có bài luyện** to find `l1`. The frontend serves its audio from `/audio/n5/l1-cafe.wav`.
 
 ### Preview the production build
 
-With the Learning Service still running, run these commands in `frontend/web` and open the preview URL printed by Vite.
+With both services running, run these commands in `frontend/web` and open the preview URL printed by Vite.
 
 ```sh
 npm run build
@@ -61,7 +72,7 @@ The frontend is separated from the backend. The backend contains an API Gateway 
 Each service is intended to build, test, and deploy independently. Services must not access another service's database directly. The frontend uses API contracts and does not import backend internals.
 
 ## Current development phase
-The web frontend is a React, TypeScript, and Vite prototype. The Learning Service uses Node.js 24, `node:http`, and SQLite to serve the N5 catalog, four lessons (`k1`, `k2`, `v1`, `g1`), their practice questions, and the six-question N5 mixed practice set. The browser handles grading, saves question snapshots and results, and uses those snapshots for review and retry. See the [frontend README](frontend/web/README.md#learning-api-for-k1) for local proxy settings.
+The web frontend is a React, TypeScript, and Vite prototype. Learning serves `k1`, `k2`, `v1`, `g1`, `r1` and the six-question N5 mixed practice set. Listening serves `l1`. Each service uses Node.js 24, `node:http` and its own SQLite database. The browser grades attempts and uses saved snapshots for review and retry. [Local proxy settings](frontend/web/README.md#learning-api-for-k1)
 
 Other backend services and infrastructure remain at the skeleton stage. No deployment/container stack or executable CI/CD workflow is selected here.
 

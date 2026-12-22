@@ -1,5 +1,5 @@
-// Requires the Learning API, Vite dev/preview, and a headless Chrome/Brave CDP port.
-// Run: node tests/learning-k1.e2e.mjs (see README for the three local processes).
+// Requires the Learning and Listening APIs, Vite dev/preview, and a headless Chrome/Brave CDP port.
+// Run: node tests/learning-k1.e2e.mjs. Set LEGACY_LISTENING_RESULT_PATH to use a captured Sprint 10 result.
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 
@@ -55,17 +55,20 @@ class Connection {
     // injection; ignoreAbort simulates transports that still resolve after exit.
     const injection = `(() => {
       const original = window.fetch.bind(window);
-      const test = window.__learningTest = {rules: ${JSON.stringify(rules)}, calls: [], listCalls: []};
+      const test = window.__learningTest = {rules: ${JSON.stringify(rules)}, calls: [], listCalls: [], listeningListCalls: []};
       window.fetch = async (input, init) => {
         const { pathname: path, search } = new URL(String(input), location.href);
-        const match = /^\\/api\\/lessons\\/([^/]+)(\\/questions)?$/.exec(path);
-        const isList = path === '/api/lessons';
+        const match = /^\\/api\\/(listening\\/)?lessons\\/([^/]+)(\\/questions)?$/.exec(path);
+        const isLearningList = path === '/api/lessons';
+        const isListeningList = path === '/api/listening/lessons';
         const isMixed = path === '/api/practice/n5-mixed';
-        if (!isList && !isMixed && !match) return original(input, init);
-        const [, lessonId, questions] = match ?? [];
-        const resource = isList ? 'list' : isMixed ? 'mixed' : questions ? 'questions' : 'lesson';
+        if (!isLearningList && !isListeningList && !isMixed && !match) return original(input, init);
+        const [, listening, lessonId, questions] = match ?? [];
+        const resource = isLearningList ? 'list' : isListeningList ? 'listeningList' : isMixed ? 'mixed'
+          : listening ? questions ? 'listeningQuestions' : 'listeningLesson' : questions ? 'questions' : 'lesson';
         const rule = {...(test.rules[lessonId]?.[resource] ?? test.rules[resource])};
-        if (isList) test.listCalls.push(path + search);
+        if (isLearningList) test.listCalls.push(path + search);
+        else if (isListeningList) test.listeningListCalls.push(path + search);
         else test.calls.push({path, resource, lessonId});
         if (rule.delay) await new Promise(resolve => setTimeout(resolve, rule.delay));
         if (rule.network) throw new TypeError('Test connection failure');
@@ -110,13 +113,17 @@ await page.send('Runtime.enable');
 await page.send('Network.enable');
 await page.send('Network.setCacheDisabled', { cacheDisabled: true });
 // These content/interaction checks should not wait for an external font service.
-await page.send('Network.setBlockedURLs', { urls: ['*://fonts.googleapis.com/*', '*://fonts.gstatic.com/*'] });
+const blockedFonts = ['*://fonts.googleapis.com/*', '*://fonts.gstatic.com/*'];
+await page.send('Network.setBlockedURLs', { urls: blockedFonts });
 await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
 const observe = expression => page.evaluate(expression);
 const historyCount = () => observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')||'{}').quizResults?.length||0`);
 const calls = () => observe(`window.__learningTest.calls.reduce((sum, call) => ({...sum, [call.resource]: (sum[call.resource]||0)+1}), {})`);
 const readyQuiz = () => page.wait(`!!document.querySelector('.quiz-answer-options')`);
-const readyCatalog = () => page.wait(`!!document.querySelector('.library-page')&&window.__learningTest.listCalls.length>0&&!document.querySelector('.library-catalog-status')`);
+const readyCatalog = () => page.wait(`!!document.querySelector('.library-page') && window.__learningTest.listCalls.length>0
+  && window.__learningTest.listeningListCalls.length>0 && !document.querySelector('.library-catalog-status')`);
+const learningCatalogStatus = '.library-catalog-status[data-catalog="learning"]';
+const listeningCatalogStatus = '.library-catalog-status[data-catalog="listening"]';
 const practiceFilter = '.library-practice-filter input';
 const alert = () => page.wait(`!!document.querySelector('[role=alert]')`);
 const retryResource = (resource, id = 'k1') => page.click(`section[aria-label="${resource === 'lesson' ? 'bài học' : 'câu hỏi'} ${id}"] button`);
@@ -759,15 +766,15 @@ try {
       question.options.map((option, i) => `${'ABCD'[i]}. ${option}`));
     assert.equal(await checkedChoices(), 0);
   };
-  const submitQuestions = async (orderedQuestions, choices) => {
+  const submitQuestions = async (orderedQuestions, choices, activate = selector => page.click(selector)) => {
     assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), orderedQuestions.length);
     for (const [index, question] of orderedQuestions.entries()) {
       await checkBlankQuestion(question, index, orderedQuestions.length);
-      if (choices[index] !== null) await page.click(`.quiz-answer-options input[value="${choices[index]}"]`);
-      await page.click('.quiz-step-controls .primary');
+      if (choices[index] !== null) await activate(`.quiz-answer-options input[value="${choices[index]}"]`);
+      await activate('.quiz-step-controls .primary');
     }
     await page.wait(`!!document.querySelector('dialog[open]')`);
-    await page.click('dialog .modal-actions .primary');
+    await activate('dialog .modal-actions .primary');
     await page.wait(`!!document.querySelector('.quiz-result-score')`);
   };
   const readK2Results = () => observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.filter(item=>item.lessonId==='k2')`);
@@ -870,10 +877,12 @@ try {
   await readyCatalog();
   await selectLibraryFilter('level', 'N5');
   await togglePractice(true);
+  await readyCatalog();
   assert.equal(await observe(`new URLSearchParams(location.search).get('level')`), 'N5');
   assert.deepEqual(await libraryTitles(), n5PracticeTitles);
   assert.equal(await observe(`document.querySelectorAll('.library-grid .lesson-practice-label').length`), n5PracticeTitles.length);
   assert.deepEqual(await observe(`[...new Set(window.__learningTest.listCalls)]`), ['/api/lessons?level=N5']);
+  assert.deepEqual(await observe(`[...new Set(window.__learningTest.listeningListCalls)]`), ['/api/listening/lessons?level=N5']);
   await selectLibraryFilter('skill', 'Từ vựng');
   await selectLibraryFilter('topic', 'Đồ ăn');
   await selectLibraryFilter('status', 'Chưa học');
@@ -938,23 +947,25 @@ try {
   await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 780, deviceScaleFactor: 1, mobile: false });
   await page.go('/library?level=N5&practice=1',
     { list: { delay: 600, status: 503, raw: 'Unavailable', contentType: 'text/plain' } });
-  await page.wait(`!!document.querySelector('.library-catalog-status [role=status]')`);
-  await alert();
-  assert.match(await observe(`document.querySelector('.library-catalog-status [role=alert]').textContent`), /HTTP 503/);
+  await page.wait(`!!document.querySelector('${learningCatalogStatus} [role=status]')`);
+  await page.wait(`!!document.querySelector('${learningCatalogStatus} [role=alert]') && !document.querySelector('${listeningCatalogStatus}')`);
+  assert.match(await observe(`document.querySelector('${learningCatalogStatus} [role=alert]').textContent`), /HTTP 503/);
   assert.deepEqual(await libraryTitles(), ['Ở quán cà phê']);
   const selectedFilters = await observe('location.search');
   const failedListCalls = await observe('window.__learningTest.listCalls.length');
+  const successfulListeningListCalls = await observe('window.__learningTest.listeningListCalls.length');
   await observe(`window.__learningTest.rules={list:{delay:500}}`);
-  await page.click('.library-catalog-status button');
-  await page.wait(`!!document.querySelector('.library-catalog-status [role=status]')`);
+  await page.click(`${learningCatalogStatus} button`);
+  await page.wait(`!!document.querySelector('${learningCatalogStatus} [role=status]')`);
   await readyCatalog();
   assert.equal(await observe('window.__learningTest.listCalls.length'), failedListCalls + 1);
+  assert.equal(await observe('window.__learningTest.listeningListCalls.length'), successfulListeningListCalls);
   assert.equal(await observe('location.search'), selectedFilters);
   assert.deepEqual(await libraryTitles(), n5PracticeTitles);
   assert.ok(await observe('document.documentElement.scrollWidth<=innerWidth'));
   assert.equal(await observe(`document.querySelector('${practiceFilter}').checked`), true);
   await page.screenshot('library-filter-320');
-  passed('catalog error leaves samples visible and retry keeps the selected filters on a 320px viewport');
+  passed('a Learning catalog failure leaves the Listening catalog visible and retry keeps the selected filters at 320px');
 
   const mixedFixture = async name => JSON.parse(await readFile(new URL(`../../../shared/api-contracts/practice-n5-mixed/${name}.json`, import.meta.url), 'utf8'));
   const mixedQuestions = await mixedFixture('questions');
@@ -1047,7 +1058,7 @@ try {
   assert.deepEqual(await readBreakdown(skillsSection), expectedSkills);
   assert.ok(await observe(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`));
   const pressKey = async (key, virtualKey) => {
-    const params = { key, code: key, windowsVirtualKeyCode: virtualKey };
+    const params = { key, code: key === ' ' ? 'Space' : key, windowsVirtualKeyCode: virtualKey };
     await page.send('Input.dispatchKeyEvent', { ...params, type: 'keyDown', ...(key === 'Enter' ? { text: '\r' } : {}) });
     await page.send('Input.dispatchKeyEvent', { ...params, type: 'keyUp' });
   };
@@ -1116,6 +1127,7 @@ try {
       result.questions.map(question => `Giải thích: ${question.explanation}`));
     assert.deepEqual(await calls(), {});
     assert.equal(await observe('window.__learningTest.listCalls.length'), 0);
+    assert.equal(await observe('window.__learningTest.listeningListCalls.length'), 0);
   };
   await page.go(mixedPath, mixedOffline);
   await alert();
@@ -1511,6 +1523,293 @@ try {
   }
   assert.equal(await historyCount(), beforeReading + 2);
   passed('reloaded Progress opens both saved r1 passages, explanations and scores, and both full replays work offline');
+
+  const listeningFixture = async name => JSON.parse(await readFile(new URL(`../../../shared/api-contracts/listening-l1/${name}.json`, import.meta.url), 'utf8'));
+  const [listeningLesson, listeningQuestions] = await Promise.all([listeningFixture('lesson'), listeningFixture('questions')]);
+  const { audioPath, transcript } = listeningLesson.listening;
+  const listeningQuizPath = '/quiz?lessonId=l1';
+  const listeningListPath = '/api/listening/lessons?level=N5';
+  const listeningDetailPath = '/api/listening/lessons/l1';
+  const listeningQuestionsPath = `${listeningDetailPath}/questions`;
+  const attemptedApiPaths = () => observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`);
+  const listeningOffline = {
+    listeningList: { network: true }, listeningLesson: { network: true }, listeningQuestions: { network: true },
+  };
+  const savedListeningOffline = { ...learningOffline, ...listeningOffline };
+  const listeningChoices = [0, 0, null];
+  const legacyListeningResultPath = process.env.LEGACY_LISTENING_RESULT_PATH;
+  // Mirror the Sprint 10 saved shape without using the current grading implementation.
+  const legacyListeningResult = legacyListeningResultPath ? JSON.parse(await readFile(legacyListeningResultPath, 'utf8')) : {
+    id: 'l1-before-listening-service', type: 'lesson', level: listeningLesson.level, lessonId: listeningLesson.id,
+    lessonTitle: listeningLesson.title, listening: listeningLesson.listening,
+    startedAt: '2026-12-20T03:00:00.000Z', submittedAt: '2026-12-20T03:01:00.000Z',
+    questions: listeningQuestions, questionIds: listeningQuestions.map(question => question.id),
+    answers: listeningQuestions.map((question, index) => ({ questionId: question.id, selectedOption: listeningChoices[index] })),
+    correctCount: 1, totalCount: 3,
+  };
+  assert.deepEqual([legacyListeningResult.type, legacyListeningResult.lessonId, legacyListeningResult.correctCount, legacyListeningResult.totalCount],
+    ['lesson', 'l1', 1, 3]);
+  assert.deepEqual(legacyListeningResult.listening, listeningLesson.listening);
+  assert.deepEqual(legacyListeningResult.questions, listeningQuestions);
+  assert.deepEqual(legacyListeningResult.answers.map(answer => answer.selectedOption), listeningChoices);
+  await observe(`(() => {
+    const key = 'kotoba-prototype-v1';
+    const prefs = JSON.parse(localStorage.getItem(key));
+    prefs.quizResults.push(${JSON.stringify(legacyListeningResult)});
+    localStorage.setItem(key, JSON.stringify(prefs));
+  })()`);
+  const audio = `document.querySelector('.listening-player audio')`;
+  const listeningControl = name => `[...document.querySelectorAll('.listening-player button')]
+    .find(button => (button.getAttribute('aria-label') ?? button.textContent.trim()) === ${JSON.stringify(name)})`;
+  const readyListeningAudio = async () => {
+    await page.wait(`${audio}?.readyState >= 1 && Number.isFinite(${audio}.duration) && ${audio}.duration > 2`);
+    assert.deepEqual(await observe(`(() => {
+      const source = new URL(${audio}.currentSrc);
+      return [source.origin === location.origin, source.pathname];
+    })()`), [true, audioPath]);
+  };
+  const activateAudio = async name => {
+    await page.wait(`!!(${listeningControl(name)}) && !(${listeningControl(name)}).disabled`);
+    await observe(`(${listeningControl(name)}).focus()`);
+    await pressKey('Enter', 13);
+  };
+  const checkTranscript = async () => {
+    assert.deepEqual(await observe(`[...document.querySelectorAll('.listening-transcript > div')].map(line => ({
+      speaker: line.querySelector('dt[lang=ja]').textContent, text: line.querySelector('dd[lang=ja]').textContent,
+    }))`), transcript);
+  };
+  const checkNoTranscript = async () => {
+    assert.equal(await observe(`!!document.querySelector('.listening-transcript')`), false);
+  };
+
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await page.go('/library');
+  await readyCatalog();
+  await selectLibraryFilter('level', 'N5');
+  await selectLibraryFilter('skill', listeningLesson.skill);
+  await togglePractice(true);
+  await readyCatalog();
+  assert.deepEqual(await libraryTitles(), [listeningLesson.title]);
+  assert.equal(await observe(`document.querySelector('.lesson-practice-label').textContent`), 'Có bài luyện');
+  assert.deepEqual(await observe(`fetch('${listeningListPath}').then(response=>response.json()).then(rows=>rows
+    .filter(row=>row.id==='l1').map(({id,skill,questionCount})=>({id,skill,questionCount})))`),
+    [{ id: 'l1', skill: 'Nghe hiểu', questionCount: 3 }]);
+  await openLesson(listeningLesson.title);
+  await page.wait(`location.pathname==='/learn/l1' && !!(${audio})`);
+  assert.deepEqual(await attemptedApiPaths(), [listeningDetailPath]);
+  await readyListeningAudio();
+  const disclosure = '.listening-transcript-disclosure';
+  assert.equal(await observe(`document.querySelector('${disclosure}').open`), false);
+  await observe(`document.querySelector('${disclosure} > summary').focus()`);
+  await pressKey('Enter', 13);
+  assert.equal(await observe(`document.querySelector('${disclosure}').open`), true);
+  await checkTranscript();
+  await activateAudio('Phát');
+  await page.wait(`!${audio}.paused && ${audio}.currentTime > 1.1`);
+  await activateAudio('Tạm dừng');
+  await page.wait(`${audio}.paused`);
+  const pausedTime = await observe(`${audio}.currentTime`);
+  await pause(250);
+  assert.equal(await observe(`${audio}.currentTime`), pausedTime);
+  assert.ok(await observe(`(() => {
+    const progress = document.querySelector('.listening-player-progress');
+    const time = document.querySelector('.listening-player-time').textContent;
+    return Math.abs(progress.value - ${audio}.currentTime) < 0.1 && progress.max === ${audio}.duration
+      && !time.startsWith('0:00');
+  })()`));
+  await activateAudio('Nghe lại');
+  await page.wait(`!${audio}.paused && ${audio}.currentTime < ${pausedTime - 0.4}`);
+  await activateAudio('Tạm dừng');
+  await page.screenshot('l1-lesson-desktop');
+  await page.click('.practice-callout button');
+  await readyQuiz();
+  assert.equal(await observe('location.pathname+location.search'), listeningQuizPath);
+  await readyListeningAudio();
+  await checkNoTranscript();
+  assert.deepEqual(await attemptedApiPaths(), [listeningDetailPath, listeningQuestionsPath]);
+  assert.deepEqual(await observe(`fetch('${listeningDetailPath}').then(response=>response.json())`), listeningLesson);
+  assert.deepEqual(await observe(`fetch('${listeningQuestionsPath}').then(response=>response.json())`), listeningQuestions);
+  const [learningList, oldLessonStatus, oldQuestionsStatus] = await Promise.all([
+    fetch(`${base}/api/lessons?level=N5`).then(response => response.json()),
+    fetch(`${base}/api/lessons/l1`).then(response => response.status),
+    fetch(`${base}/api/lessons/l1/questions`).then(response => response.status),
+  ]);
+  assert.equal(learningList.some(lesson => lesson.id === 'l1'), false);
+  assert.deepEqual([oldLessonStatus, oldQuestionsStatus], [404, 404]);
+  passed('the N5 listening filter shows l1 once from the Listening Service, retired Learning routes return 404, and lesson audio plays, pauses and restarts');
+
+  const { detail, examples, listening, ...listeningMetadata } = listeningLesson;
+  const staleLearningL1 = { ...listeningMetadata, title: 'Bài nghe từ danh sách Learning cũ', questionCount: 2 };
+  const combinedCatalog = '/library?level=N5&practice=1';
+  await page.go(combinedCatalog, { ...listeningOffline, list: { append: staleLearningL1 } });
+  const readyLearningWhileListeningFails = () => page.wait(`!!document.querySelector('${listeningCatalogStatus} [role=alert]')
+    && !document.querySelector('${learningCatalogStatus}') && !!document.querySelector('.library-grid .lesson-card')`);
+  await readyLearningWhileListeningFails();
+  assert.match(await observe(`document.querySelector('${listeningCatalogStatus} [role=alert] p').textContent`), /Không thể kết nối/);
+  assert.deepEqual(await libraryTitles(), n5PracticeTitles.filter(title => title !== listeningLesson.title));
+  await openLesson(k2Lesson.title);
+  await page.wait(`location.pathname==='/learn/k2' && !!document.querySelector('.detail-panel')`);
+  assert.deepEqual(await attemptedApiPaths(), ['/api/lessons/k2']);
+  await page.click('.back-link');
+  await readyLearningWhileListeningFails();
+  const failedListeningListCalls = await observe('window.__learningTest.listeningListCalls.length');
+  const successfulLearningListCalls = await observe('window.__learningTest.listCalls.length');
+  await observe('delete window.__learningTest.rules.listeningList');
+  await page.click(`${listeningCatalogStatus} button`);
+  await readyCatalog();
+  assert.equal(await observe('window.__learningTest.listeningListCalls.length'), failedListeningListCalls + 1);
+  assert.equal(await observe('window.__learningTest.listCalls.length'), successfulLearningListCalls);
+  assert.equal(await observe('location.pathname+location.search'), combinedCatalog);
+  assert.deepEqual(await libraryTitles(), n5PracticeTitles);
+  passed('a Listening catalog outage preserves Learning lessons and one catalog retry restores the Listening-owned l1');
+
+  await page.go('/learn/l1', listeningOffline);
+  await page.wait(`!!document.querySelector('section[aria-label="bài học l1"] [role=alert]')`);
+  assert.match(await observe(`document.querySelector('section[aria-label="bài học l1"] [role=alert] p').textContent`), /Không thể kết nối/);
+  assert.equal(await observe(`!!(${audio})`), false);
+  assert.deepEqual(await attemptedApiPaths(), [listeningDetailPath]);
+  const failedListeningDetail = await calls();
+  await observe('delete window.__learningTest.rules.listeningLesson');
+  await retryResource('lesson', 'l1');
+  await readyListeningAudio();
+  assert.deepEqual(await calls(), { listeningLesson: failedListeningDetail.listeningLesson + 1 });
+
+  await page.go(listeningQuizPath, { listeningQuestions: { network: true } });
+  await page.wait(`!!document.querySelector('section[aria-label="câu hỏi l1"] [role=alert]')
+    && !document.querySelector('section[aria-label="bài học l1"] [role=status]')`);
+  assert.match(await observe(`document.querySelector('section[aria-label="câu hỏi l1"] [role=alert] p').textContent`), /Không thể kết nối/);
+  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  assert.deepEqual(await attemptedApiPaths(), [listeningDetailPath, listeningQuestionsPath]);
+  const failedListeningQuiz = await calls();
+  await observe('delete window.__learningTest.rules.listeningQuestions');
+  await retryResource('questions', 'l1');
+  await readyQuiz();
+  await readyListeningAudio();
+  assert.deepEqual(await calls(), { ...failedListeningQuiz, listeningQuestions: failedListeningQuiz.listeningQuestions + 1 });
+  passed('direct l1 lesson and quiz reuse the existing errors and retry only the affected Listening API endpoint');
+
+  await page.send('Network.setBlockedURLs', { urls: [...blockedFonts, `*${audioPath}*`] });
+  try {
+    await page.go('/learn/l1');
+    await page.wait(`!!document.querySelector('.listening-player [role=alert]') && !!(${listeningControl('Thử lại')})`);
+    assert.ok(await observe(`!!${audio}.error`));
+  } finally {
+    await page.send('Network.setBlockedURLs', { urls: blockedFonts });
+  }
+  await activateAudio('Thử lại');
+  await readyListeningAudio();
+  await activateAudio('Phát');
+  await page.wait(`!${audio}.paused && ${audio}.currentTime > 0.25`);
+  assert.equal(await observe(`!!document.querySelector('.listening-player [role=alert]')`), false);
+  passed('direct l1 lesson reports a blocked WAV and Thử lại reloads the restored recording');
+
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 780, deviceScaleFactor: 1, mobile: false });
+  const beforeListening = await historyCount();
+  await page.go(listeningQuizPath);
+  await readyQuiz();
+  await readyListeningAudio();
+  assert.deepEqual(await attemptedApiPaths(), [listeningDetailPath, listeningQuestionsPath]);
+  assert.ok(await observe(`(() => {
+    const bounds = document.querySelector('.listening-player').getBoundingClientRect();
+    return innerWidth === 320 && document.documentElement.scrollWidth <= innerWidth
+      && bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth;
+  })()`));
+  await checkNoTranscript();
+  await activateAudio('Phát');
+  await page.wait(`!${audio}.paused && ${audio}.currentTime > 0.6`);
+  await pressKey('Tab', 9);
+  assert.equal(await observe(`document.activeElement === (${listeningControl('Nghe lại')})`), true);
+  assert.equal(await mobileLinkIsFocused('.listening-player button'), true);
+  await pressKey('Enter', 13);
+  await page.wait(`!${audio}.paused && ${audio}.currentTime < 0.4`);
+  await activateAudio('Tạm dừng');
+  await page.screenshot('l1-quiz-320');
+  const keyboardQuizControl = async selector => {
+    await observe(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+    if (selector.startsWith('.quiz-answer-options')) await pressKey(' ', 32);
+    else await pressKey('Enter', 13);
+  };
+  await submitQuestions(listeningQuestions, listeningChoices, keyboardQuizControl);
+  assert.equal(await scoreText(), '1/3 câu đúng');
+  assert.equal(await rateText(), '33%');
+  const listeningStates = ['correct', 'incorrect', 'skipped'];
+  assert.deepEqual(await answerStates(), listeningStates);
+  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-choices > div:last-child dd')].map(answer => answer.textContent)`),
+    listeningQuestions.map(({ options, answer }) => `${'ABCD'[answer]}. ${options[answer]}`));
+  await checkTranscript();
+  const listeningOriginal = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
+  assert.equal(listeningOriginal.lessonId, 'l1');
+  assert.deepEqual(listeningOriginal.answers.map(answer => answer.selectedOption), listeningChoices);
+  assert.deepEqual(listeningOriginal.questions, listeningQuestions);
+  assert.deepEqual(listeningOriginal.listening, listeningLesson.listening);
+  passed('the direct l1 quiz keeps the transcript hidden, plays with keyboard controls at 320px, and A/A/blank scores 1/3 with review');
+
+  await page.go('/progress', savedListeningOffline);
+  await page.click(historyDetailsLink(listeningOriginal.id));
+  await checkSavedReview(listeningOriginal, `Luyện bài: ${listeningLesson.title}`);
+  await page.click(missedAction);
+  await readyQuiz();
+  assert.equal(await observe('location.pathname+location.search'), missedPath(listeningOriginal.id));
+  await readyListeningAudio();
+  await checkNoTranscript();
+  const listeningMissed = listeningQuestions.slice(1);
+  await submitQuestions(listeningMissed, listeningMissed.map(question => question.answer));
+  assert.equal(await scoreText(), '2/2 câu đúng');
+  assert.equal(await rateText(), '100%');
+  assert.deepEqual(await answerStates(), ['correct', 'correct']);
+  const listeningRetry = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
+  assert.equal(listeningRetry.missedRetryOf, listeningOriginal.id);
+  assert.deepEqual(listeningRetry.listening, listeningOriginal.listening);
+  assert.deepEqual(listeningRetry.questions, listeningMissed);
+  assert.equal(await historyCount(), beforeListening + 2);
+  passed('l1 missed retry opens the two saved questions in order with blank choices and independently scores 2/2');
+
+  await page.go('/progress', savedListeningOffline);
+  await observe(`document.documentElement.dataset.learningLeaving='yes'`);
+  await page.send('Page.reload', { ignoreCache: true });
+  await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving
+    && !!document.querySelector('${historyRowFor(listeningRetry.id)}')`);
+  for (const [result, title, rate] of [
+    [listeningRetry, `Luyện lại câu sai và bỏ qua · ${listeningLesson.title}`, '100%'],
+    [listeningOriginal, `Luyện bài: ${listeningLesson.title}`, '33%'],
+    [legacyListeningResult, `Luyện bài: ${listeningLesson.title}`, '33%'],
+  ]) {
+    const row = historyRowFor(result.id);
+    assert.equal(await observe(`document.querySelectorAll('${row}').length`), 1);
+    assert.equal(await observe(`document.querySelector('${row} .score-tag').textContent`), rate);
+    await page.click(historyDetailsLink(result.id));
+    await checkSavedReview(result, title);
+    await checkTranscript();
+    await readyListeningAudio();
+    await activateAudio('Phát');
+    await page.wait(`!${audio}.paused && ${audio}.currentTime > 0.25`);
+    await clickResultButton('Làm lại');
+    await readyQuiz();
+    await readyListeningAudio();
+    await checkNoTranscript();
+    for (const [index, question] of result.questions.entries()) {
+      await checkBlankQuestion(question, index, result.questions.length);
+      if (index < result.questions.length - 1) await page.click('.quiz-step-controls .primary');
+    }
+    assert.deepEqual(await calls(), {});
+    assert.equal(await observe('window.__learningTest.listCalls.length'), 0);
+    await page.go('/progress', savedListeningOffline);
+  }
+  await page.click(historyDetailsLink(legacyListeningResult.id));
+  await checkSavedReview(legacyListeningResult, `Luyện bài: ${listeningLesson.title}`);
+  await page.click(missedAction);
+  await readyQuiz();
+  await readyListeningAudio();
+  await checkNoTranscript();
+  assert.equal(await observe('location.pathname+location.search'), missedPath(legacyListeningResult.id));
+  for (const [index, question] of listeningMissed.entries()) {
+    await checkBlankQuestion(question, index, listeningMissed.length);
+    if (index < listeningMissed.length - 1) await page.click('.quiz-step-controls .primary');
+  }
+  assert.deepEqual(await calls(), {});
+  assert.equal(await historyCount(), beforeListening + 2);
+  const legacySource = legacyListeningResultPath ? 'a result captured before the move' : 'a Sprint 10-format fixture';
+  passed(`after reloading Progress, l1 attempts from Listening and ${legacySource} reopen, replay and retry from snapshots with both APIs offline`);
 
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await page.go('/mock');

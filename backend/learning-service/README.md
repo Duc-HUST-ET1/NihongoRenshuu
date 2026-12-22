@@ -19,7 +19,7 @@ Backend đọc nội dung cho năm bài N5 **日 — Mặt trời, ngày (`k1`)*
 | `GET /api/lessons/r1/questions` | `200`, mảng ba câu trực tiếp |
 | `GET /api/practice/n5-mixed` | `200`, mảng sáu câu N5 theo thứ tự cố định |
 
-Contract và JSON mẫu cho [danh sách N5](../../shared/api-contracts/learning-list/README.md), [`k1`](../../shared/api-contracts/learning-k1/README.md), [`k2`](../../shared/api-contracts/learning-k2/README.md), [`v1`](../../shared/api-contracts/learning-v1/README.md), [`g1`](../../shared/api-contracts/learning-g1/README.md) và [`r1`](../../shared/api-contracts/learning-r1/README.md).
+Contract và JSON mẫu cho [danh sách N5](../../shared/api-contracts/learning-list/README.md), [`k1`](../../shared/api-contracts/learning-k1/README.md), [`k2`](../../shared/api-contracts/learning-k2/README.md), [`v1`](../../shared/api-contracts/learning-v1/README.md), [`g1`](../../shared/api-contracts/learning-g1/README.md) và [`r1`](../../shared/api-contracts/learning-r1/README.md). Bài [`l1`](../../shared/api-contracts/listening-l1/README.md) do [Listening Service](../listening-service/README.md) cung cấp.
 
 Seed nạp bài học và câu luyện từ các tệp JSON trong `seeds/`. Màn bài học và lượt luyện mới đọc API. Tạo lượt luyện, chấm điểm, bản chụp, làm lại kết quả đã lưu và lịch sử tiếp tục ở trình duyệt. Cấu hình proxy local và kiểm thử nằm trong [README frontend](../../frontend/web/README.md).
 
@@ -69,11 +69,11 @@ Biến môi trường:
 
 ## Schema, migration và seed
 
-Schema được tạo bởi [001_learning_content.sql](./migrations/001_learning_content.sql). Migration [002_lesson_passage.sql](./migrations/002_lesson_passage.sql) thêm cột `passage` tùy chọn cho bài có đoạn đọc. Lệnh `npm run db:seed` nạp [k1.json](./seeds/k1.json), [k2.json](./seeds/k2.json), [v1.json](./seeds/v1.json), [g1.json](./seeds/g1.json) và [r1.json](./seeds/r1.json).
+Schema được tạo bởi migration `001`. Migration `002` thêm cột `passage`. Migration `003` được giữ trong lịch sử để nhận diện schema Sprint 10. Migration `004` xóa riêng bài `l1` và các câu gắn với bài khỏi SQLite Learning, kể cả trên DB đã chạy Sprint 10. Chạy `npm run db:migrate` với cùng `LEARNING_DB_PATH` để giữ nguyên các bài khác. Sau migration, hai route Learning chi tiết cũ của `l1` trả `404 LESSON_NOT_FOUND`. [Migration chuyển `l1`](./migrations/004_move_l1_to_listening.sql)
 
 | Bảng | Cột |
 | --- | --- |
-| `lessons` | `id` PK, `title`, `skill`, `level`, `topic`, `japanese`, `reading`, `meaning`, `detail`, `examples_json`, `passage` |
+| `lessons` | `id` PK, `title`, `skill`, `level`, `topic`, `japanese`, `reading`, `meaning`, `detail`, `examples_json`, `passage`, `listening_json` |
 | `questions` | `id` PK, `lesson_id` FK → `lessons.id`, `position`, `prompt`, `options_json`, `answer`, `explanation` |
 | `schema_migrations` | `version` PK, `applied_at` |
 
@@ -81,7 +81,7 @@ Schema được tạo bởi [001_learning_content.sql](./migrations/001_learning
 - `position` là số nguyên dương. Truy vấn câu luôn dùng `ORDER BY position ASC`.
 - `examples_json` và `options_json` giữ nguyên thứ tự mảng. Lựa chọn phải là các chuỗi không rỗng; `answer` là số nguyên bắt đầu từ 0 và nhỏ hơn số lựa chọn. SQLite kiểm tra cả khi ghi trực tiếp vào bảng.
 - Metadata `level`, `skill`, `topic` của câu được join từ `lessons`; API trả `lesson_id` dưới tên `lessonId` và không trả `position` hay chuỗi JSON nội bộ.
-- Migration có version và chạy trong transaction. Seed xác thực dữ liệu trước khi upsert theo ID trong cùng một transaction. Với DB cũ, chạy `npm run db:migrate` rồi `npm run db:seed` để thêm đoạn đọc và ba câu của `r1`. Mỗi ID bài và ID câu có một bản ghi sau khi chạy lại seed.
+- Migration có version và chạy trong transaction. Seed xác thực dữ liệu trước khi upsert theo ID trong cùng một transaction. Với DB cũ, chạy `npm run db:migrate` rồi `npm run db:seed` để nạp các bài và câu luyện hiện có trong thư mục `seeds/`. Mỗi ID bài và ID câu có một bản ghi sau khi chạy lại seed.
 
 | Thứ tự | ID câu | `answer` | Đáp án đúng |
 | --- | --- | --- | --- |

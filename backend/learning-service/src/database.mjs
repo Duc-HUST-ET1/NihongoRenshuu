@@ -157,7 +157,8 @@ export function seedDatabase(db, seed) {
       options_json = excluded.options_json, answer = excluded.answer, explanation = excluded.explanation`);
   return transaction(db, () => seeds.map(({ lesson, questions }) => {
     saveLesson.run(lesson.id, lesson.title, lesson.skill, lesson.level, lesson.topic,
-      lesson.japanese, lesson.reading, lesson.meaning, lesson.detail, JSON.stringify(lesson.examples), lesson.passage ?? null);
+      lesson.japanese, lesson.reading, lesson.meaning, lesson.detail, JSON.stringify(lesson.examples),
+      lesson.passage ?? null);
     questions.forEach((question, index) => {
       saveQuestion.run(question.id, question.lessonId, index + 1, question.prompt,
         JSON.stringify(question.options), question.answer, question.explanation);

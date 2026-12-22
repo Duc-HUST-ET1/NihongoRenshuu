@@ -1,0 +1,35 @@
+[
+  {
+    "id": "l1-audio-order",
+    "lessonId": "l1",
+    "prompt": "Khách gọi món gì?",
+    "options": ["Một cà phê", "Một cốc trà", "Một chai nước", "Một chiếc bánh"],
+    "answer": 0,
+    "explanation": "「コーヒーを一つお願いします」 là lời gọi một cà phê.",
+    "level": "N5",
+    "skill": "Nghe hiểu",
+    "topic": "Đời sống"
+  },
+  {
+    "id": "l1-audio-place",
+    "lessonId": "l1",
+    "prompt": "Khách sẽ uống ở đâu?",
+    "options": ["Ở nhà", "Tại quán", "Ở công viên", "Trên tàu"],
+    "answer": 1,
+    "explanation": "「ここで飲みます」 nghĩa là uống ở đây, tức tại quán.",
+    "level": "N5",
+    "skill": "Nghe hiểu",
+    "topic": "Đời sống"
+  },
+  {
+    "id": "l1-audio-price",
+    "lessonId": "l1",
+    "prompt": "Khách cần trả bao nhiêu?",
+    "options": ["100 yên", "200 yên", "300 yên", "500 yên"],
+    "answer": 2,
+    "explanation": "Nhân viên nói 「３００円です」.",
+    "level": "N5",
+    "skill": "Nghe hiểu",
+    "topic": "Đời sống"
+  }
+]

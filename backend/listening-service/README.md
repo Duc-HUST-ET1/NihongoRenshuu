@@ -1,16 +1,36 @@
 # Listening Service
 
-## Purpose and responsibilities
-Owns listening practice content and the service behavior needed to deliver listening activities.
+Listening Service serves the N5 listening catalog, lesson content, and ordered practice questions for **Ở quán cà phê (`l1`)**. It uses Node.js 24, `node:http`, and `node:sqlite`.
 
-## Planned modules
-The initial source layout includes `modules`, `domain`, `application`, `infrastructure`, and `interfaces`; specific modules remain to be defined.
+## Run locally
+
+Run from the repository root in a terminal dedicated to Listening Service.
+
+```sh
+cd backend/listening-service
+npm run db:migrate
+npm run db:seed
+npm start
+```
+
+The service defaults to `127.0.0.1:3002`. `HOST` and `PORT` configure the address. `LISTENING_DB_PATH` configures the SQLite file and defaults to `backend/listening-service/data/listening.sqlite`. Use a distinct SQLite file for each service. Vite uses `LISTENING_API_TARGET` for its dev and preview proxy if the Listening Service address changes.
 
 ## API boundary
-Publishes listening operations through explicit service APIs and shared contracts.
+| Method | Route | Response |
+| --- | --- | --- |
+| GET | `/api/listening/lessons?level=N5` | Lesson summaries with SQLite-backed `questionCount` |
+| GET | `/api/listening/lessons/l1` | Lesson metadata, audio path and transcript |
+| GET | `/api/listening/lessons/l1/questions` | Three questions in seed order |
+
+The browser loads `/audio/n5/l1-cafe.wav` from Vite's public assets on the same origin. [Listening API contract](../../shared/api-contracts/listening-l1/README.md)
 
 ## Data ownership
-Owns its listening data and business rules. Other services must not access its database directly.
+The versioned migration creates the listening schema. The seed upserts the `l1` lesson and its three question IDs in one transaction. A second seed run retains one lesson and three questions. [Migration](migrations/001_listening_content.sql) · [Seed](seeds/l1.json)
 
-## Testing responsibility
-Owns tests for listening behavior, interfaces, and service boundaries.
+## Tests
+
+```sh
+npm test
+```
+
+Tests exercise repeat migrations and seeding, SQLite-backed HTTP responses, question order, error payloads, and seed validation with isolated databases.

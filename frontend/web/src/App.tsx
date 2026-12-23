@@ -19,7 +19,7 @@ import { LearningResourceStatus, useLearningResource } from './LearningResource'
 import { AuthAccount, AuthPage } from './AuthPage';
 import { useAuthSession, type AuthSession } from './useAuthSession';
 import { AccountAttempt, AccountProgress, AccountResultPage, RequireProgressAccount } from './AccountProgress';
-import { accountAttemptPath, saveProgressAttempt } from './progressApi';
+import { accountAttemptPath, isAccountQuizAttempt, saveProgressAttempt } from './progressApi';
 import './styles/dashboard.css';
 
 type Prefs={level:string;goal:number;furigana:boolean;name:string;onboarded:boolean;review:string[];learned:string[];history:number[];quizResults:QuizResult[];language:string;notifyDaily:boolean;notifyResults:boolean};
@@ -44,7 +44,7 @@ export default function App(){const [prefs,setPrefs]=useState<Prefs>(getPrefs);c
   return saved.result;
  };
  const prepareQuizSubmission:PrepareQuizSubmission=(result)=>{
-  if(result.type==='lesson'&&result.lessonId==='k1'&&result.level==='N5'){
+  if(isAccountQuizAttempt(result)){
    const {session,pending,retrySession}=currentAuth.current;
    if(pending||session.status==='checking')throw new QuizSessionUnavailable('Đang kiểm tra phiên đăng nhập. Hãy thử nộp lại sau khi kiểm tra xong.');
    if(session.status==='error'){
@@ -413,8 +413,7 @@ function QuizSession({prefs,lessonId,lesson,lessonQuestions=[],preset,onComplete
  const [attempt,setAttempt]=useState<QuizAttempt|null>(()=>{
   if(preset)return createQuizAttempt(preset.questions,preset.scope);
   return lesson&&lessonQuestions.length?createQuizAttempt(lessonQuestions,{
-   type:'lesson',lessonId:lesson.id,level:lesson.level,
-   ...(lesson.passage||lesson.listening?{lessonTitle:lesson.title}:{}),
+   type:'lesson',lessonId:lesson.id,level:lesson.level,lessonTitle:lesson.title,
    ...(lesson.passage?{passage:lesson.passage}:{}),
    ...(lesson.listening?{listening:lesson.listening}:{}),
   }):null;
@@ -470,7 +469,7 @@ function QuizSession({prefs,lessonId,lesson,lessonQuestions=[],preset,onComplete
    const reason=error instanceof Error?error.message:'Vui lòng thử lại.';
    if(draft.current){
     setSaveError({message:`Chưa lưu được kết quả vào tài khoản. ${reason}`,retry:true});
-   }else if(attempt.type==='lesson'&&attempt.lessonId==='k1'&&error instanceof QuizSessionUnavailable){
+   }else if(isAccountQuizAttempt(attempt)&&error instanceof QuizSessionUnavailable){
     setSaveError({message:`Chưa lưu được kết quả. ${reason}`,retry:true});
    }else{
     setSaveError({message:'Chưa lưu được kết quả trên thiết bị này. Lựa chọn của bạn vẫn còn trong lượt luyện. Hãy thử nộp lại.',retry:false});

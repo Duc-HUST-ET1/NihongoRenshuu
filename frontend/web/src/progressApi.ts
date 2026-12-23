@@ -1,4 +1,5 @@
-import { LearningApiError } from './learningApi.ts';
+import { isApiLessonId, LearningApiError } from './learningApi.ts';
+import { isListeningMaterial } from './listening.ts';
 import { quizReview, type QuizResult } from './quiz.ts';
 
 const attemptsPath = '/api/progress/attempts';
@@ -6,6 +7,11 @@ const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export const accountAttemptPath = (id: string) => `/progress/attempts/${encodeURIComponent(id)}`;
+
+export function isAccountQuizAttempt(attempt: { type?: unknown; level?: unknown; lessonId?: unknown }) {
+  return attempt.type === 'lesson' && attempt.level === 'N5'
+    && typeof attempt.lessonId === 'string' && isApiLessonId(attempt.lessonId);
+}
 
 export class ProgressSessionError extends LearningApiError {
   constructor(message: string) {
@@ -20,10 +26,12 @@ function invalidResponse(): never {
 function readAttempt(value: unknown, expectedId?: string): QuizResult {
   if (!record(value) || typeof value.id !== 'string' || !value.id
     || (expectedId !== undefined && value.id !== expectedId)
-    || value.type !== 'lesson' || value.lessonId !== 'k1' || value.level !== 'N5'
+    || !isAccountQuizAttempt(value)
     || typeof value.submittedAt !== 'string' || !quizReview(value as QuizResult, [])) {
     return invalidResponse();
   }
+  if (value.lessonId === 'r1' && (typeof value.passage !== 'string' || !value.passage.trim())) return invalidResponse();
+  if (value.lessonId === 'l1' && !isListeningMaterial(value.listening)) return invalidResponse();
   return value as QuizResult;
 }
 
@@ -61,7 +69,7 @@ async function requestProgress(path: string, accountId: string, signal: AbortSig
 }
 
 export async function loadProgressAttempts(accountId: string, signal: AbortSignal): Promise<QuizResult[]> {
-  const { attempts } = await requestProgress(`${attemptsPath}?lessonId=k1`, accountId, signal);
+  const { attempts } = await requestProgress(attemptsPath, accountId, signal);
   if (!Array.isArray(attempts)) return invalidResponse();
   return attempts.map(attempt => readAttempt(attempt));
 }

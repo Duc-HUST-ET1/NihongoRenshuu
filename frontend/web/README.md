@@ -1,6 +1,6 @@
 # Kotoba React Prototype
 
-This frontend is a React, TypeScript, and Vite prototype. Learning supplies `k1`, `k2`, `v1`, `g1`, and `r1`. Listening supplies `l1`. Learner preferences, review items, progress, grading, and assessment history stay in `localStorage`.
+This frontend is a React, TypeScript, and Vite prototype. Learning supplies `k1`, `k2`, `v1`, `g1`, and `r1`. Listening supplies `l1`. The browser grades attempts, and Progress stores signed-in results for those six lessons. Preferences, review items, lesson completion and device history use `localStorage`.
 
 ## Run locally
 
@@ -17,7 +17,7 @@ Create a production build with `npm run build` and serve it with `npm run previe
 
 ## Learning and Listening APIs for N5 lessons
 
-With Node.js 24, start Learning on port `3001` and Listening on port `3002`, then start API Gateway on port `3000`. Vite **dev and preview** send `/api` to the Gateway. It routes `/api/lessons` and `/api/practice` to Learning and `/api/listening` to Listening. Vite serves `/audio/n5/l1-cafe.wav` directly from the web origin. [Gateway configuration](../../backend/api-gateway/README.md)
+With Node.js 24, start the services in the order above. Vite **dev and preview** send `/api` to Gateway on port `3000`. It routes `/api/lessons` and `/api/practice` to Learning, `/api/listening` to Listening, `/api/auth` to Auth, and `/api/progress` to Progress. Vite serves `/audio/n5/l1-cafe.wav` directly from the web origin. [Gateway configuration](../../backend/api-gateway/README.md)
 
 To upgrade a Sprint 10 Learning database, run `npm run db:migrate` against its existing `LEARNING_DB_PATH`. The migration removes the old `l1` rows in place. Listening uses its own SQLite file configured by `LISTENING_DB_PATH`.
 
@@ -33,14 +33,14 @@ A static host needs equivalent routing from `/api` to the Gateway. An absolute b
 
 The client validates each direct JSON body, including the lesson metadata, examples, and ordered question IDs, options, explanations, and answer indexes. See the contracts for [`k1`](../../shared/api-contracts/learning-k1/README.md), [`k2`](../../shared/api-contracts/learning-k2/README.md), [`v1`](../../shared/api-contracts/learning-v1/README.md), and [`g1`](../../shared/api-contracts/learning-g1/README.md). The quiz waits for both responses and checks that the questions belong to the lesson and use its metadata. Each failed request has its own **Thử lại** action. A mismatch between the two resources retries both requests. A 404 maps to a missing lesson when the response contains `LESSON_NOT_FOUND` and the matching `error.lessonId`. Requests time out after 15 seconds and are aborted or ignored when the learner leaves or changes lesson ID.
 
-New attempts snapshot the fetched question list once. Saved results and **Làm lại** continue using the existing browser snapshot (including older local results); they do not need a new API call. Library filters and the lesson return destination remain in the existing navigation state.
+New attempts snapshot the fetched question list when the quiz starts. Saved reviews and **Làm lại** use that snapshot. Account results load their snapshots from Progress, and device results read them from the browser. Library filters and the lesson return destination remain in the existing navigation state.
 
 The Library independently loads [Learning summaries](../../shared/api-contracts/learning-list/README.md) and the [Listening catalog](../../shared/api-contracts/listening-l1/README.md). It merges both responses with remaining local lessons by ID and uses the Listening row for `l1`. **Có bài luyện** uses `practice=1` in the URL and requires at least one question. When one catalog fails, the other catalog and the available local lessons remain visible. **Thử lại** reloads the failed catalog with the active filters intact.
 
 ## Prototype coverage
 
 - `/auth` uses the same-origin Auth API for registration, sign-in, session lookup and sign-out. Onboarding and lesson and quiz history remain available to guests. [Auth contract](../../shared/api-contracts/auth/README.md)
-- Signed-in N5 日 (`k1`) submissions save their snapshots through `/api/progress`. The account section in **Tiến độ** opens those results from any profile signed in to the same account. Guest attempts and existing device history remain available in the device history. [Progress contract](../../shared/api-contracts/progress/README.md)
+- Signed-in lesson attempts for `k1`, `k2`, `v1`, `g1`, `r1`, and `l1` save their snapshots through `/api/progress`. Open them in **Tiến độ → Kết quả trên tài khoản** from any profile signed in to the same account. The review keeps the `r1` passage and the `l1` transcript and audio path. If saving fails, **Thử lại** resends the same attempt ID and snapshot. [Progress contract](../../shared/api-contracts/progress/README.md)
 - Responsive dashboard, content library, and N5/N4 sample content across Kanji, vocabulary, grammar, and listening.
 - Lesson details with interactive ruby furigana, review list, flashcards, and quiz review.
 - Custom quizzes, section-based and full mock-test flows, results, progress, and preferences.
@@ -49,9 +49,9 @@ The Library independently loads [Learning summaries](../../shared/api-contracts/
 - **Luyện tổng hợp N5** on `/quiz` opens `/quiz?practice=n5-mixed`. It loads six questions from the Learning API, two each for Kanji, vocabulary and grammar. **Thử lại** requests the set again after a loading error. Progress shows the set name and opens a saved attempt after reload. **Làm lại** starts from that attempt's snapshot. [N5 mixed practice contract](../../shared/api-contracts/practice-n5-mixed/README.md)
 - `/mock` offers **Đề luyện N5 mẫu**: 4 language-knowledge, 3 reading, and 2 conversation-transcript questions. Select the full 9-question/15-minute sample or one section; N4 is marked unavailable and cannot start. Conversation practice displays its transcript and does not simulate audio.
 
-Quiz submissions are saved in `quizResults` inside the existing `kotoba-prototype-v1` preferences. Each result includes an attempt ID, scope, lesson ID when applicable, level, timestamps, ordered question IDs, explicit `null` choices for skipped questions, the score/total, and a snapshot of its questions. Existing preferences and numeric `history` entries remain available.
+Guest submissions and quizzes outside the account sync scope are saved in `quizResults` inside the existing `kotoba-prototype-v1` preferences. Existing device history stays on the device when a user signs in. Snapshots include the attempt ID, scope, lesson ID when applicable, level, timestamps, ordered question IDs, explicit `null` choices for skipped questions, the score and total, and the original questions. Existing preferences and numeric `history` entries remain available.
 
-Saved results open at `/quiz/results/:resultId`, including after a page reload. Review filters separate incorrect answers from skipped questions. New snapshots preserve the original content; older structured results can use question IDs when the available data verifies their score. Incomplete records show a summary. Results, quiz history, and Progress share the same percentage calculation (`Math.round(correct / total * 100)`); missing or zero totals display the known correct count without a percentage. Numeric legacy records are never assigned a guessed total.
+Device results open at `/quiz/results/:resultId` and account results at `/progress/attempts/:resultId`, including after a page reload. Review filters separate incorrect answers from skipped questions. New snapshots preserve the original content. Older structured results can use question IDs when the available data verifies their score. Incomplete records show a summary. Results, quiz history, and Progress share the same percentage calculation (`Math.round(correct / total * 100)`). Missing or zero totals display the known correct count without a percentage.
 
 Mock-exam results use `type: 'mock'` in the same `quizResults` history. Their `exam` snapshot includes the selected scope, section IDs and ordered question IDs, and sample duration. Results retain the manual/timeout completion reason and show raw correct/total counts for each included section. The deadline and manual submit button share one completion guard. Retry creates a new attempt with clean choices and a new deadline.
 
@@ -59,7 +59,7 @@ The N4 listening sample uses a mock player. N3–N1 remain selectable for future
 
 ## Verify quiz data and scoring
 
-With Node.js 22.6+:
+Run the following commands with Node.js 24.
 
 ```sh
 node --experimental-strip-types tests/quiz.test.mjs
@@ -81,12 +81,12 @@ WEB_TEST_URL=http://127.0.0.1:5176 node tests/progress.e2e.mjs
 
 Use your Chrome/Chromium/Brave executable in the second command. `WEB_TEST_URL` and `BROWSER_CDP_URL` override the test defaults (`http://127.0.0.1:5176`, `http://127.0.0.1:9230`). Successful requests travel through Vite and the Gateway to the real APIs. Explicit fetch fault injection covers slow responses, errors, invalid payloads, and transports resolving after navigation. The suite checks quiz flows, audio playback, local results/history/retry, duplicate submit, library filters, independent request retry, and mobile loading/error layout. It blocks external Google Fonts requests to keep navigation checks independent of that service (screenshots use fallback fonts). Screenshots are written under `/tmp/learning-k1-*.png`.
 
-Use temporary Auth and Progress databases for the browser tests. The Progress suite creates two accounts and uses a second browser profile to verify that the same account can reopen its results. It also checks that a failed save can be retried with the original attempt ID.
+Use temporary Auth and Progress databases for the browser tests. The Progress suite uses two accounts and a second browser profile to verify that the same account can reopen its results, including the `r1` passage and `l1` transcript and audio. It also verifies device history on sign-in and checks that a failed save can be retried with the original attempt ID.
 
 The Auth E2E defaults to the README Vite URL `http://localhost:5173`. Run it against a temporary `AUTH_DB_PATH` because it creates an account. It checks registration, duplicate and invalid login errors, the session cookie through Gateway, persistence on reload, sign-out, and guest access to history and both learning services.
 
 To exercise an actual pre-move `l1` result, pass its single `QuizResult` JSON object using `LEGACY_LISTENING_RESULT_PATH=/path/to/result.json node tests/learning-k1.e2e.mjs`. Use a result submitted with A, A and the last question skipped. The suite otherwise uses a record with the Sprint 10 snapshot format.
 
-For each seeded API lesson, the suite opens the lesson from a filtered library, submits `[0, 1, 0, null]`, and verifies the 2/4 score, 50% result, review and local history after reload. It starts a missed-question retry for `k2`, checks that the 2/2 and 2/4 results both reopen from Progress, and exercises the direct `k2` routes and their request retry. It also checks slow, failed and invalid responses, switches lesson IDs while requests are pending, and verifies the library's **Có bài luyện** labels at 1440, 768, 390 and 320 px. The catalog cases cover saved URL filters, reset, zero counts and retry at 320 px.
+For the four-question API lessons (`k1`, `k2`, `v1`, `g1`), the suite submits `[0, 1, 0, null]` and verifies the 2/4 score, 50% result, review and local history after reload. It starts a missed-question retry for `k2`, checks that the 2/2 and 2/4 results both reopen from Progress, and exercises the direct `k2` routes and their request retry. It also checks slow, failed and invalid responses, switches lesson IDs while requests are pending, and verifies the library's **Có bài luyện** labels at 1440, 768, 390 and 320 px. The catalog cases cover saved URL filters, reset, zero counts and retry at 320 px.
 
 For N5 mixed practice, the suite recovers from an API error, plays the real six-question set for 4/6 (67%), reopens the result after reload and verifies that **Làm lại** uses the saved questions during an API outage. It also submits a custom quiz using the local question bank.

@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { isAttemptId, readAttempt } from './attempt.mjs';
+import { isAttemptId, isProgressLessonId, readAttempt } from './attempt.mjs';
 import { createProgressRepository } from './database.mjs';
 
 const attemptsPath = '/api/progress/attempts';
@@ -107,10 +107,11 @@ export function createProgressServer(db, { authTarget = 'http://127.0.0.1:3003',
         sendJson(response, 200, { attempt });
       } else if (request.method === 'GET') {
         const lessonIds = searchParams.getAll('lessonId');
-        if (lessonIds.length !== 1 || lessonIds[0] !== 'k1') {
-          throw new RequestError(400, 'INVALID_REQUEST', 'Danh sách kết quả yêu cầu lessonId=k1.');
+        const [lessonId] = lessonIds;
+        if (lessonIds.length > 1 || (lessonId !== undefined && !isProgressLessonId(lessonId))) {
+          throw new RequestError(400, 'INVALID_REQUEST', 'Bộ lọc lessonId phải chỉ định một bài luyện N5 được hỗ trợ.');
         }
-        sendJson(response, 200, { attempts: repository.listAttempts(userId, 'k1') });
+        sendJson(response, 200, { attempts: repository.listAttempts(userId, lessonId) });
       } else {
         const body = await readJson(request);
         const existing = isAttemptId(body?.id) ? repository.getAttempt(userId, body.id) : null;

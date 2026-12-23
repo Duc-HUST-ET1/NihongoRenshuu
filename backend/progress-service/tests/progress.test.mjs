@@ -1,25 +1,38 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { createGateway } from '../../api-gateway/src/server.mjs';
 import { migrateDatabase, openDatabase } from '../src/database.mjs';
 import { createProgressServer } from '../src/server.mjs';
 
 const attemptsPath = '/api/progress/attempts';
 const listPath = `${attemptsPath}?lessonId=k1`;
-const fixture = new URL('../../../shared/api-contracts/learning-k1/questions.json', import.meta.url);
-const questions = JSON.parse(await readFile(fixture, 'utf8'));
+const lessonIds = ['k1', 'k2', 'v1', 'g1', 'r1', 'l1'];
+const initialMigration = '001_attempts.sql';
+const n5Migration = '002_n5_lesson_attempts.sql';
+const fixtures = new Map(await Promise.all(lessonIds.map(async id => {
+  const directory = new URL(`../../../shared/api-contracts/${id === 'l1' ? 'listening' : 'learning'}-${id}/`, import.meta.url);
+  const load = async file => JSON.parse(await readFile(new URL(file, directory), 'utf8'));
+  return [id, { lesson: await load('lesson.json'), questions: await load('questions.json') }];
+})));
 const alice = 'nihongo_session=alice';
 const bob = 'nihongo_session=bob';
 const accounts = new Map([[alice, 'account-a'], [bob, 'account-b']]);
 
-function makeAttempt({ id = randomUUID(), submittedAt = '2026-12-24T09:00:00.000Z', choices = [0, 1, 0, null] } = {}) {
+function makeAttempt({ id = randomUUID(), lessonId = 'k1', submittedAt = '2026-12-24T09:00:00.000Z', choices } = {}) {
+  const { lesson, questions } = fixtures.get(lessonId);
+  const { passage, listening } = lesson;
+  choices ??= questions.length === 3 ? [0, 0, null] : [0, 1, 0, null];
   return {
-    id, type: 'lesson', level: 'N5', lessonId: 'k1', startedAt: '2026-12-24T08:00:00.000Z', submittedAt,
+    id, type: 'lesson', level: 'N5', lessonId, startedAt: '2026-12-24T08:00:00.000Z', submittedAt,
+    ...(lessonId === 'k1' ? {} : { lessonTitle: lesson.title }),
+    ...(passage ? { passage } : {}),
+    ...(listening ? { listening: structuredClone(listening) } : {}),
     questionIds: questions.map(question => question.id),
     questions: structuredClone(questions),
     answers: questions.map((question, index) => ({ questionId: question.id, selectedOption: choices[index] })),
@@ -49,25 +62,36 @@ function authResponse(request, response) {
   response.end(JSON.stringify({ user: id ? { id, name: 'Learner', email: `${id}@example.test` } : null }));
 }
 
-async function startStack(t, { authTimeoutMs = 500, onAuthRequest = authResponse } = {}) {
+async function startStack(t, { authTimeoutMs = 500, onAuthRequest = authResponse, databaseSource, viaGateway = false } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'nihongo-progress-test-'));
-  t.after(() => rm(directory, { recursive: true, force: true }));
-  const db = openDatabase(join(directory, 'progress.sqlite'));
-  assert.deepEqual(migrateDatabase(db), ['001_attempts.sql']);
-  assert.deepEqual(migrateDatabase(db), []);
+  const path = join(directory, 'progress.sqlite');
+  if (databaseSource) await copyFile(databaseSource, path);
+  const db = openDatabase(path);
+  const servers = [];
+  t.after(async () => {
+    await Promise.all(servers.map(close));
+    db.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  assert.deepEqual(migrateDatabase(db), databaseSource ? [n5Migration] : [initialMigration, n5Migration]);
+  if (!databaseSource) assert.deepEqual(migrateDatabase(db), []);
 
   const authRequests = [];
   const auth = createServer((request, response) => {
     authRequests.push({ method: request.method, path: request.url, cookie: request.headers.cookie });
     onAuthRequest(request, response);
   });
+  servers.push(auth);
   const authTarget = await listen(auth);
   const progress = createProgressServer(db, { authTarget, authTimeoutMs });
-  t.after(async () => {
-    await Promise.all([close(auth), close(progress)]);
-    db.close();
-  });
-  const origin = await listen(progress);
+  servers.push(progress);
+  const progressTarget = await listen(progress);
+  let origin = progressTarget;
+  if (viaGateway) {
+    const gateway = createGateway({ authTarget, progressTarget });
+    servers.push(gateway);
+    origin = await listen(gateway);
+  }
 
   async function request(path, { cookie, body, expectedAccount, method = 'GET' } = {}) {
     const response = await fetch(`${origin}${path}`, {
@@ -124,6 +148,41 @@ test('account history and details are isolated and a stale expected account cann
   assert.equal(db.prepare('SELECT user_id FROM attempts WHERE id = ?').get(first.id).user_id, 'account-a');
 });
 
+test('all six lesson snapshots round trip through Gateway and list filters retain account scope', async t => {
+  const { request } = await startStack(t, { viaGateway: true });
+  const attempts = [];
+  for (const [index, lessonId] of lessonIds.entries()) {
+    const id = `00000000-0000-4000-8000-00000000000${index}`;
+    const attempt = makeAttempt({ id, lessonId });
+    attempt.questions[0].explanation = 'Giải thích đã lưu tại thời điểm làm bài.';
+    if (attempt.passage) attempt.passage = '図書館は土曜日に休みです。';
+    if (attempt.listening) {
+      attempt.listening.audioPath = '/audio/n5/cafe-recording-v1.wav';
+      attempt.listening.transcript[0].text = 'こんにちは。';
+    }
+
+    assert.deepEqual(await request(attemptsPath, { method: 'POST', body: attempt, cookie: alice }), {
+      status: 201, body: { attempt },
+    }, lessonId);
+    assert.deepEqual(await request(`${attemptsPath}/${id}`, { cookie: alice }), { status: 200, body: { attempt } }, lessonId);
+    assert.deepEqual(await request(`${attemptsPath}?lessonId=${lessonId}`, { cookie: alice }), {
+      status: 200, body: { attempts: [attempt] },
+    }, lessonId);
+    assert.equal((await request(`${attemptsPath}/${id}`, { cookie: bob })).status, 404, lessonId);
+    attempts.push(attempt);
+  }
+
+  assert.deepEqual(await request(attemptsPath, { cookie: alice }), {
+    status: 200, body: { attempts: attempts.toReversed() },
+  });
+  assert.deepEqual(await request(attemptsPath, { cookie: bob }), { status: 200, body: { attempts: [] } });
+  for (const query of ['lessonId=', 'lessonId=n4', 'lessonId=k1&lessonId=k1']) {
+    const response = await request(`${attemptsPath}?${query}`, { cookie: alice });
+    assert.equal(response.status, 400, query);
+    assert.equal(response.body.error.code, 'INVALID_REQUEST');
+  }
+});
+
 test('concurrent retries keep the first snapshot for one account and the same ID is independent across accounts', async t => {
   const { request, db } = await startStack(t);
   const original = makeAttempt();
@@ -161,10 +220,6 @@ test('only consistent and ordered k1 snapshots can be stored, including valid mi
     assert.equal(response.body.error.code, 'INVALID_ATTEMPT');
   }
   assert.deepEqual(await request(listPath, { cookie: alice }), { status: 200, body: { attempts: [] } });
-  const wrongLesson = await request(`${attemptsPath}?lessonId=k2`, { cookie: alice });
-  assert.equal(wrongLesson.status, 400);
-  assert.equal(wrongLesson.body.error.code, 'INVALID_REQUEST');
-
   const partial = makeAttempt({ choices: [0, 1, 2, 3] });
   partial.questionIds = partial.questionIds.slice(2);
   partial.questions = partial.questions.slice(2);
@@ -174,6 +229,97 @@ test('only consistent and ordered k1 snapshots can be stored, including valid mi
   assert.equal((await send(partial)).status, 400);
   partial.missedRetryOf = attempt.id;
   assert.deepEqual(await send(partial), { status: 201, body: { attempt: partial } });
+});
+
+test('reading and listening require valid saved media and keep it on missed-question retries', async t => {
+  const { request } = await startStack(t);
+  const send = body => request(attemptsPath, { method: 'POST', body, cookie: alice });
+  const reading = makeAttempt({ lessonId: 'r1' });
+  const listening = makeAttempt({ lessonId: 'l1' });
+  const invalid = [
+    { ...reading, passage: undefined },
+    { ...reading, passage: '   ' },
+    { ...reading, listening: listening.listening },
+    { ...reading, questions: [{ ...reading.questions[0], skill: 'Nghe hiểu' }, ...reading.questions.slice(1)] },
+    { ...listening, listening: undefined },
+    { ...listening, passage: reading.passage },
+    { ...listening, listening: { ...listening.listening, audioPath: 'https://example.test/cafe.wav' } },
+    { ...listening, listening: { ...listening.listening, audioPath: '/audio/../cafe.wav' } },
+    { ...listening, listening: { ...listening.listening, transcript: [] } },
+    { ...listening, listening: { ...listening.listening, transcript: [{ speaker: '', text: 'コーヒー' }] } },
+  ];
+  for (const body of invalid) {
+    const response = await send(body);
+    assert.equal(response.status, 400, JSON.stringify(body));
+    assert.equal(response.body.error.code, 'INVALID_ATTEMPT');
+  }
+
+  for (const attempt of [reading, listening]) {
+    assert.equal((await send(attempt)).status, 201);
+    const questions = attempt.questions.slice(1);
+    const missed = {
+      ...attempt, id: randomUUID(), missedRetryOf: attempt.id,
+      questions, questionIds: questions.map(question => question.id),
+      answers: questions.map(question => ({ questionId: question.id, selectedOption: question.answer })),
+      correctCount: 2, totalCount: 2,
+    };
+    assert.equal((await send({ ...missed, questionIds: missed.questionIds.toReversed() })).status, 400);
+    assert.deepEqual(await send(missed), { status: 201, body: { attempt: missed } });
+  }
+});
+
+test('migrating a Sprint 13 SQLite copy preserves exact k1 rows, owners and retry links', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'nihongo-progress-sprint13-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const databaseSource = join(directory, 'progress-sprint13.sqlite');
+  const legacy = openDatabase(databaseSource);
+  const original = makeAttempt();
+  original.questions[0].explanation = 'Giải thích được lưu từ Sprint 13.';
+  const questions = original.questions.slice(2);
+  const missed = {
+    ...makeAttempt({ submittedAt: '2026-12-24T10:00:00.000Z' }), missedRetryOf: original.id,
+    questions, questionIds: questions.map(question => question.id),
+    answers: questions.map(question => ({ questionId: question.id, selectedOption: question.answer })),
+    correctCount: 2, totalCount: 2,
+  };
+  const otherOwner = makeAttempt({ id: original.id, choices: [0, 1, 2, 3] });
+  const rows = db => db.prepare('SELECT * FROM attempts ORDER BY user_id, id').all();
+  const applied = db => db.prepare('SELECT version, applied_at FROM schema_migrations ORDER BY version').all();
+  let expectedRows;
+  let originalMigration;
+  try {
+    legacy.exec('CREATE TABLE schema_migrations (version TEXT PRIMARY KEY NOT NULL, applied_at TEXT NOT NULL) STRICT');
+    legacy.exec(await readFile(new URL(`../migrations/${initialMigration}`, import.meta.url), 'utf8'));
+    legacy.prepare('INSERT INTO schema_migrations VALUES (?, ?)').run(initialMigration, original.startedAt);
+    const insert = legacy.prepare('INSERT INTO attempts (user_id, id, lesson_id, submitted_at, attempt_json) VALUES (?, ?, ?, ?, ?)');
+    for (const [account, attempt] of [['account-a', original], ['account-a', missed], ['account-b', otherOwner]]) {
+      insert.run(account, attempt.id, attempt.lessonId, Date.parse(attempt.submittedAt), JSON.stringify(attempt, null, 2));
+    }
+    expectedRows = rows(legacy);
+    originalMigration = applied(legacy)[0];
+  } finally {
+    legacy.close();
+  }
+
+  const { db, request } = await startStack(t, { databaseSource, viaGateway: true });
+  assert.equal(expectedRows.length, 3);
+  assert.deepEqual(rows(db), expectedRows);
+  assert.deepEqual(applied(db).map(row => row.version), [initialMigration, n5Migration]);
+  assert.deepEqual(applied(db)[0], originalMigration);
+  assert.deepEqual(migrateDatabase(db), []);
+  assert.deepEqual(rows(db), expectedRows);
+  assert.deepEqual(await request(listPath, { cookie: alice }), { status: 200, body: { attempts: [missed, original] } });
+  assert.deepEqual(await request(attemptsPath, { cookie: bob }), { status: 200, body: { attempts: [otherOwner] } });
+  for (const [cookie, attempt] of [[alice, original], [alice, missed], [bob, otherOwner]]) {
+    assert.deepEqual(await request(`${attemptsPath}/${attempt.id}`, { cookie }), { status: 200, body: { attempt } });
+  }
+  assert.equal((await request(`${attemptsPath}/${missed.id}`, { cookie: bob })).status, 404);
+  assert.deepEqual(await request(attemptsPath, { method: 'POST', cookie: alice, body: otherOwner }),
+    { status: 200, body: { attempt: original } });
+  assert.deepEqual(rows(db), expectedRows);
+  const newAttempt = makeAttempt({ lessonId: 'r1' });
+  assert.equal((await request(attemptsPath, { method: 'POST', cookie: alice, body: newAttempt })).status, 201);
+  assert.equal(rows(db).length, 4);
 });
 
 test('Auth timeout, malformed response and outage are recoverable errors and do not write history', async t => {

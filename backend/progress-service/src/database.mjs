@@ -51,7 +51,9 @@ export function createProgressRepository(db) {
   const insert = db.prepare(`INSERT INTO attempts (user_id, id, lesson_id, submitted_at, attempt_json)
     VALUES (?, ?, ?, ?, ?) ON CONFLICT (user_id, id) DO NOTHING`);
   const find = db.prepare('SELECT attempt_json FROM attempts WHERE user_id = ? AND id = ?');
-  const list = db.prepare(`SELECT attempt_json FROM attempts WHERE user_id = ? AND lesson_id = ?
+  const listAccount = db.prepare(`SELECT attempt_json FROM attempts WHERE user_id = ?
+    ORDER BY submitted_at DESC, id DESC`);
+  const listLesson = db.prepare(`SELECT attempt_json FROM attempts WHERE user_id = ? AND lesson_id = ?
     ORDER BY submitted_at DESC, id DESC`);
 
   function getAttempt(userId, id) {
@@ -62,7 +64,8 @@ export function createProgressRepository(db) {
   return {
     getAttempt,
     listAttempts(userId, lessonId) {
-      return list.all(userId, lessonId).map(row => JSON.parse(row.attempt_json));
+      const rows = lessonId === undefined ? listAccount.all(userId) : listLesson.all(userId, lessonId);
+      return rows.map(row => JSON.parse(row.attempt_json));
     },
     saveAttempt(userId, attempt) {
       const { changes } = insert.run(userId, attempt.id, attempt.lessonId, Date.parse(attempt.submittedAt), JSON.stringify(attempt));

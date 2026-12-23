@@ -16,13 +16,16 @@ import { mergeLibraryLessons, readLibraryFilters, updateLibraryFilters, resetLib
 import { createLessonNavigationState, getApiLessonNavigation, getLessonReturnTo } from './lessonNavigation';
 import { isApiLessonId, LearningApiError, loadLesson, loadLessonList, loadListeningLessonList, loadN5MixedQuestions, loadQuestions, n5MixedPractice, type LessonSummary } from './learningApi';
 import { LearningResourceStatus, useLearningResource } from './LearningResource';
+import { AuthAccount, AuthPage } from './AuthPage';
+import { useAuthSession, type AuthSession } from './useAuthSession';
 import './styles/dashboard.css';
 
-type Prefs={level:string;goal:number;furigana:boolean;name:string;onboarded:boolean;review:string[];learned:string[];history:number[];quizResults:QuizResult[]; loggedIn:boolean;language:string;notifyDaily:boolean;notifyResults:boolean};
+type Prefs={level:string;goal:number;furigana:boolean;name:string;onboarded:boolean;review:string[];learned:string[];history:number[];quizResults:QuizResult[];language:string;notifyDaily:boolean;notifyResults:boolean};
 const KEY=QUIZ_PREFS_KEY;
-function getPrefs():Prefs{try{return {...{level:'N5',goal:20,furigana:false,name:'Minh Anh',onboarded:false,review:[],learned:[],history:[],quizResults:[],loggedIn:false,language:'Tiếng Việt',notifyDaily:true,notifyResults:false},...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return {level:'N5',goal:20,furigana:false,name:'Minh Anh',onboarded:false,review:[],learned:[],history:[],quizResults:[],loggedIn:false,language:'Tiếng Việt',notifyDaily:true,notifyResults:false}}}
+function getPrefs():Prefs{try{return {...{level:'N5',goal:20,furigana:false,name:'Minh Anh',onboarded:false,review:[],learned:[],history:[],quizResults:[],language:'Tiếng Việt',notifyDaily:true,notifyResults:false},...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return {level:'N5',goal:20,furigana:false,name:'Minh Anh',onboarded:false,review:[],learned:[],history:[],quizResults:[],language:'Tiếng Việt',notifyDaily:true,notifyResults:false}}}
 const skills:Skill[]=['Kanji','Từ vựng','Ngữ pháp','Nghe hiểu'];
 export default function App(){const [prefs,setPrefs]=useState<Prefs>(getPrefs);const [collapsed,setCollapsed]=useState(()=>window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches);const [more,setMore]=useState(false);const navigate=useNavigate();const location=useLocation();
+ const auth=useAuthSession();
  const routeNames:Record<string,string>={'/':'Tổng quan','/library':'Thư viện học tập','/review':'Danh sách ôn tập','/review/session':'Phiên ôn tập','/quiz':'Kiểm tra','/mock':'Thi thử JLPT','/progress':'Tiến độ học tập','/settings':'Cài đặt','/auth':'Tài khoản','/welcome':'Bắt đầu hành trình','/onboarding/level':'Chọn cấp độ','/onboarding/goal':'Mục tiêu học tập','/onboarding/done':'Lộ trình sẵn sàng'};
  const currentRoute=location.pathname.startsWith('/quiz/results/')?'Kết quả luyện tập':location.pathname.startsWith('/learn/')?'Bài học':routeNames[location.pathname]??'Không gian học tập';
  useEffect(()=>{const main=document.getElementById('main-content');main?.focus({preventScroll:true});setMore(false)},[location.pathname]);
@@ -46,8 +49,8 @@ export default function App(){const [prefs,setPrefs]=useState<Prefs>(getPrefs);c
  <Route path="/quiz/results/:resultId" element={<QuizResultPage results={prefs.quizResults}/>} />
  <Route path="/mock" element={<MockExamPage results={prefs.quizResults} targetLevel={prefs.level} onComplete={saveQuizResult}/>} />
  <Route path="/progress" element={<ProgressPage prefs={prefs}/>} />
- <Route path="/settings" element={<SettingsPage prefs={prefs} update={update}/>} />
- <Route path="/auth" element={<AuthPage prefs={prefs} update={update}/>} />
+ <Route path="/settings" element={<SettingsPage prefs={prefs} update={update} auth={auth}/>} />
+ <Route path="/auth" element={<AuthPage auth={auth} onboarded={prefs.onboarded}/>} />
  <Route path="/welcome" element={<WelcomePage navigate={navigate}/>} />
  <Route path="/onboarding/level" element={<LevelPage prefs={prefs} update={update} navigate={navigate}/>} />
  <Route path="/onboarding/goal" element={<GoalPage prefs={prefs} update={update} navigate={navigate}/>} />
@@ -533,9 +536,38 @@ function ProgressPage({prefs}:{prefs:Prefs}) {
   </>:<div className="empty-state">Chưa có bài đánh giá nào.</div>}
  </>;
 }
-function SettingsPage({prefs,update}:{prefs:Prefs;update:(p:Partial<Prefs>)=>void}){const navigate=useNavigate();return <><Heading eyebrow="CÁ NHÂN HÓA" title="Cài đặt" sub="Điều chỉnh trải nghiệm học phù hợp với bạn."/><div className="settings-layout"><nav className="settings-nav"><a href="#profile">Hồ sơ</a><a href="#learning">Mục tiêu học</a><a href="#preferences">Tùy chọn</a><a href="#account">Tài khoản</a></nav><div className="settings-panels"><section className="settings-panel" id="profile"><h2>Thông tin hồ sơ</h2><p>Thông tin cá nhân của bạn trong ứng dụng.</p><label>Tên hiển thị<input value={prefs.name} onChange={e=>update({name:e.target.value})}/></label><label>Ngôn ngữ giao diện<select value={prefs.language} onChange={e=>update({language:e.target.value})}><option>Tiếng Việt</option><option>日本語</option><option>English</option></select></label><label>Email<input value="minhanh@example.com" readOnly/></label></section><section className="settings-panel" id="learning"><h2>Mục tiêu học tập</h2><p>Thiết lập lộ trình học tiếng Nhật của bạn.</p><label>Trình độ JLPT mục tiêu<select value={prefs.level} onChange={e=>update({level:e.target.value})}>{['N5','N4','N3','N2','N1'].map(x=><option>{x}</option>)}</select></label><label>Mục tiêu hằng ngày<select value={prefs.goal} onChange={e=>update({goal:Number(e.target.value)})}>{[10,15,20,30,45,60].map(x=><option value={x}>{x} phút mỗi ngày</option>)}</select></label></section><section className="settings-panel" id="preferences"><h2>Tùy chọn</h2><p>Cá nhân hóa cách học và thông báo.</p><Toggle label="Hiện furigana" checked={prefs.furigana} onChange={v=>update({furigana:v})}/><Toggle label="Nhắc nhở học tập" checked={prefs.notifyDaily} onChange={v=>update({notifyDaily:v})}/><Toggle label="Thông báo kết quả ôn tập" checked={prefs.notifyResults} onChange={v=>update({notifyResults:v})}/></section><section className="settings-panel" id="account"><h2>Tài khoản</h2><p>Tài khoản demo được lưu trên thiết bị này.</p><button className="button outline" onClick={()=>{update({loggedIn:false,onboarded:false});navigate('/auth')}}>Đăng xuất</button><button className="button outline" onClick={()=>navigate('/auth')}>Đăng nhập / Đăng ký</button><button className="text-link" onClick={()=>{localStorage.removeItem(KEY);location.reload()}}>Xóa dữ liệu prototype</button></section></div></div></>}
+function SettingsPage({prefs,update,auth}:{prefs:Prefs;update:(p:Partial<Prefs>)=>void;auth:AuthSession}) {
+ return <>
+  <Heading eyebrow="CÁ NHÂN HÓA" title="Cài đặt" sub="Điều chỉnh trải nghiệm học phù hợp với bạn."/>
+  <div className="settings-layout">
+   <nav className="settings-nav"><a href="#profile">Hồ sơ</a><a href="#learning">Mục tiêu học</a><a href="#preferences">Tùy chọn</a><a href="#account">Tài khoản</a></nav>
+   <div className="settings-panels">
+    <section className="settings-panel" id="profile">
+     <h2>Thông tin hồ sơ</h2><p>Tùy chọn hồ sơ lưu trên thiết bị này.</p>
+     <label>Tên hiển thị<input value={prefs.name} onChange={e=>update({name:e.target.value})}/></label>
+     <label>Ngôn ngữ giao diện<select value={prefs.language} onChange={e=>update({language:e.target.value})}><option>Tiếng Việt</option><option>日本語</option><option>English</option></select></label>
+    </section>
+    <section className="settings-panel" id="learning">
+     <h2>Mục tiêu học tập</h2><p>Thiết lập lộ trình học tiếng Nhật của bạn.</p>
+     <label>Trình độ JLPT mục tiêu<select value={prefs.level} onChange={e=>update({level:e.target.value})}>{['N5','N4','N3','N2','N1'].map(x=><option key={x}>{x}</option>)}</select></label>
+     <label>Mục tiêu hằng ngày<select value={prefs.goal} onChange={e=>update({goal:Number(e.target.value)})}>{[10,15,20,30,45,60].map(x=><option key={x} value={x}>{x} phút mỗi ngày</option>)}</select></label>
+    </section>
+    <section className="settings-panel" id="preferences">
+     <h2>Tùy chọn</h2><p>Cá nhân hóa cách học và thông báo.</p>
+     <Toggle label="Hiện furigana" checked={prefs.furigana} onChange={v=>update({furigana:v})}/>
+     <Toggle label="Nhắc nhở học tập" checked={prefs.notifyDaily} onChange={v=>update({notifyDaily:v})}/>
+     <Toggle label="Thông báo kết quả ôn tập" checked={prefs.notifyResults} onChange={v=>update({notifyResults:v})}/>
+    </section>
+    <section className="settings-panel" id="account">
+     <h2>Tài khoản</h2>
+     <AuthAccount auth={auth}/>
+     <button className="text-link" onClick={()=>{localStorage.removeItem(KEY);location.reload()}}>Xóa dữ liệu học trên thiết bị</button>
+    </section>
+   </div>
+  </div>
+ </>;
+}
 function Toggle({label,checked,onChange}:{label:string;checked:boolean;onChange:(v:boolean)=>void}){return <label className="toggle-row"><span>{label}</span><button role="switch" aria-checked={checked} className={`toggle ${checked?'on':''}`} onClick={()=>onChange(!checked)}><i/></button></label>}
-function AuthPage({prefs,update}:{prefs:Prefs;update:(p:Partial<Prefs>)=>void}){const [register,setRegister]=useState(false);const navigate=useNavigate();return <div className="auth-wrap"><div className="auth-art"><span className="brand-mark">言</span><div><span className="eyebrow">YOUR JAPANESE JOURNEY</span><h2>Ngôn ngữ mới,<br/>một chân trời mới.</h2><p>Học tiếng Nhật theo nhịp điệu của riêng bạn.</p></div><div className="auth-char">あ</div></div><div className="auth-form"><span className="eyebrow">{register?'TẠO TÀI KHOẢN':'MỪNG BẠN TRỞ LẠI'}</span><h1>{register?'Bắt đầu hành trình':'Đăng nhập'}</h1><p>Tiếp tục hành trình chinh phục tiếng Nhật của bạn.</p>{register&&<label>Họ và tên<input placeholder="Tên của bạn" value={prefs.name} onChange={e=>update({name:e.target.value})}/></label>}<label>Email<input type="email" placeholder="ban@email.com"/></label><label>Mật khẩu<input type="password" placeholder="Ít nhất 8 ký tự"/></label><button className="button primary full" onClick={()=>{update({loggedIn:true});navigate(register?'/welcome':'/')}}>{register?'Tạo tài khoản':'Đăng nhập'} <ChevronRight size={16}/></button><p>{register?'Đã có tài khoản?':'Chưa có tài khoản?'} <button className="text-link" onClick={()=>setRegister(!register)}>{register?'Đăng nhập':'Đăng ký'}</button></p><small>Đăng nhập demo — thông tin không gửi tới máy chủ.</small></div></div>}
 function WelcomePage({navigate}:{navigate:(p:string)=>void}){return <div className="onboarding-card"><span className="brand-mark">言</span><span className="eyebrow">BẮT ĐẦU HÀNH TRÌNH</span><h1>Rất vui được học cùng bạn!</h1><p>Hãy cá nhân hóa lộ trình để Kotoba gợi ý nội dung phù hợp với mục tiêu tiếng Nhật của bạn.</p><button className="button primary" onClick={()=>navigate('/onboarding/level')}>Thiết lập lộ trình <ChevronRight size={16}/></button><button className="text-link" onClick={()=>navigate('/')}>Để sau</button></div>}
 function LevelPage({prefs,update,navigate}:{prefs:Prefs;update:(p:Partial<Prefs>)=>void;navigate:(p:string)=>void}){return <div className="onboarding-card"><span className="eyebrow">BƯỚC 1 / 2</span><h1>Bạn đang hướng tới cấp độ nào?</h1><p>Chọn mục tiêu JLPT để cá nhân hóa nội dung học.</p><div className="level-options">{['N5','N4','N3','N2','N1'].map(x=><button key={x} className={prefs.level===x?'active':''} onClick={()=>update({level:x})}><b>{x}</b><small>{x==='N5'?'Mới bắt đầu':x==='N4'?'Sơ cấp':x==='N3'?'Trung cấp':x==='N2'?'Trên trung cấp':'Nâng cao'}</small></button>)}</div><div className="onboard-actions"><button className="button outline" onClick={()=>navigate('/welcome')}>Quay lại</button><button className="button primary" onClick={()=>navigate('/onboarding/goal')}>Tiếp tục <ChevronRight size={16}/></button></div></div>}
 function GoalPage({prefs,update,navigate}:{prefs:Prefs;update:(p:Partial<Prefs>)=>void;navigate:(p:string)=>void}){return <div className="onboarding-card"><span className="eyebrow">BƯỚC 2 / 2</span><h1>Mỗi ngày bạn muốn học bao lâu?</h1><p>Mục tiêu nhỏ và đều đặn sẽ giúp bạn tiến bộ bền vững.</p><div className="goal-options">{[10,15,20,30,45,60].map(x=><button className={prefs.goal===x?'active':''} key={x} onClick={()=>update({goal:x})}><b>{x} phút</b><small>{x<=15?'Nhẹ nhàng':x<=30?'Cân bằng':'Tập trung'}</small></button>)}</div><div className="onboard-actions"><button className="button outline" onClick={()=>navigate('/onboarding/level')}>Quay lại</button><button className="button primary" onClick={()=>navigate('/onboarding/done')}>Hoàn tất <Check size={16}/></button></div></div>}

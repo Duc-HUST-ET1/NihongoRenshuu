@@ -2881,9 +2881,20 @@ html:has(.mock-exam-page.quiz-active) {
   line-height: 1.6;
 }
 
-.auth-form > small {
-  color: var(--color-text-muted);
-  font-size: 12px;
+.auth-form .auth-error,
+.settings-panel .auth-error {
+  color: var(--color-danger);
+}
+
+.auth-account p {
+  overflow-wrap: anywhere;
+}
+
+.auth-learning-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
 }
 
 .auth-form .button.full {

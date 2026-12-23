@@ -10,6 +10,7 @@ try {
     learningTarget: process.env.LEARNING_API_TARGET,
     listeningTarget: process.env.LISTENING_API_TARGET,
     authTarget: process.env.AUTH_API_TARGET,
+    progressTarget: process.env.PROGRESS_API_TARGET,
     upstreamTimeoutMs: Number(process.env.UPSTREAM_TIMEOUT_MS ?? 5000),
   });
   server.once('error', error => {

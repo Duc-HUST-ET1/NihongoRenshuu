@@ -73,7 +73,8 @@ test('routes the published prefixes and forwards raw query strings, methods and 
 
 test('rejects unknown routes and paths with similar prefixes', async t => {
   const { base } = await testStack(t, echo('Learning'), echo('Listening'));
-  for (const path of ['/audio/n5/l1-cafe.wav', '/api/unknown', '/api/lessons-other', '/api/practice-old', '/api/listening-old', '/api/auth-old']) {
+  for (const path of ['/audio/n5/l1-cafe.wav', '/api/unknown', '/api/lessons-other', '/api/practice-old', '/api/listening-old',
+    '/api/auth-old', '/api/progress-old']) {
     const result = await fetch(`${base}${path}`);
     assert.equal(result.status, 404);
     assert.equal((await result.json()).error.code, 'NOT_FOUND');
@@ -155,6 +156,27 @@ test('routes Auth requests and preserves Cookie and separate Set-Cookie headers'
   assert.equal(JSON.parse(body.toString()).user.email, 'test@example.test');
 });
 
+test('routes Progress with the incoming session cookie, raw path and body', async t => {
+  const progress = createServer(async (request, response) => {
+    assert.equal(request.url, '/api/progress/attempts?lessonId=k1');
+    assert.equal(request.method, 'POST');
+    assert.equal(request.headers.cookie, 'nihongo_session=test-session');
+    assert.equal((await readBody(request)).toString(), '{"id":"attempt"}');
+    response.writeHead(201, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    response.end('{"attempt":{"id":"attempt"}}');
+  });
+  t.after(() => stop(progress));
+  const gateway = createGateway({ progressTarget: await listen(progress) });
+  t.after(() => stop(gateway));
+  const base = await listen(gateway);
+  const { response, body } = await rawRequest(`${base}/api/progress/attempts?lessonId=k1`, {
+    method: 'POST', headers: { Cookie: 'nihongo_session=test-session', 'Content-Type': 'application/json' },
+  }, '{"id":"attempt"}');
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.headers['cache-control'], 'no-store');
+  assert.equal(body.toString(), '{"attempt":{"id":"attempt"}}');
+});
+
 test('a stopped upstream returns 502 while the other service and subsequent retries work', async t => {
   const learning = echo('Learning');
   const listening = echo('Listening');
@@ -207,6 +229,7 @@ test('checks upstream origins and timeout at startup', () => {
     assert.throws(() => createGateway({ learningTarget: target }), /LEARNING_API_TARGET/);
   }
   assert.throws(() => createGateway({ authTarget: 'http://example.test/auth' }), /AUTH_API_TARGET/);
+  assert.throws(() => createGateway({ progressTarget: 'http://example.test/progress' }), /PROGRESS_API_TARGET/);
   for (const timeout of [0, -1, 0.5, NaN, 2_147_483_648]) {
     assert.throws(() => createGateway({ upstreamTimeoutMs: timeout }), /UPSTREAM_TIMEOUT_MS/);
   }

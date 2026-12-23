@@ -1,6 +1,6 @@
 # API Gateway
 
-Gateway là điểm vào HTTP chung cho Learning, Listening và Auth. Nó chuyển tiếp phương thức, path và query gốc tới dịch vụ tương ứng, rồi trả mã HTTP và nội dung phản hồi từ dịch vụ. Header `Cookie` và `Set-Cookie` đi qua Gateway để Auth quản lý phiên. Mỗi dịch vụ quản lý dữ liệu và SQLite của mình. Vite phục vụ audio của `l1` tại `/audio/n5/l1-cafe.wav`.
+Gateway là điểm vào HTTP chung cho Learning, Listening, Auth và Progress. Nó chuyển tiếp phương thức, path và query gốc tới dịch vụ tương ứng, rồi trả mã HTTP và nội dung phản hồi từ dịch vụ. Header `Cookie` và `Set-Cookie` đi qua Gateway để Auth quản lý phiên và Progress xác nhận phiên qua Auth API. Mỗi dịch vụ quản lý dữ liệu và SQLite của mình. Vite phục vụ audio của `l1` tại `/audio/n5/l1-cafe.wav`.
 
 | Tiền tố | Dịch vụ |
 | --- | --- |
@@ -8,10 +8,11 @@ Gateway là điểm vào HTTP chung cho Learning, Listening và Auth. Nó chuy�
 | `/api/practice` | Learning |
 | `/api/listening` | Listening |
 | `/api/auth` | Auth |
+| `/api/progress` | Progress |
 
 ## Chạy local
 
-Dùng Node.js 24.x. Khởi động Learning, Listening và Auth, rồi chạy từ thư mục gốc repo trong terminal riêng. [Hướng dẫn chạy local](../../README.md#run-locally)
+Dùng Node.js 24.x. Khởi động Learning, Listening, Auth và Progress, rồi chạy từ thư mục gốc repo trong terminal riêng. [Hướng dẫn chạy local](../../README.md#run-locally)
 
 ```sh
 cd backend/api-gateway
@@ -27,6 +28,7 @@ Gateway mặc định lắng nghe tại `http://127.0.0.1:3000`. Các biến sau
 | `LEARNING_API_TARGET` | `http://127.0.0.1:3001` | Origin HTTP(S) của Learning |
 | `LISTENING_API_TARGET` | `http://127.0.0.1:3002` | Origin HTTP(S) của Listening |
 | `AUTH_API_TARGET` | `http://127.0.0.1:3003` | Origin HTTP(S) của Auth |
+| `PROGRESS_API_TARGET` | `http://127.0.0.1:3004` | Origin HTTP(S) của Progress |
 | `UPSTREAM_TIMEOUT_MS` | `5000` | Hạn chót chuyển tiếp một yêu cầu, tính bằng mili giây |
 
 Địa chỉ dịch vụ là origin gồm giao thức, máy chủ và cổng. Nếu đổi cổng Gateway, đặt `GATEWAY_API_TARGET` ở Vite dev hoặc preview cho khớp.
@@ -40,10 +42,11 @@ curl -i http://127.0.0.1:3000/api/practice/n5-mixed
 curl -i 'http://127.0.0.1:3000/api/listening/lessons?level=N5'
 curl -i http://127.0.0.1:3000/api/listening/lessons/l1/questions
 curl -i http://127.0.0.1:3000/api/auth/session
+curl -i 'http://127.0.0.1:3000/api/progress/attempts?lessonId=k1'
 curl -i http://127.0.0.1:3000/api/lessons/missing
 ```
 
-Lệnh cuối trả `404 LESSON_NOT_FOUND` từ Learning. Khi dừng một dịch vụ, yêu cầu tới dịch vụ đó nhận `502 UPSTREAM_UNAVAILABLE` nếu mất kết nối hoặc `504 UPSTREAM_TIMEOUT` nếu quá hạn. Gateway trả các lỗi này dưới dạng JSON `{"error":{"code":"...","message":"..."}}`, để frontend hiển thị thông báo và nút **Thử lại**. Nếu kết nối đứt sau khi Gateway đã gửi header, Gateway đóng phản hồi đang dang dở.
+Yêu cầu Progress của khách trả `401 AUTH_REQUIRED`, và lệnh cuối trả `404 LESSON_NOT_FOUND` từ Learning. Khi dừng một dịch vụ, yêu cầu tới dịch vụ đó nhận `502 UPSTREAM_UNAVAILABLE` nếu mất kết nối hoặc `504 UPSTREAM_TIMEOUT` nếu quá hạn. Gateway trả các lỗi này dưới dạng JSON `{"error":{"code":"...","message":"..."}}`, để frontend hiển thị thông báo và nút **Thử lại**. Nếu kết nối đứt sau khi Gateway đã gửi header, Gateway đóng phản hồi đang dang dở.
 
 ## Test
 

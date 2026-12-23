@@ -5,7 +5,7 @@ Japanese Learning Platform is an online platform for Japanese learning, covering
 
 ## Run locally
 
-Use **Node.js 24.x** and npm. Open four terminals at the repository root and start the processes in the following order.
+Use **Node.js 24.x** and npm. Open five terminals at the repository root and start the processes in the following order.
 
 ### 1. Start the Learning Service
 
@@ -33,16 +33,26 @@ This service uses `backend/listening-service/data/listening.sqlite` and listens 
 
 To start with a temporary database, run `export LISTENING_DB_PATH="$(mktemp -d)/listening.sqlite"` in this terminal before the migration.
 
-### 3. Start the API Gateway
+### 3. Start the Auth Service
+
+```sh
+cd backend/auth-service
+npm run db:migrate
+npm start
+```
+
+Auth uses its own SQLite file at `backend/auth-service/data/auth.sqlite` and listens on `http://127.0.0.1:3003` by default. To use a temporary database, run `export AUTH_DB_PATH="$(mktemp -d)/auth.sqlite"` before migrating. Create an account through `/auth` when the frontend is running. [Auth commands, configuration and quick checks](backend/auth-service/README.md)
+
+### 4. Start the API Gateway
 
 ```sh
 cd backend/api-gateway
 npm start
 ```
 
-The Gateway listens on `http://127.0.0.1:3000`. It forwards `/api/lessons` and `/api/practice` to Learning, and `/api/listening` to Listening. If the services use different addresses, set `LEARNING_API_TARGET` and `LISTENING_API_TARGET` in the Gateway terminal. [API Gateway README](backend/api-gateway/README.md)
+The Gateway listens on `http://127.0.0.1:3000`. It forwards `/api/lessons` and `/api/practice` to Learning, `/api/listening` to Listening, and `/api/auth` to Auth. If the services use different addresses, set `LEARNING_API_TARGET`, `LISTENING_API_TARGET` and `AUTH_API_TARGET` in the Gateway terminal. [API Gateway README](backend/api-gateway/README.md)
 
-### 4. Start the web frontend
+### 5. Start the web frontend
 
 ```sh
 cd frontend/web
@@ -52,9 +62,11 @@ npm run dev
 
 Open the URL printed by Vite, usually `http://localhost:5173`. Vite sends `/api` requests to the Gateway. Set `GATEWAY_API_TARGET` in this terminal if the Gateway uses a different address. Open **Thư viện → N5 → Nghe hiểu → Có bài luyện** to find `l1`. Vite serves its audio from `/audio/n5/l1-cafe.wav` on the same origin.
 
+Open `/auth` to register or sign in. Reload to check the session, then sign out and reload to check the guest state. For a quick request through the Gateway, run `curl -i http://127.0.0.1:3000/api/auth/session`. A new guest session returns `200` with `{"user":null}`.
+
 ### Preview the production build
 
-With all three backend processes running, run these commands in `frontend/web` and open the preview URL printed by Vite.
+With all four backend processes running, run these commands in `frontend/web` and open the preview URL printed by Vite.
 
 ```sh
 npm run build
@@ -85,7 +97,7 @@ The frontend is separated from the backend. The backend contains an API Gateway 
 Each service is intended to build, test, and deploy independently. Services must not access another service's database directly. The frontend uses API contracts and does not import backend internals.
 
 ## Current development phase
-The web frontend is a React, TypeScript, and Vite prototype. Learning serves `k1`, `k2`, `v1`, `g1`, `r1` and the six-question N5 mixed practice set. Listening serves `l1`. Each service uses Node.js 24, `node:http` and its own SQLite database. The HTTP Gateway routes requests to both services. The browser grades attempts and uses saved snapshots for review and retry. [Local proxy settings](frontend/web/README.md#learning-api-for-k1)
+The web frontend is a React, TypeScript, and Vite prototype. Learning serves `k1`, `k2`, `v1`, `g1`, `r1` and the six-question N5 mixed practice set. Listening serves `l1`. Auth manages accounts and sign-in sessions. Each service uses Node.js 24, `node:http` and its own SQLite database. The HTTP Gateway routes requests to all three services. The browser grades attempts and uses saved snapshots for review and retry, including for guests. [Local proxy settings](frontend/web/README.md#learning-api-for-k1)
 
 Other backend services and infrastructure remain at the skeleton stage. No deployment/container stack or executable CI/CD workflow is selected here.
 

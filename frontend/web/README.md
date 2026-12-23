@@ -4,7 +4,7 @@ This frontend is a React, TypeScript, and Vite prototype. Learning supplies `k1`
 
 ## Run locally
 
-Start Learning, Listening, and API Gateway before running the frontend. [Four-terminal setup](../../README.md#run-locally)
+Start Learning, Listening, Auth and API Gateway before running the frontend. [Five-terminal setup](../../README.md#run-locally)
 
 ```sh
 npm ci
@@ -39,7 +39,7 @@ The Library independently loads [Learning summaries](../../shared/api-contracts/
 
 ## Prototype coverage
 
-- Mock login, registration, and onboarding for JLPT target and daily study goal.
+- `/auth` uses the same-origin Auth API for registration, sign-in, session lookup and sign-out. Onboarding and lesson and quiz history remain available to guests. [Auth contract](../../shared/api-contracts/auth/README.md)
 - Responsive dashboard, content library, and N5/N4 sample content across Kanji, vocabulary, grammar, and listening.
 - Lesson details with interactive ruby furigana, review list, flashcards, and quiz review.
 - Custom quizzes, section-based and full mock-test flows, results, progress, and preferences.
@@ -68,15 +68,18 @@ node --experimental-strip-types --test tests/*.test.mjs
 npm run build
 ```
 
-Browser integration tests use Node.js built-ins and a separate incognito browser context. With Learning, Listening, and API Gateway running, start these in separate terminals:
+Browser integration tests use Node.js built-ins and a separate incognito browser context. With Learning, Listening, Auth and API Gateway running, start these in separate terminals:
 
 ```sh
 npm run dev -- --host 127.0.0.1 --port 5176 --strictPort
 brave --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --remote-debugging-port=9230 --user-data-dir=/tmp/kotoba-k1-api-test about:blank
 node tests/learning-k1.e2e.mjs
+WEB_TEST_URL=http://127.0.0.1:5176 node tests/auth.e2e.mjs
 ```
 
 Use your Chrome/Chromium/Brave executable in the second command. `WEB_TEST_URL` and `BROWSER_CDP_URL` override the test defaults (`http://127.0.0.1:5176`, `http://127.0.0.1:9230`). Successful requests travel through Vite and the Gateway to the real APIs. Explicit fetch fault injection covers slow responses, errors, invalid payloads, and transports resolving after navigation. The suite checks quiz flows, audio playback, local results/history/retry, duplicate submit, library filters, independent request retry, and mobile loading/error layout. It blocks external Google Fonts requests to keep navigation checks independent of that service (screenshots use fallback fonts). Screenshots are written under `/tmp/learning-k1-*.png`.
+
+The Auth E2E defaults to the README Vite URL `http://localhost:5173`. Run it against a temporary `AUTH_DB_PATH` because it creates an account. It checks registration, duplicate and invalid login errors, the session cookie through Gateway, persistence on reload, sign-out, and guest access to history and both learning services.
 
 To exercise an actual pre-move `l1` result, pass its single `QuizResult` JSON object using `LEGACY_LISTENING_RESULT_PATH=/path/to/result.json node tests/learning-k1.e2e.mjs`. Use a result submitted with A, A and the last question skipped. The suite otherwise uses a record with the Sprint 10 snapshot format.
 

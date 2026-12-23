@@ -1,0 +1,136 @@
+import { createServer } from 'node:http';
+import { isAttemptId, readAttempt } from './attempt.mjs';
+import { createProgressRepository } from './database.mjs';
+
+const attemptsPath = '/api/progress/attempts';
+const maxBodyBytes = 32 * 1024;
+
+class RequestError extends Error {
+  constructor(status, code, message) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function invalidAttempt(message = 'Kết quả luyện bài N5 không hợp lệ.') {
+  return new RequestError(400, 'INVALID_ATTEMPT', message);
+}
+
+function sendJson(response, status, payload, headers) {
+  if (response.destroyed || response.writableEnded) return;
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
+  response.end(JSON.stringify(payload));
+}
+
+function sendError(response, status, code, message, headers) {
+  sendJson(response, status, { error: { code, message } }, headers);
+}
+
+async function readJson(request) {
+  const contentType = request.headers['content-type']?.split(';')[0].trim().toLowerCase();
+  if (contentType !== 'application/json') throw invalidAttempt('Yêu cầu phải có định dạng JSON.');
+  const tooLarge = () => invalidAttempt('Dữ liệu gửi lên quá lớn.');
+  if (Number(request.headers['content-length']) > maxBodyBytes) throw tooLarge();
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    length += chunk.length;
+    if (length > maxBodyBytes) throw tooLarge();
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
+  } catch {
+    throw invalidAttempt('Dữ liệu JSON không hợp lệ.');
+  }
+}
+
+async function getUserId(cookie, sessionUrl, signal) {
+  try {
+    const response = await fetch(sessionUrl, {
+      headers: { accept: 'application/json', ...(cookie ? { cookie } : {}) },
+      redirect: 'error',
+      signal,
+    });
+    if (response.status !== 200 || response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+      await response.body?.cancel();
+      throw new Error('Invalid Auth response');
+    }
+    const { user } = await response.json();
+    if (user === null) return null;
+    if (typeof user?.id === 'string' && user.id.length <= 128 && user.id.trim()) return user.id;
+    throw new Error('Invalid Auth user');
+  } catch {
+    throw new RequestError(503, 'AUTH_UNAVAILABLE', 'Không thể kiểm tra phiên với dịch vụ Auth. Vui lòng thử lại.');
+  }
+}
+
+export function createProgressServer(db, { authTarget = 'http://127.0.0.1:3003', authTimeoutMs = 3000 } = {}) {
+  const authOrigin = URL.parse(authTarget);
+  if (!authOrigin || !['http:', 'https:'].includes(authOrigin.protocol) || authOrigin.href !== `${authOrigin.origin}/`) {
+    throw new Error('AUTH_API_TARGET must be an HTTP(S) origin.');
+  }
+  if (!Number.isInteger(authTimeoutMs) || authTimeoutMs < 1 || authTimeoutMs > 2_147_483_647) {
+    throw new Error('AUTH_TIMEOUT_MS must be a positive integer in milliseconds.');
+  }
+  const sessionUrl = new URL('/api/auth/session', authOrigin);
+  const repository = createProgressRepository(db);
+
+  return createServer(async (request, response) => {
+    try {
+      const { pathname, searchParams } = new URL(request.url, 'http://localhost');
+      const isCollection = pathname === attemptsPath;
+      const detail = /^\/api\/progress\/attempts\/([^/]+)$/.exec(pathname);
+      if (!isCollection && !detail) {
+        sendError(response, 404, 'NOT_FOUND', 'Không tìm thấy đường dẫn.');
+        return;
+      }
+      if (request.method !== 'GET' && !(isCollection && request.method === 'POST')) {
+        sendError(response, 405, 'METHOD_NOT_ALLOWED', 'Phương thức không được hỗ trợ.', { Allow: isCollection ? 'GET, POST' : 'GET' });
+        return;
+      }
+
+      const controller = new AbortController();
+      response.once('close', () => controller.abort());
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(authTimeoutMs)]);
+      const userId = await getUserId(request.headers.cookie, sessionUrl, signal);
+      if (!userId) throw new RequestError(401, 'AUTH_REQUIRED', 'Vui lòng đăng nhập để dùng lịch sử tài khoản.');
+      const expectedAccount = request.headers['x-progress-account'];
+      if (expectedAccount !== undefined && expectedAccount !== userId) {
+        throw new RequestError(409, 'SESSION_CHANGED', 'Phiên đăng nhập đã đổi. Vui lòng kiểm tra tài khoản rồi thử lại.');
+      }
+
+      if (detail) {
+        const attempt = isAttemptId(detail[1]) ? repository.getAttempt(userId, detail[1]) : null;
+        if (!attempt) throw new RequestError(404, 'ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt luyện.');
+        sendJson(response, 200, { attempt });
+      } else if (request.method === 'GET') {
+        const lessonIds = searchParams.getAll('lessonId');
+        if (lessonIds.length !== 1 || lessonIds[0] !== 'k1') {
+          throw new RequestError(400, 'INVALID_REQUEST', 'Danh sách kết quả yêu cầu lessonId=k1.');
+        }
+        sendJson(response, 200, { attempts: repository.listAttempts(userId, 'k1') });
+      } else {
+        const body = await readJson(request);
+        const existing = isAttemptId(body?.id) ? repository.getAttempt(userId, body.id) : null;
+        if (existing) {
+          sendJson(response, 200, { attempt: existing });
+          return;
+        }
+        const validated = readAttempt(body);
+        if (!validated) throw invalidAttempt();
+        const { attempt, created } = repository.saveAttempt(userId, validated);
+        sendJson(response, created ? 201 : 200, { attempt });
+      }
+    } catch (error) {
+      if (response.destroyed || response.writableEnded) return;
+      request.resume();
+      if (error instanceof RequestError) sendError(response, error.status, error.code, error.message);
+      else {
+        console.error('Progress API request failed:', error);
+        sendError(response, 500, 'INTERNAL_ERROR', 'Không thể xử lý kết quả luyện tập. Vui lòng thử lại.');
+      }
+    }
+  });
+}

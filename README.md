@@ -5,7 +5,7 @@ Japanese Learning Platform is an online platform for Japanese learning, covering
 
 ## Run locally
 
-Use **Node.js 24.x** and npm. Open five terminals at the repository root and start the processes in the following order.
+Use **Node.js 24.x** and npm. Open six terminals at the repository root and start the processes in the following order.
 
 ### 1. Start the Learning Service
 
@@ -43,16 +43,26 @@ npm start
 
 Auth uses its own SQLite file at `backend/auth-service/data/auth.sqlite` and listens on `http://127.0.0.1:3003` by default. To use a temporary database, run `export AUTH_DB_PATH="$(mktemp -d)/auth.sqlite"` before migrating. Create an account through `/auth` when the frontend is running. [Auth commands, configuration and quick checks](backend/auth-service/README.md)
 
-### 4. Start the API Gateway
+### 4. Start the Progress Service
+
+```sh
+cd backend/progress-service
+npm run db:migrate
+npm start
+```
+
+Progress uses `backend/progress-service/data/progress.sqlite` and listens on `http://127.0.0.1:3004` by default. It verifies sessions through `AUTH_API_TARGET`, which defaults to `http://127.0.0.1:3003`. To use a temporary database, run `export PROGRESS_DB_PATH="$(mktemp -d)/progress.sqlite"` before migrating. [Progress Service README](backend/progress-service/README.md)
+
+### 5. Start the API Gateway
 
 ```sh
 cd backend/api-gateway
 npm start
 ```
 
-The Gateway listens on `http://127.0.0.1:3000`. It forwards `/api/lessons` and `/api/practice` to Learning, `/api/listening` to Listening, and `/api/auth` to Auth. If the services use different addresses, set `LEARNING_API_TARGET`, `LISTENING_API_TARGET` and `AUTH_API_TARGET` in the Gateway terminal. [API Gateway README](backend/api-gateway/README.md)
+The Gateway listens on `http://127.0.0.1:3000`. It forwards `/api/lessons` and `/api/practice` to Learning, `/api/listening` to Listening, `/api/auth` to Auth, and `/api/progress` to Progress. Set `LEARNING_API_TARGET`, `LISTENING_API_TARGET`, `AUTH_API_TARGET` and `PROGRESS_API_TARGET` in the Gateway terminal when the services use different addresses. [API Gateway README](backend/api-gateway/README.md)
 
-### 5. Start the web frontend
+### 6. Start the web frontend
 
 ```sh
 cd frontend/web
@@ -64,9 +74,11 @@ Open the URL printed by Vite, usually `http://localhost:5173`. Vite sends `/api`
 
 Open `/auth` to register or sign in. Reload to check the session, then sign out and reload to check the guest state. For a quick request through the Gateway, run `curl -i http://127.0.0.1:3000/api/auth/session`. A new guest session returns `200` with `{"user":null}`.
 
+Sign in and submit the N5 日 (`k1`) quiz. Open **Tiến độ** in another browser profile after signing in with the same account to review the saved attempt. Guests can keep their results on the device.
+
 ### Preview the production build
 
-With all four backend processes running, run these commands in `frontend/web` and open the preview URL printed by Vite.
+With all five backend processes running, run these commands in `frontend/web` and open the preview URL printed by Vite.
 
 ```sh
 npm run build
@@ -97,7 +109,7 @@ The frontend is separated from the backend. The backend contains an API Gateway 
 Each service is intended to build, test, and deploy independently. Services must not access another service's database directly. The frontend uses API contracts and does not import backend internals.
 
 ## Current development phase
-The web frontend is a React, TypeScript, and Vite prototype. Learning serves `k1`, `k2`, `v1`, `g1`, `r1` and the six-question N5 mixed practice set. Listening serves `l1`. Auth manages accounts and sign-in sessions. Each service uses Node.js 24, `node:http` and its own SQLite database. The HTTP Gateway routes requests to all three services. The browser grades attempts and uses saved snapshots for review and retry, including for guests. [Local proxy settings](frontend/web/README.md#learning-api-for-k1)
+The web frontend is a React, TypeScript, and Vite prototype. Learning serves `k1`, `k2`, `v1`, `g1`, `r1` and the six-question N5 mixed practice set. Listening serves `l1`. Auth manages accounts and sessions. Progress stores signed-in `k1` results by account. Each service uses Node.js 24, `node:http` and its own SQLite database. The HTTP Gateway routes requests to all four services. The browser grades attempts and uses saved snapshots for review and retry, including for guests. [Local proxy settings](frontend/web/README.md#learning-api-for-k1)
 
 Other backend services and infrastructure remain at the skeleton stage. No deployment/container stack or executable CI/CD workflow is selected here.
 

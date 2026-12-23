@@ -1,0 +1,77 @@
+import { LearningApiError } from './learningApi.ts';
+import { quizReview, type QuizResult } from './quiz.ts';
+
+const attemptsPath = '/api/progress/attempts';
+const record = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export const accountAttemptPath = (id: string) => `/progress/attempts/${encodeURIComponent(id)}`;
+
+export class ProgressSessionError extends LearningApiError {
+  constructor(message: string) {
+    super('http', message);
+  }
+}
+
+function invalidResponse(): never {
+  throw new LearningApiError('contract', 'Dữ liệu kết quả từ máy chủ không hợp lệ. Vui lòng thử lại.');
+}
+
+function readAttempt(value: unknown, expectedId?: string): QuizResult {
+  if (!record(value) || typeof value.id !== 'string' || !value.id
+    || (expectedId !== undefined && value.id !== expectedId)
+    || value.type !== 'lesson' || value.lessonId !== 'k1' || value.level !== 'N5'
+    || typeof value.submittedAt !== 'string' || !quizReview(value as QuizResult, [])) {
+    return invalidResponse();
+  }
+  return value as QuizResult;
+}
+
+async function requestProgress(path: string, accountId: string, signal: AbortSignal, attempt?: QuizResult) {
+  const timeout = AbortSignal.timeout(15000);
+  const headers: Record<string, string> = { Accept: 'application/json', 'X-Progress-Account': accountId };
+  if (attempt) headers['Content-Type'] = 'application/json';
+  let response: Response;
+  let body: unknown;
+  try {
+    response = await fetch(path, {
+      method: attempt ? 'POST' : 'GET', headers, credentials: 'same-origin', cache: 'no-store',
+      signal: AbortSignal.any([signal, timeout]), body: attempt ? JSON.stringify(attempt) : undefined,
+    });
+    body = await response.json().catch((error: unknown) => {
+      if (error instanceof SyntaxError) return undefined;
+      throw error;
+    });
+  } catch (error) {
+    if (signal.aborted) throw error;
+    throw new LearningApiError('network', timeout.aborted ? 'Dịch vụ tiến độ phản hồi quá lâu. Vui lòng thử lại.'
+      : 'Không thể kết nối với dịch vụ tiến độ. Vui lòng thử lại.');
+  }
+  if (!response.ok) {
+    const detail = record(body) ? body.error : undefined;
+    const message = record(detail) && typeof detail.message === 'string' && detail.message.trim()
+      ? detail.message : `Dịch vụ tiến độ trả lỗi HTTP ${response.status}. Vui lòng thử lại.`;
+    if (response.status === 401 || (response.status === 409 && record(detail) && detail.code === 'SESSION_CHANGED')) {
+      throw new ProgressSessionError(message);
+    }
+    throw new LearningApiError(response.status === 404 ? 'not-found' : 'http', message);
+  }
+  if (!record(body)) return invalidResponse();
+  return body;
+}
+
+export async function loadProgressAttempts(accountId: string, signal: AbortSignal): Promise<QuizResult[]> {
+  const { attempts } = await requestProgress(`${attemptsPath}?lessonId=k1`, accountId, signal);
+  if (!Array.isArray(attempts)) return invalidResponse();
+  return attempts.map(attempt => readAttempt(attempt));
+}
+
+export async function loadProgressAttempt(id: string, accountId: string, signal: AbortSignal) {
+  const { attempt } = await requestProgress(`${attemptsPath}/${encodeURIComponent(id)}`, accountId, signal);
+  return readAttempt(attempt, id);
+}
+
+export async function saveProgressAttempt(result: QuizResult, accountId: string, signal: AbortSignal) {
+  const { attempt } = await requestProgress(attemptsPath, accountId, signal, result);
+  return readAttempt(attempt, result.id);
+}

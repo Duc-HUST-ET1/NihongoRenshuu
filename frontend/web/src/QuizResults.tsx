@@ -27,7 +27,11 @@ function resultTime(value: string) {
     : date.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 }
 
-function QuizHistoryResult({ result, retries = [], nested = false }: { result: QuizResult; retries?: QuizResult[]; nested?: boolean }) {
+const deviceResultPath = (id: string) => `/quiz/results/${encodeURIComponent(id)}`;
+
+function QuizHistoryResult({ result, retries = [], nested = false, resultPath }: {
+  result: QuizResult; retries?: QuizResult[]; nested?: boolean; resultPath: (id: string) => string;
+}) {
   const score = quizScore(result);
   const time = resultTime(result.submittedAt);
   const title = resultTitle(result);
@@ -42,7 +46,7 @@ function QuizHistoryResult({ result, retries = [], nested = false }: { result: Q
     </div>
     <div className="quiz-history-actions">
       {score.percentage !== null && <span className="score-tag" aria-label={`Tỷ lệ đúng ${score.percentage}%`}>{score.percentage}%</span>}
-      <Link className="button outline" to={`/quiz/results/${encodeURIComponent(result.id)}`}
+      <Link className="button outline" to={resultPath(result.id)}
         aria-label={grouped ? `${linkLabel} · ${title} · ${score.label}` : undefined}
         onFocus={grouped ? event => {
           if (event.currentTarget.matches(':focus-visible')) {
@@ -51,24 +55,26 @@ function QuizHistoryResult({ result, retries = [], nested = false }: { result: Q
         } : undefined}>{linkLabel}</Link>
     </div>
     {retries.length > 0 && <ul className="quiz-history-retries" role="list" aria-label="Lượt luyện lại theo kỹ năng">
-      {retries.map(retry => <QuizHistoryResult key={retry.id} result={retry} nested />)}
+      {retries.map(retry => <QuizHistoryResult key={retry.id} result={retry} resultPath={resultPath} nested />)}
     </ul>}
   </li>;
 }
 
-export function QuizHistory({ results, legacy, groupSkillRetries = false }: { results: QuizResult[]; legacy: number[]; groupSkillRetries?: boolean }) {
+export function QuizHistory({ results, legacy, groupSkillRetries = false, resultPath = deviceResultPath }: {
+  results: QuizResult[]; legacy: number[]; groupSkillRetries?: boolean; resultPath?: (id: string) => string;
+}) {
   if (!results.length && !legacy.length) return <div className="empty-state">Chưa có kết quả nào. Hãy thử bài kiểm tra đầu tiên!</div>;
   return <ul className="history-list quiz-history-list">
     {groupSkillRetries
-      ? groupQuizHistory(results).map(({ result, retries }) => <QuizHistoryResult key={result.id} result={result} retries={retries} />)
-      : results.slice().reverse().map(result => <QuizHistoryResult key={result.id} result={result} />)}
+      ? groupQuizHistory(results).map(({ result, retries }) => <QuizHistoryResult key={result.id} result={result} retries={retries} resultPath={resultPath} />)
+      : results.slice().reverse().map(result => <QuizHistoryResult key={result.id} result={result} resultPath={resultPath} />)}
     {legacy.slice().reverse().map((correctCount, index) => <li className="quiz-history-row" key={`legacy-${index}`}>
       <div className="quiz-history-copy"><h3>Kết quả đã lưu trước đây / thi thử</h3><p>{quizScore({ correctCount }).label}</p><p className="quiz-history-note">Chưa lưu tổng số câu và lựa chọn từng câu.</p></div>
     </li>)}
   </ul>;
 }
 
-export function QuizResultPage({ results }: { results: QuizResult[] }) {
+export function QuizResultPage({ results, account = false }: { results: QuizResult[]; account?: boolean }) {
   const { resultId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -76,10 +82,14 @@ export function QuizResultPage({ results }: { results: QuizResult[] }) {
   const result = results.find(item => item.id === resultId);
   if (!result) return <div className="empty-state"><h1>Không tìm thấy kết quả</h1><p>Lượt luyện này không còn trong lịch sử trên thiết bị.</p><Link className="button primary" to="/quiz">Về Kiểm tra</Link></div>;
   const lessonState = createLessonNavigationState(returnTo, getApiLessonNavigation(location.state, result.lessonId));
-  return <QuizResultView key={result.id} result={result} lessonState={lessonState} onRetry={() => navigate(`${result.type === 'mock' ? '/mock' : '/quiz'}?retry=${encodeURIComponent(result.id)}`, { state: lessonState })}/>;
+  const retryQuery = `?retry=${encodeURIComponent(result.id)}${account ? '&source=account' : ''}`;
+  return <QuizResultView key={result.id} result={result} lessonState={lessonState} account={account}
+    onRetry={() => navigate(`${result.type === 'mock' ? '/mock' : '/quiz'}${retryQuery}`, { state: lessonState })}/>;
 }
 
-export function QuizResultView({ result, onRetry, lessonState }: { result: QuizResult; onRetry: () => void; lessonState: LessonNavigationState }) {
+export function QuizResultView({ result, onRetry, lessonState, account = false }: {
+  result: QuizResult; onRetry: () => void; lessonState: LessonNavigationState; account?: boolean;
+}) {
   const [filter, setFilter] = useState<'all' | 'incorrect' | 'skipped'>('all');
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const score = quizScore(result);
@@ -113,11 +123,12 @@ export function QuizResultView({ result, onRetry, lessonState }: { result: QuizR
     {result.type === 'mock' && <p className="mock-completion-note">{result.completionReason === 'timeout' ? 'Đã tự nộp khi hết giờ.' : 'Đã nộp bài.'} Điểm thô: mỗi câu đúng được tính một câu, câu sai hoặc bỏ qua không được tính.</p>}
     <p className="quiz-result-note">Kết quả phục vụ luyện tập, không phải điểm quy đổi hoặc dự đoán kết quả JLPT chính thức.</p>
     <div className="session-actions result-actions">
-      {missedCount > 0 && <Link className="button primary" to={`/quiz?retry=${encodeURIComponent(result.id)}&mode=missed`} state={lessonState}>{missedRetryLabel} ({missedCount} câu)</Link>}
+      {missedCount > 0 && <Link className="button primary" to={`/quiz?retry=${encodeURIComponent(result.id)}&mode=missed${account ? '&source=account' : ''}`} state={lessonState}>{missedRetryLabel} ({missedCount} câu)</Link>}
       {wrong > 0 && <button className={`button ${missedCount ? 'outline' : 'primary'}`} onClick={reviewWrong}>Ôn câu sai ({wrong})</button>}
       {review && <button className={`button ${wrong || missedCount ? 'outline' : 'primary'}`} onClick={onRetry}><RotateCcw size={16} aria-hidden="true"/> Làm lại</button>}
       {result.lessonId && <Link className="button outline" to={`/learn/${encodeURIComponent(result.lessonId)}`} state={lessonState}>Về bài học</Link>}
       {result.type === 'mock' && <Link className="button outline" to="/mock">Chọn đề mẫu</Link>}
+      {account && <Link className="button outline" to="/progress">Về Tiến độ</Link>}
       <Link className="button outline" to="/quiz">Về Kiểm tra</Link>
     </div>
     {sectionScores && <section className="result-breakdown mock-section-results" aria-labelledby="mock-section-results-title"><h2 id="mock-section-results-title">Kết quả theo phần</h2><dl>{sectionScores.map(section => <div key={section.id} data-section-id={section.id}><dt>{section.title}</dt><dd><strong>{section.correctCount}/{section.totalCount} câu đúng</strong><span>{section.wrongCount} sai · {section.skippedCount} bỏ qua</span></dd></div>)}</dl></section>}

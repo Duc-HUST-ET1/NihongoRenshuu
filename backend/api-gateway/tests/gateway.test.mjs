@@ -73,7 +73,7 @@ test('routes the published prefixes and forwards raw query strings, methods and 
 
 test('rejects unknown routes and paths with similar prefixes', async t => {
   const { base } = await testStack(t, echo('Learning'), echo('Listening'));
-  for (const path of ['/audio/n5/l1-cafe.wav', '/api/unknown', '/api/lessons-other', '/api/practice-old', '/api/listening-old']) {
+  for (const path of ['/audio/n5/l1-cafe.wav', '/api/unknown', '/api/lessons-other', '/api/practice-old', '/api/listening-old', '/api/auth-old']) {
     const result = await fetch(`${base}${path}`);
     assert.equal(result.status, 404);
     assert.equal((await result.json()).error.code, 'NOT_FOUND');
@@ -124,6 +124,35 @@ test('removes connection-scoped fields and points Host to the configured origin'
   assert.equal(response.headers['x-response-end-to-end'], 'keep');
   assert.deepEqual(response.headers['set-cookie'], ['a=1', 'b=2']);
   assert.equal(body.toString(), 'ok');
+});
+
+test('routes Auth requests and preserves Cookie and separate Set-Cookie headers', async t => {
+  const requests = [];
+  const session = 'nihongo_session=test-session; Max-Age=3600; Path=/api/auth; HttpOnly; SameSite=Lax; Secure';
+  const extra = 'test=1; Path=/api/auth; SameSite=Lax';
+  const auth = createServer(async (request, response) => {
+    requests.push({ path: request.url, method: request.method, cookie: request.headers.cookie,
+      body: (await readBody(request)).toString() });
+    response.writeHead(201, {
+      'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Set-Cookie': [session, extra],
+    });
+    response.end('{"user":{"id":"test-id","name":"Test","email":"test@example.test"}}');
+  });
+  t.after(() => stop(auth));
+  const gateway = createGateway({ authTarget: await listen(auth) });
+  t.after(() => stop(gateway));
+  const base = await listen(gateway);
+  const sent = '{"name":"Test","email":"test@example.test","password":"test-password"}';
+  const { response, body } = await rawRequest(`${base}/api/auth/register?client=web%2Bpreview`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: 'nihongo_session=old-session' },
+  }, sent);
+  assert.deepEqual(requests, [{
+    path: '/api/auth/register?client=web%2Bpreview', method: 'POST', cookie: 'nihongo_session=old-session', body: sent,
+  }]);
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.headers['cache-control'], 'no-store');
+  assert.deepEqual(response.headers['set-cookie'], [session, extra]);
+  assert.equal(JSON.parse(body.toString()).user.email, 'test@example.test');
 });
 
 test('a stopped upstream returns 502 while the other service and subsequent retries work', async t => {
@@ -177,6 +206,7 @@ test('checks upstream origins and timeout at startup', () => {
     'http://user@example.test', 'http://example.test/#foo']) {
     assert.throws(() => createGateway({ learningTarget: target }), /LEARNING_API_TARGET/);
   }
+  assert.throws(() => createGateway({ authTarget: 'http://example.test/auth' }), /AUTH_API_TARGET/);
   for (const timeout of [0, -1, 0.5, NaN, 2_147_483_648]) {
     assert.throws(() => createGateway({ upstreamTimeoutMs: timeout }), /UPSTREAM_TIMEOUT_MS/);
   }

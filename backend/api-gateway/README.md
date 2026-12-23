@@ -1,16 +1,17 @@
 # API Gateway
 
-Gateway là điểm vào HTTP chung cho Learning và Listening. Nó chuyển tiếp phương thức, path và query gốc tới dịch vụ tương ứng, rồi trả mã HTTP và nội dung phản hồi từ dịch vụ. Mỗi dịch vụ quản lý nội dung và SQLite của mình. Vite phục vụ audio của `l1` tại `/audio/n5/l1-cafe.wav`.
+Gateway là điểm vào HTTP chung cho Learning, Listening và Auth. Nó chuyển tiếp phương thức, path và query gốc tới dịch vụ tương ứng, rồi trả mã HTTP và nội dung phản hồi từ dịch vụ. Header `Cookie` và `Set-Cookie` đi qua Gateway để Auth quản lý phiên. Mỗi dịch vụ quản lý dữ liệu và SQLite của mình. Vite phục vụ audio của `l1` tại `/audio/n5/l1-cafe.wav`.
 
 | Tiền tố | Dịch vụ |
 | --- | --- |
 | `/api/lessons` | Learning |
 | `/api/practice` | Learning |
 | `/api/listening` | Listening |
+| `/api/auth` | Auth |
 
 ## Chạy local
 
-Dùng Node.js 24.x. Khởi động [Learning](../learning-service/README.md) và [Listening](../listening-service/README.md), rồi chạy từ thư mục gốc repo trong terminal riêng.
+Dùng Node.js 24.x. Khởi động Learning, Listening và Auth, rồi chạy từ thư mục gốc repo trong terminal riêng. [Hướng dẫn chạy local](../../README.md#run-locally)
 
 ```sh
 cd backend/api-gateway
@@ -25,6 +26,7 @@ Gateway mặc định lắng nghe tại `http://127.0.0.1:3000`. Các biến sau
 | `PORT` | `3000` | Cổng lắng nghe |
 | `LEARNING_API_TARGET` | `http://127.0.0.1:3001` | Origin HTTP(S) của Learning |
 | `LISTENING_API_TARGET` | `http://127.0.0.1:3002` | Origin HTTP(S) của Listening |
+| `AUTH_API_TARGET` | `http://127.0.0.1:3003` | Origin HTTP(S) của Auth |
 | `UPSTREAM_TIMEOUT_MS` | `5000` | Hạn chót chuyển tiếp một yêu cầu, tính bằng mili giây |
 
 Địa chỉ dịch vụ là origin gồm giao thức, máy chủ và cổng. Nếu đổi cổng Gateway, đặt `GATEWAY_API_TARGET` ở Vite dev hoặc preview cho khớp.
@@ -37,6 +39,7 @@ curl -i http://127.0.0.1:3000/api/lessons/r1
 curl -i http://127.0.0.1:3000/api/practice/n5-mixed
 curl -i 'http://127.0.0.1:3000/api/listening/lessons?level=N5'
 curl -i http://127.0.0.1:3000/api/listening/lessons/l1/questions
+curl -i http://127.0.0.1:3000/api/auth/session
 curl -i http://127.0.0.1:3000/api/lessons/missing
 ```
 
@@ -44,4 +47,4 @@ Lệnh cuối trả `404 LESSON_NOT_FOUND` từ Learning. Khi dừng một dịc
 
 ## Test
 
-Chạy `npm test` trong `backend/api-gateway`. Bộ test tạo các máy chủ HTTP loopback tạm để kiểm tra định tuyến, path và query, phản hồi nguyên vẹn, lỗi kết nối, thời gian chờ và phục hồi của từng đích.
+Chạy `npm test` trong `backend/api-gateway`. Bộ test tạo các máy chủ HTTP loopback tạm để kiểm tra định tuyến, path và query, phản hồi nguyên vẹn, hai chiều cookie Auth, lỗi kết nối, thời gian chờ và phục hồi của từng đích.

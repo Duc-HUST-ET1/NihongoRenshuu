@@ -32,10 +32,11 @@ function sendError(response, status, code, message) {
 }
 
 export function createGateway({ learningTarget = 'http://127.0.0.1:3001', listeningTarget = 'http://127.0.0.1:3002',
-  upstreamTimeoutMs = 5000 } = {}) {
+  authTarget = 'http://127.0.0.1:3003', upstreamTimeoutMs = 5000 } = {}) {
   const learning = { name: 'Learning', origin: configuredOrigin(learningTarget, 'LEARNING_API_TARGET') };
   const listening = { name: 'Listening', origin: configuredOrigin(listeningTarget, 'LISTENING_API_TARGET') };
-  const routes = [['/api/lessons', learning], ['/api/practice', learning], ['/api/listening', listening]];
+  const auth = { name: 'Auth', origin: configuredOrigin(authTarget, 'AUTH_API_TARGET') };
+  const routes = [['/api/lessons', learning], ['/api/practice', learning], ['/api/listening', listening], ['/api/auth', auth]];
   if (!Number.isInteger(upstreamTimeoutMs) || upstreamTimeoutMs < 1 || upstreamTimeoutMs > 2_147_483_647) {
     throw new Error('UPSTREAM_TIMEOUT_MS must be an integer between 1 and 2147483647.');
   }

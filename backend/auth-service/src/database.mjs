@@ -57,38 +57,42 @@ export function createAuthRepository(db) {
   const insertUser = db.prepare(`INSERT INTO users (id, name, email, password_salt, password_digest, created_at)
     VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING`);
   const findUser = db.prepare('SELECT id, name, email, password_salt, password_digest FROM users WHERE email = ?');
-  const findSessionUser = db.prepare(`SELECT users.id, users.name, users.email FROM sessions
+  const findSession = db.prepare(`SELECT users.id, users.name, users.email, sessions.expires_at FROM sessions
     JOIN users ON users.id = sessions.user_id WHERE token_digest = ? AND expires_at > ?`);
   const insertSession = db.prepare('INSERT INTO sessions (token_digest, user_id, expires_at) VALUES (?, ?, ?)');
   const deleteSession = db.prepare('DELETE FROM sessions WHERE token_digest = ?');
   const deleteExpiredSessions = db.prepare('DELETE FROM sessions WHERE expires_at <= ?');
 
-  function replaceSession(userId, session, previousDigest, now) {
+  function revokeSessions(digests) {
+    for (const digest of digests) deleteSession.run(digest);
+  }
+
+  function replaceSession(userId, session, previousDigests, now) {
     deleteExpiredSessions.run(now);
-    if (previousDigest) deleteSession.run(previousDigest);
+    revokeSessions(previousDigests);
     insertSession.run(session.digest, userId, session.expiresAt);
   }
 
   return {
-    register(user, password, session, previousDigest, now) {
+    register(user, password, session, previousDigests, now) {
       return transaction(db, () => {
         const { changes } = insertUser.run(user.id, user.name, user.email, password.salt, password.digest, now);
         if (!changes) return false;
-        replaceSession(user.id, session, previousDigest, now);
+        replaceSession(user.id, session, previousDigests, now);
         return true;
       });
     },
     getUserByEmail(email) {
       return findUser.get(email);
     },
-    startSession(userId, session, previousDigest, now) {
-      transaction(db, () => replaceSession(userId, session, previousDigest, now));
+    startSession(userId, session, previousDigests, now) {
+      transaction(db, () => replaceSession(userId, session, previousDigests, now));
     },
-    getSessionUser(digest, now) {
-      return digest ? findSessionUser.get(digest, now) ?? null : null;
+    getSession(digest, now) {
+      return findSession.get(digest, now);
     },
-    revokeSession(digest) {
-      if (digest) deleteSession.run(digest);
+    revokeSessions(digests) {
+      if (digests.length) transaction(db, () => revokeSessions(digests));
     },
   };
 }

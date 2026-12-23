@@ -8,7 +8,8 @@ const scryptOptions = { N: 65_536, r: 8, p: 2, maxmem: 128 * 1024 * 1024 };
 const dummySalt = Buffer.alloc(16);
 const dummyDigest = Buffer.alloc(64);
 const cookieName = 'nihongo_session';
-const cookiePath = '/api/auth';
+const cookiePath = '/api';
+const legacyCookiePath = '/api/auth';
 const maxBodyBytes = 8 * 1024;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 const methods = new Map([
@@ -93,11 +94,16 @@ function digestToken(token) {
   return createHash('sha256').update(token).digest();
 }
 
-function readSessionDigest(request) {
+function readSessionTokens(request) {
   const prefix = `${cookieName}=`;
-  const cookie = request.headers.cookie?.split(';').map(item => item.trim()).find(item => item.startsWith(prefix));
-  const token = cookie?.slice(prefix.length);
-  return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? digestToken(token) : null;
+  const tokens = new Set();
+  for (const field of request.headers.cookie?.split(';') ?? []) {
+    const cookie = field.trim();
+    if (!cookie.startsWith(prefix)) continue;
+    const token = cookie.slice(prefix.length);
+    if (/^[A-Za-z0-9_-]{43}$/.test(token)) tokens.add(token);
+  }
+  return [...tokens].map(token => ({ token, digest: digestToken(token) }));
 }
 
 function makeSession(now, ttlSeconds) {
@@ -105,8 +111,14 @@ function makeSession(now, ttlSeconds) {
   return { token, digest: digestToken(token), expiresAt: now + ttlSeconds * 1000 };
 }
 
-function sessionCookie(token, maxAge, secure) {
-  return `${cookieName}=${token}; Path=${cookiePath}; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+function sessionCookie(token, maxAge, secure, path) {
+  return `${cookieName}=${token}; Path=${path}; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+}
+
+function sessionCookies(token, maxAge, secure) {
+  return {
+    'Set-Cookie': [sessionCookie(token, maxAge, secure, cookiePath), sessionCookie('', 0, secure, legacyCookiePath)],
+  };
 }
 
 export function createAuthServer(db, { cookieSecure = false, sessionTtlSeconds = defaultSessionTtlSeconds, clock = Date.now } = {}) {
@@ -128,18 +140,28 @@ export function createAuthServer(db, { cookieSecure = false, sessionTtlSeconds =
         return;
       }
 
-      const previousDigest = readSessionDigest(request);
+      const tokens = readSessionTokens(request);
+      const secure = cookieSecure || request.socket.encrypted === true;
       if (pathname === '/api/auth/session') {
-        const user = repository.getSessionUser(previousDigest, clock());
-        sendJson(response, 200, { user });
+        const now = clock();
+        for (const { token, digest } of tokens) {
+          const session = repository.getSession(digest, now);
+          if (!session) continue;
+          const { expires_at, ...user } = session;
+          // A browser may still hold the Sprint 12 cookie scoped to /api/auth.
+          const remainingSeconds = Math.floor((expires_at - now) / 1000);
+          sendJson(response, 200, { user }, sessionCookies(token, remainingSeconds, secure));
+          return;
+        }
+        sendJson(response, 200, { user: null });
         return;
       }
 
       const body = await readJson(request);
-      const secure = cookieSecure || request.socket.encrypted === true;
+      const previousDigests = tokens.map(({ digest }) => digest);
       if (pathname === '/api/auth/logout') {
-        repository.revokeSession(previousDigest);
-        sendJson(response, 200, { user: null }, { 'Set-Cookie': sessionCookie('', 0, secure) });
+        repository.revokeSessions(previousDigests);
+        sendJson(response, 200, { user: null }, sessionCookies('', 0, secure));
         return;
       }
 
@@ -153,7 +175,7 @@ export function createAuthServer(db, { cookieSecure = false, sessionTtlSeconds =
         const digest = await deriveKey(password, salt, 64, scryptOptions);
         const now = clock();
         session = makeSession(now, sessionTtlSeconds);
-        if (!repository.register(user, { salt, digest }, session, previousDigest, now)) {
+        if (!repository.register(user, { salt, digest }, session, previousDigests, now)) {
           errorResponse(response, 409, 'EMAIL_TAKEN', 'Email này đã được đăng ký.');
           return;
         }
@@ -169,9 +191,9 @@ export function createAuthServer(db, { cookieSecure = false, sessionTtlSeconds =
         user = { id: account.id, name: account.name, email: account.email };
         const now = clock();
         session = makeSession(now, sessionTtlSeconds);
-        repository.startSession(user.id, session, previousDigest, now);
+        repository.startSession(user.id, session, previousDigests, now);
       }
-      sendJson(response, register ? 201 : 200, { user }, { 'Set-Cookie': sessionCookie(session.token, sessionTtlSeconds, secure) });
+      sendJson(response, register ? 201 : 200, { user }, sessionCookies(session.token, sessionTtlSeconds, secure));
     } catch (error) {
       if (response.destroyed || response.writableEnded) return;
       request.resume();

@@ -2,7 +2,7 @@
 // WEB_TEST_URL, GATEWAY_TEST_URL and BROWSER_CDP_URL override the local defaults.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { CdpConnection, waitFor } from './browser-cdp.mjs';
 
 const web = new URL(process.env.WEB_TEST_URL || 'http://localhost:5173');
 const gateway = new URL(process.env.GATEWAY_TEST_URL || 'http://127.0.0.1:3000');
@@ -16,76 +16,6 @@ const password = 'Local sprint 12 test phrase';
 const form = '.auth-form form';
 const account = '.auth-account';
 const alert = '.auth-form [role="alert"]';
-
-async function waitFor(check, description) {
-  const expiresAt = Date.now() + 20_000;
-  while (Date.now() < expiresAt) {
-    const result = await check();
-    if (result) return result;
-    await sleep(50);
-  }
-  throw new Error(`Timed out waiting for ${description}`);
-}
-
-class CdpConnection {
-  nextId = 0;
-  pending = new Map();
-  methods = new Map();
-  finished = new Set();
-  responses = [];
-
-  static async open(url) {
-    const connection = new CdpConnection();
-    connection.socket = new WebSocket(url);
-    await new Promise((resolve, reject) => {
-      connection.socket.addEventListener('open', resolve, { once: true });
-      connection.socket.addEventListener('error', reject, { once: true });
-    });
-    connection.socket.addEventListener('message', event => connection.receive(JSON.parse(event.data)));
-    connection.socket.addEventListener('close', () => {
-      for (const request of connection.pending.values()) request.reject(new Error('CDP connection closed'));
-      connection.pending.clear();
-    });
-    return connection;
-  }
-
-  receive({ id, method, params, result, error }) {
-    const pending = this.pending.get(id);
-    if (pending) {
-      this.pending.delete(id);
-      if (error) pending.reject(new Error(`${pending.method}: ${error.message}`));
-      else pending.resolve(result);
-      return;
-    }
-    if (method === 'Network.requestWillBeSent') {
-      this.methods.set(params.requestId, params.request.method);
-    }
-    if (method === 'Network.responseReceived') {
-      this.responses.push({ requestId: params.requestId, method: this.methods.get(params.requestId),
-        url: params.response.url, status: params.response.status });
-    }
-    if (method === 'Network.loadingFinished') this.finished.add(params.requestId);
-  }
-
-  send(method, params = {}) {
-    const id = ++this.nextId;
-    const promise = new Promise((resolve, reject) => this.pending.set(id, { method, resolve, reject }));
-    this.socket.send(JSON.stringify({ id, method, params }));
-    return promise;
-  }
-
-  async evaluate(expression, userGesture = false) {
-    const { result, exceptionDetails } = await this.send('Runtime.evaluate', {
-      expression, userGesture, returnByValue: true, awaitPromise: true,
-    });
-    if (exceptionDetails) throw new Error(result.description || exceptionDetails.text);
-    return result.value;
-  }
-
-  async wait(expression, description) {
-    return waitFor(() => this.evaluate(expression), description);
-  }
-}
 
 const { webSocketDebuggerUrl } = await (await fetch(new URL('/json/version', cdp))).json();
 const browser = await CdpConnection.open(webSocketDebuggerUrl);
@@ -210,7 +140,7 @@ try {
   assert.ok(cookie, 'Browser stored the session cookie returned through the web origin');
   assert.equal(cookie.httpOnly, true);
   assert.equal(cookie.sameSite, 'Lax');
-  assert.equal(cookie.path, authPrefix);
+  assert.equal(cookie.path, '/api');
   if (web.protocol === 'https:') assert.equal(cookie.secure, true);
   assert.equal(await page.evaluate(`document.cookie.includes(${JSON.stringify(cookieName + '=')})`), false);
   const gatewayResponse = await fetch(new URL(`${authPrefix}/session`, gateway), {

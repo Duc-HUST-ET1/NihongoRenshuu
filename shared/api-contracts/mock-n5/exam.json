@@ -1,0 +1,82 @@
+{
+  "id": "n5-sample-v1",
+  "title": "Đề luyện N5 mẫu",
+  "level": "N5",
+  "sections": [
+    {
+      "id": "language",
+      "title": "Kiến thức ngôn ngữ",
+      "description": "Kanji · Từ vựng · Ngữ pháp",
+      "durationSeconds": 360,
+      "questionIds": [
+        "k1-meaning",
+        "v1-meaning",
+        "g1-write",
+        "k1-example"
+      ]
+    },
+    {
+      "id": "reading",
+      "title": "Đọc hiểu",
+      "description": "Đọc thông báo và tin nhắn ngắn",
+      "durationSeconds": 360,
+      "questionIds": [
+        "mock-n5-library-days",
+        "mock-n5-library-hours",
+        "mock-n5-meeting-place"
+      ]
+    },
+    {
+      "id": "conversation",
+      "title": "Hội thoại mẫu",
+      "description": "Đọc transcript · Chưa có âm thanh",
+      "durationSeconds": 180,
+      "questionIds": [
+        "mock-n5-conversation-order",
+        "mock-n5-conversation-price"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "k1-meaning",
+      "lessonId": "k1",
+      "skill": "Kanji"
+    },
+    {
+      "id": "v1-meaning",
+      "lessonId": "v1",
+      "skill": "Từ vựng"
+    },
+    {
+      "id": "g1-write",
+      "lessonId": "g1",
+      "skill": "Ngữ pháp"
+    },
+    {
+      "id": "k1-example",
+      "lessonId": "k1",
+      "skill": "Kanji"
+    },
+    {
+      "id": "mock-n5-library-days",
+      "skill": "Đọc hiểu"
+    },
+    {
+      "id": "mock-n5-library-hours",
+      "skill": "Đọc hiểu"
+    },
+    {
+      "id": "mock-n5-meeting-place",
+      "skill": "Đọc hiểu"
+    },
+    {
+      "id": "mock-n5-conversation-order",
+      "skill": "Nghe hiểu"
+    },
+    {
+      "id": "mock-n5-conversation-price",
+      "skill": "Nghe hiểu"
+    }
+  ]
+}

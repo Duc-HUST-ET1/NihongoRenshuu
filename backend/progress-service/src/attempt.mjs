@@ -10,6 +10,8 @@ for (const name of ['learning-k1', 'learning-k2', 'learning-v1', 'learning-g1', 
 }
 const mixedContract = JSON.parse(readFileSync(new URL('practice-n5-mixed/questions.json', contractsRoot), 'utf8'));
 const mixedSkills = new Map([['kanji', 'Kanji'], ['vocabulary', 'Từ vựng'], ['grammar', 'Ngữ pháp']]);
+const mockContract = JSON.parse(readFileSync(new URL('mock-n5/exam.json', contractsRoot), 'utf8'));
+const mockQuestions = new Map(mockContract.questions.map(question => [question.id, question]));
 
 const timestampFormat = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const attemptIdFormat = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
@@ -47,7 +49,7 @@ function readQuestion(value, expected) {
   if (id !== expected.id || lessonId !== expected.lessonId || level !== 'N5' || skill !== expected.skill
     || ![topic, prompt, explanation].every(isText) || !Array.isArray(options) || options.length < 2
     || !options.every(isText) || new Set(options).size !== options.length || !isOptionIndex(answer, options)) return null;
-  return { id, lessonId, level, skill, topic, prompt, options, answer, explanation };
+  return { id, ...(lessonId !== undefined ? { lessonId } : {}), level, skill, topic, prompt, options, answer, explanation };
 }
 
 function readListening(value) {
@@ -116,6 +118,40 @@ function readMixedAttempt(value, findOriginal) {
   return graded && isDeepStrictEqual(graded.questions, expected) ? { retrySkill, ...graded } : null;
 }
 
+function readMockExam(value) {
+  if (!isRecord(value)) return null;
+  const { id, title, scope, durationSeconds, sections } = value;
+  if (id !== mockContract.id || !isText(title) || !Array.isArray(sections)) return null;
+
+  const expectedSections = scope === 'all' ? mockContract.sections
+    : scope === 'section' ? mockContract.sections.filter(section => section.id === sections[0]?.id) : [];
+  if (!expectedSections.length || sections.length !== expectedSections.length
+    || durationSeconds !== expectedSections.reduce((seconds, section) => seconds + section.durationSeconds, 0)) return null;
+
+  const savedSections = [];
+  for (const [index, section] of sections.entries()) {
+    const expected = expectedSections[index];
+    if (!isRecord(section) || section.id !== expected.id || !isText(section.title) || !isText(section.description)
+      || section.durationSeconds !== expected.durationSeconds
+      || !isDeepStrictEqual(section.questionIds, expected.questionIds)) return null;
+    savedSections.push({ id: section.id, title: section.title, description: section.description,
+      durationSeconds: section.durationSeconds, questionIds: section.questionIds });
+  }
+  return { id, title, scope, durationSeconds, sections: savedSections };
+}
+
+function readMockAttempt(value) {
+  const { lessonId, lessonTitle, passage, listening, missedRetryOf, retrySkill, completionReason } = value;
+  if ([lessonId, lessonTitle, passage, listening, missedRetryOf, retrySkill].some(field => field !== undefined)
+    || (completionReason !== 'manual' && completionReason !== 'timeout')) return null;
+
+  const exam = readMockExam(value.exam);
+  if (!exam) return null;
+  const expected = exam.sections.flatMap(section => section.questionIds.map(id => mockQuestions.get(id)));
+  const graded = readGradedQuestions(value, expected);
+  return graded ? { exam, completionReason, ...graded } : null;
+}
+
 export function readAttempt(value, findOriginal) {
   if (!isRecord(value)) return null;
   const { id, type, level, startedAt, submittedAt, missedRetryOf } = value;
@@ -124,7 +160,8 @@ export function readAttempt(value, findOriginal) {
     || (missedRetryOf !== undefined && (!isAttemptId(missedRetryOf) || missedRetryOf === id))) return null;
 
   const attempt = type === 'lesson' ? readLessonAttempt(value)
-    : type === 'mixed' ? readMixedAttempt(value, findOriginal) : null;
+    : type === 'mixed' ? readMixedAttempt(value, findOriginal)
+    : type === 'mock' ? readMockAttempt(value) : null;
   return attempt ? { id, type, level, startedAt, submittedAt,
     ...(missedRetryOf !== undefined ? { missedRetryOf } : {}), ...attempt } : null;
 }

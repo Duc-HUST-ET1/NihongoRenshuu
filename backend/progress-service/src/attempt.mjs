@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 
 const contractsRoot = new URL('../../../shared/api-contracts/', import.meta.url);
 const lessonContracts = new Map();
 for (const name of ['learning-k1', 'learning-k2', 'learning-v1', 'learning-g1', 'learning-r1', 'listening-l1']) {
   const lesson = JSON.parse(readFileSync(new URL(`${name}/lesson.json`, contractsRoot), 'utf8'));
   const questions = JSON.parse(readFileSync(new URL(`${name}/questions.json`, contractsRoot), 'utf8'));
-  lessonContracts.set(lesson.id, { id: lesson.id, skill: lesson.skill, questionOrder: questions.map(question => question.id) });
+  lessonContracts.set(lesson.id, questions.map(question => ({ id: question.id, lessonId: lesson.id, skill: lesson.skill })));
 }
+const mixedContract = JSON.parse(readFileSync(new URL('practice-n5-mixed/questions.json', contractsRoot), 'utf8'));
+const mixedSkills = new Map([['kanji', 'Kanji'], ['vocabulary', 'Từ vựng'], ['grammar', 'Ngữ pháp']]);
 
 const timestampFormat = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const attemptIdFormat = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
@@ -38,10 +41,10 @@ function isOptionIndex(value, options) {
   return Number.isInteger(value) && value >= 0 && value < options.length;
 }
 
-function readQuestion(value, questionId, lesson) {
+function readQuestion(value, expected) {
   if (!isRecord(value)) return null;
   const { id, lessonId, level, skill, topic, prompt, options, answer, explanation } = value;
-  if (id !== questionId || lessonId !== lesson.id || level !== 'N5' || skill !== lesson.skill
+  if (id !== expected.id || lessonId !== expected.lessonId || level !== 'N5' || skill !== expected.skill
     || ![topic, prompt, explanation].every(isText) || !Array.isArray(options) || options.length < 2
     || !options.every(isText) || new Set(options).size !== options.length || !isOptionIndex(answer, options)) return null;
   return { id, lessonId, level, skill, topic, prompt, options, answer, explanation };
@@ -55,34 +58,22 @@ function readListening(value) {
   return { audioPath, transcript: transcript.map(({ speaker, text }) => ({ speaker, text })) };
 }
 
-export function readAttempt(value) {
-  if (!isRecord(value)) return null;
-  const { id, type, lessonId, level, lessonTitle, passage, startedAt, submittedAt, missedRetryOf, questionIds, correctCount, totalCount } = value;
-  const lesson = lessonContracts.get(lessonId);
-  if (!isAttemptId(id) || type !== 'lesson' || !lesson || level !== 'N5'
-    || (lessonTitle !== undefined && !isText(lessonTitle))
-    || !isTimestamp(startedAt) || !isTimestamp(submittedAt) || submittedAt < startedAt
-    || (missedRetryOf !== undefined && (!isAttemptId(missedRetryOf) || missedRetryOf === id))) return null;
-
-  const { questionOrder } = lesson;
-  if (!Number.isInteger(totalCount) || totalCount < 1 || totalCount > questionOrder.length
-    || (missedRetryOf === undefined && totalCount !== questionOrder.length)
+function readGradedQuestions(value, expectedQuestions, allowSubset = false) {
+  const { questionIds, correctCount, totalCount } = value;
+  if (!Number.isInteger(totalCount) || totalCount < 1 || totalCount > expectedQuestions.length
+    || (!allowSubset && totalCount !== expectedQuestions.length)
     || !Number.isInteger(correctCount) || correctCount < 0 || correctCount > totalCount
     || ![questionIds, value.questions, value.answers].every(items => Array.isArray(items) && items.length === totalCount)) return null;
-
-  const listening = readListening(value.listening);
-  if (lessonId === 'r1' ? !isText(passage) : passage !== undefined) return null;
-  if (lessonId === 'l1' ? !listening : value.listening !== undefined) return null;
 
   const questions = [];
   const answers = [];
   let previousPosition = -1;
   for (const [index, questionId] of questionIds.entries()) {
-    const position = questionOrder.indexOf(questionId);
+    const position = expectedQuestions.findIndex(question => question.id === questionId);
     if (position <= previousPosition) return null;
     previousPosition = position;
 
-    const question = readQuestion(value.questions[index], questionId, lesson);
+    const question = readQuestion(value.questions[index], expectedQuestions[position]);
     const answer = value.answers[index];
     if (!question || !isRecord(answer) || answer.questionId !== questionId
       || (answer.selectedOption !== null && !isOptionIndex(answer.selectedOption, question.options))) return null;
@@ -91,7 +82,49 @@ export function readAttempt(value) {
   }
   if (answers.filter(({ selectedOption }, index) => selectedOption === questions[index].answer).length !== correctCount) return null;
 
-  return { id, type, lessonId, level, ...(lessonTitle !== undefined ? { lessonTitle } : {}),
-    ...(passage !== undefined ? { passage } : {}), ...(listening ? { listening } : {}), startedAt, submittedAt,
-    ...(missedRetryOf !== undefined ? { missedRetryOf } : {}), questionIds, questions, answers, correctCount, totalCount };
+  return { questionIds, questions, answers, correctCount, totalCount };
+}
+
+function readLessonAttempt(value) {
+  const { lessonId, lessonTitle, passage, missedRetryOf } = value;
+  const expected = lessonContracts.get(lessonId);
+  if (!expected || (lessonTitle !== undefined && !isText(lessonTitle))) return null;
+
+  const listening = readListening(value.listening);
+  if (lessonId === 'r1' ? !isText(passage) : passage !== undefined) return null;
+  if (lessonId === 'l1' ? !listening : value.listening !== undefined) return null;
+
+  const graded = readGradedQuestions(value, expected, missedRetryOf !== undefined);
+  return graded ? { lessonId, ...(lessonTitle !== undefined ? { lessonTitle } : {}),
+    ...(passage !== undefined ? { passage } : {}), ...(listening ? { listening } : {}), ...graded } : null;
+}
+
+function readMixedAttempt(value, findOriginal) {
+  const { lessonId, lessonTitle, passage, listening, exam, completionReason, missedRetryOf, retrySkill } = value;
+  if ([lessonId, lessonTitle, passage, listening, exam, completionReason].some(field => field !== undefined)) return null;
+  if (missedRetryOf === undefined && retrySkill === undefined) return readGradedQuestions(value, mixedContract);
+
+  const skill = mixedSkills.get(retrySkill);
+  if (missedRetryOf === undefined || !skill) return null;
+  const original = findOriginal?.(missedRetryOf);
+  if (original?.type !== 'mixed' || original.level !== 'N5'
+    || original.missedRetryOf !== undefined || original.retrySkill !== undefined) return null;
+
+  const expected = original.questions.filter((question, index) => question.skill === skill
+    && original.answers[index].selectedOption !== question.answer);
+  const graded = readGradedQuestions(value, expected);
+  return graded && isDeepStrictEqual(graded.questions, expected) ? { retrySkill, ...graded } : null;
+}
+
+export function readAttempt(value, findOriginal) {
+  if (!isRecord(value)) return null;
+  const { id, type, level, startedAt, submittedAt, missedRetryOf } = value;
+  if (!isAttemptId(id) || level !== 'N5'
+    || !isTimestamp(startedAt) || !isTimestamp(submittedAt) || submittedAt < startedAt
+    || (missedRetryOf !== undefined && (!isAttemptId(missedRetryOf) || missedRetryOf === id))) return null;
+
+  const attempt = type === 'lesson' ? readLessonAttempt(value)
+    : type === 'mixed' ? readMixedAttempt(value, findOriginal) : null;
+  return attempt ? { id, type, level, startedAt, submittedAt,
+    ...(missedRetryOf !== undefined ? { missedRetryOf } : {}), ...attempt } : null;
 }

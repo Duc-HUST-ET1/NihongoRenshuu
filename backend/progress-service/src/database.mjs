@@ -48,8 +48,8 @@ export function migrateDatabase(db) {
 }
 
 export function createProgressRepository(db) {
-  const insert = db.prepare(`INSERT INTO attempts (user_id, id, lesson_id, submitted_at, attempt_json)
-    VALUES (?, ?, ?, ?, ?) ON CONFLICT (user_id, id) DO NOTHING`);
+  const insert = db.prepare(`INSERT INTO attempts (user_id, id, attempt_type, lesson_id, submitted_at, attempt_json)
+    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, id) DO NOTHING`);
   const find = db.prepare('SELECT attempt_json FROM attempts WHERE user_id = ? AND id = ?');
   const listAccount = db.prepare(`SELECT attempt_json FROM attempts WHERE user_id = ?
     ORDER BY submitted_at DESC, id DESC`);
@@ -68,7 +68,8 @@ export function createProgressRepository(db) {
       return rows.map(row => JSON.parse(row.attempt_json));
     },
     saveAttempt(userId, attempt) {
-      const { changes } = insert.run(userId, attempt.id, attempt.lessonId, Date.parse(attempt.submittedAt), JSON.stringify(attempt));
+      const { changes } = insert.run(userId, attempt.id, attempt.type, attempt.lessonId ?? null,
+        Date.parse(attempt.submittedAt), JSON.stringify(attempt));
       return changes ? { attempt, created: true } : { attempt: getAttempt(userId, attempt.id), created: false };
     },
   };

@@ -13,7 +13,7 @@ class RequestError extends Error {
   }
 }
 
-function invalidAttempt(message = 'Kết quả luyện bài N5 không hợp lệ.') {
+function invalidAttempt(message = 'Kết quả luyện tập N5 không hợp lệ.') {
   return new RequestError(400, 'INVALID_ATTEMPT', message);
 }
 
@@ -119,7 +119,7 @@ export function createProgressServer(db, { authTarget = 'http://127.0.0.1:3003',
           sendJson(response, 200, { attempt: existing });
           return;
         }
-        const validated = readAttempt(body);
+        const validated = readAttempt(body, attemptId => repository.getAttempt(userId, attemptId));
         if (!validated) throw invalidAttempt();
         const { attempt, created } = repository.saveAttempt(userId, validated);
         sendJson(response, created ? 201 : 200, { attempt });

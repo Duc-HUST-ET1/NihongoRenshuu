@@ -53,7 +53,7 @@ npm start
 
 Progress uses `backend/progress-service/data/progress.sqlite` and listens on `http://127.0.0.1:3004` by default. It verifies sessions through `AUTH_API_TARGET`, which defaults to `http://127.0.0.1:3003`. To use a temporary database, run `export PROGRESS_DB_PATH="$(mktemp -d)/progress.sqlite"` before migrating. [Progress Service README](backend/progress-service/README.md)
 
-To upgrade a Sprint 14 installation, stop Progress, keep `PROGRESS_DB_PATH` pointed at the existing file if you set it, and run `npm run db:migrate` before restarting. Migration `003` keeps the existing accounts, attempt IDs, submission times, and snapshots, including saved `r1` and `l1` material.
+To upgrade a Sprint 15 installation, stop Progress, keep `PROGRESS_DB_PATH` pointed at the existing file if you set it, and run `npm run db:migrate` before restarting. Migration `004` keeps the existing accounts, attempt IDs, submission times, and snapshots, including saved `r1` and `l1` material and mixed skill retry links.
 
 ### 5. Start the API Gateway
 
@@ -76,7 +76,9 @@ Open the URL printed by Vite, usually `http://localhost:5173`. Vite sends `/api`
 
 Open `/auth` to register or sign in. Reload to check the session, then sign out and reload to check the guest state. For a quick request through the Gateway, run `curl -i http://127.0.0.1:3000/api/auth/session`. A new guest session returns `200` with `{"user":null}`.
 
-Sign in and open **Luyện tổng hợp N5** from **Kiểm tra**. Choose **A, B, A, D, B** and leave the last question blank to score **4/6** with the seeded content. From the result, retry **Từ vựng** and **Ngữ pháp** and answer **C** for each to score **1/1**. Open the same web URL in another browser profile and sign in with the same account. In **Tiến độ → Kết quả trên tài khoản**, both retries appear below the original result and each opens its own review. The original **Làm lại** uses all six saved questions. The six N5 lesson quizzes also sync, including the `r1` passage and `l1` transcript and audio path. Guest results and existing device history stay on the device.
+For a two-profile check, sign in and open **Thi thử JLPT → Toàn đề mẫu**. Choose **A, C, skip, D, A, skip, C, C, A** in the nine questions and confirm **Nộp bài**. Open the same web URL in another browser profile, sign in with the same account, and open the result from **Tiến độ → Kết quả trên tài khoản**. The example scores **4/9** overall, with **2/4**, **1/3**, and **1/2** in the three sections. **Làm lại** starts the same saved scope with blank choices and a fresh timer. A single section also syncs after manual submission or automatic submission at the deadline.
+
+Account history also includes the six N5 lesson quizzes and **Luyện tổng hợp N5** with skill retries grouped below their original attempt. Guest results and existing device history stay on the device.
 
 ### Preview the production build
 
@@ -111,7 +113,7 @@ The frontend is separated from the backend. The backend contains an API Gateway 
 Each service is intended to build, test, and deploy independently. Services must not access another service's database directly. The frontend uses API contracts and does not import backend internals.
 
 ## Current development phase
-The web frontend is a React, TypeScript, and Vite prototype. Learning serves `k1`, `k2`, `v1`, `g1`, `r1` and the six-question N5 mixed practice set. Listening serves `l1`. Auth manages accounts and sessions. Progress stores signed-in results for those six lessons, N5 mixed practice and its skill retries by account. Each service uses Node.js 24, `node:http` and its own SQLite database. The HTTP Gateway routes requests to all four services. The browser grades attempts and uses saved snapshots for review and retry, including for guests. [Local proxy settings](frontend/web/README.md#learning-api-for-k1)
+The web frontend is a React, TypeScript, and Vite prototype. Learning serves `k1`, `k2`, `v1`, `g1`, `r1` and the six-question N5 mixed practice set. Listening serves `l1`. Auth manages accounts and sessions. Progress stores signed-in results for those six lessons, N5 mixed practice and its skill retries, and the full or section-based N5 sample exam. Each service uses Node.js 24, `node:http` and its own SQLite database. The HTTP Gateway routes requests to all four services. The browser grades attempts and uses saved snapshots for review and retry, including for guests. [Local proxy settings](frontend/web/README.md#learning-api-for-k1)
 
 Other backend services and infrastructure remain at the skeleton stage. No deployment/container stack or executable CI/CD workflow is selected here.
 

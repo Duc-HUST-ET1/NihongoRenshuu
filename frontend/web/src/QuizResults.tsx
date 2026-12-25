@@ -96,7 +96,8 @@ export function QuizResultView({ result, onRetry, lessonState, account = false }
   const review = quizReview(result, questions);
   const missedCount = missedQuizQuestions(result)?.length ?? 0;
   const sectionScores = mockSectionScores(result);
-  const skillScores = result.type === 'mixed' && result.level === 'N5' ? mixedSkillScores(review) : null;
+  const skillScores = result.type === 'mixed' && result.level === 'N5' && (!account || result.missedRetryOf === undefined)
+    ? mixedSkillScores(review) : null;
   const wrong = review?.filter(item => item.status === 'incorrect').length ?? 0;
   const skipped = review?.filter(item => item.status === 'skipped').length ?? 0;
   const visible = review?.filter(item => filter === 'all' || item.status === filter) ?? [];
@@ -140,7 +141,7 @@ export function QuizResultView({ result, onRetry, lessonState, account = false }
           <strong>{correctCount}/{totalCount} câu đúng</strong>
           <span>{wrongCount} sai · {skippedCount} bỏ qua</span>
           {missedQuestions.length > 0 && <Link className="button outline skill-retry-link"
-            to={`/quiz?retry=${encodeURIComponent(result.id)}&mode=missed&skill=${skillId}`}
+            to={`/quiz?retry=${encodeURIComponent(result.id)}&mode=missed&skill=${skillId}${account ? '&source=account' : ''}`}
             state={lessonState} aria-label={`Luyện lại ${skill} (${missedQuestions.length} câu)`}
             onFocus={event => {
               if (event.currentTarget.matches(':focus-visible')) {

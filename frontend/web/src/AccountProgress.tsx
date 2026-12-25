@@ -35,7 +35,7 @@ function ProgressStatus({ resource, label, refreshSession }: {
 function AccountProgressHistory({ accountId, refreshSession }: { accountId: string; refreshSession: () => void }) {
   const resource = useLearningResource(accountId, loadProgressAttempts);
   if (resource.state.status !== 'ready') return <ProgressStatus resource={resource} label="kết quả trên tài khoản" refreshSession={refreshSession} />;
-  return <QuizHistory results={resource.state.data.slice().reverse()} legacy={[]} resultPath={accountAttemptPath} />;
+  return <QuizHistory results={resource.state.data.slice().reverse()} legacy={[]} groupSkillRetries resultPath={accountAttemptPath} />;
 }
 
 export function AccountProgress({ auth }: { auth: AuthSession }) {

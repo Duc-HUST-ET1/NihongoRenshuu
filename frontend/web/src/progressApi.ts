@@ -1,6 +1,6 @@
-import { isApiLessonId, LearningApiError } from './learningApi.ts';
+import { isApiLessonId, LearningApiError, parseN5MixedQuestions } from './learningApi.ts';
 import { isListeningMaterial } from './listening.ts';
-import { quizReview, type QuizResult } from './quiz.ts';
+import { parseMixedSkillId, quizReview, type QuizResult } from './quiz.ts';
 
 const attemptsPath = '/api/progress/attempts';
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -9,8 +9,9 @@ const record = (value: unknown): value is Record<string, unknown> =>
 export const accountAttemptPath = (id: string) => `/progress/attempts/${encodeURIComponent(id)}`;
 
 export function isAccountQuizAttempt(attempt: { type?: unknown; level?: unknown; lessonId?: unknown }) {
-  return attempt.type === 'lesson' && attempt.level === 'N5'
-    && typeof attempt.lessonId === 'string' && isApiLessonId(attempt.lessonId);
+  if (attempt.level !== 'N5') return false;
+  if (attempt.type === 'mixed') return attempt.lessonId === undefined;
+  return attempt.type === 'lesson' && typeof attempt.lessonId === 'string' && isApiLessonId(attempt.lessonId);
 }
 
 export class ProgressSessionError extends LearningApiError {
@@ -27,8 +28,18 @@ function readAttempt(value: unknown, expectedId?: string): QuizResult {
   if (!record(value) || typeof value.id !== 'string' || !value.id
     || (expectedId !== undefined && value.id !== expectedId)
     || !isAccountQuizAttempt(value)
-    || typeof value.submittedAt !== 'string' || !quizReview(value as QuizResult, [])) {
+    || typeof value.submittedAt !== 'string') {
     return invalidResponse();
+  }
+  const review = quizReview(value as QuizResult, []);
+  if (!review) return invalidResponse();
+  if (value.type === 'mixed') {
+    if (value.missedRetryOf === undefined && value.retrySkill === undefined) {
+      parseN5MixedQuestions(review.map(({ question }) => question));
+    } else if (!parseMixedSkillId(value.retrySkill) || typeof value.missedRetryOf !== 'string'
+      || !value.missedRetryOf.trim() || value.missedRetryOf === value.id || review.length < 1 || review.length > 2) {
+      return invalidResponse();
+    }
   }
   if (value.lessonId === 'r1' && (typeof value.passage !== 'string' || !value.passage.trim())) return invalidResponse();
   if (value.lessonId === 'l1' && !isListeningMaterial(value.listening)) return invalidResponse();

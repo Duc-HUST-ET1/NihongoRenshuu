@@ -10,6 +10,8 @@ const signal = () => new AbortController().signal;
 const json = (data, status = 200) => Response.json(data, { status });
 const createAttempt = () => gradeQuiz(createQuizAttempt(k1Questions, { type: 'lesson', lessonId: 'k1', level: 'N5' }), k1Choices);
 const apiLessons = ['k1', 'k2', 'v1', 'g1', 'r1', 'l1'];
+const mixedQuestions = JSON.parse(readFileSync(new URL('../../../shared/api-contracts/practice-n5-mixed/questions.json', import.meta.url), 'utf8'));
+const mixedScope = { type: 'mixed', level: 'N5' };
 
 function createApiAttempt(lessonId) {
   const contract = lessonId === 'l1' ? 'listening-l1' : `learning-${lessonId}`;
@@ -59,6 +61,55 @@ test('progress reads all six account lesson snapshots in the server order', asyn
   assert.equal(isAccountQuizAttempt({ ...attempt, type: 'mixed' }), false);
   assert.equal(isAccountQuizAttempt({ ...attempt, level: 'N4' }), false);
   assert.equal(isAccountQuizAttempt({ ...attempt, lessonId: 'mock-only' }), false);
+});
+
+test('progress saves mixed retries and reads lesson and mixed snapshots together', async t => {
+  const parent = gradeQuiz(createQuizAttempt(mixedQuestions, mixedScope), [0, 1, 0, 3, 1, null]);
+  const vocabulary = gradeQuiz(createQuizAttempt([mixedQuestions[2]], {
+    ...mixedScope, missedRetryOf: parent.id, retrySkill: 'vocabulary',
+  }), [2]);
+  const grammar = gradeQuiz(createQuizAttempt([mixedQuestions[5]], {
+    ...mixedScope, missedRetryOf: parent.id, retrySkill: 'grammar',
+  }), [2]);
+  const attempts = [grammar, createAttempt(), vocabulary, parent];
+  t.mock.method(globalThis, 'fetch', async (path, init) => {
+    assert.equal(init.headers['X-Progress-Account'], 'account-a');
+    if (init.method === 'POST') {
+      assert.equal(path, '/api/progress/attempts');
+      assert.deepEqual(JSON.parse(init.body), vocabulary);
+      return json({ attempt: vocabulary }, 201);
+    }
+    if (path === '/api/progress/attempts') return json({ attempts });
+    return json({ attempt: attempts.find(attempt => path === `/api/progress/attempts/${attempt.id}`) });
+  });
+
+  assert.equal(isAccountQuizAttempt(parent), true);
+  assert.equal(isAccountQuizAttempt(vocabulary), true);
+  assert.deepEqual(await saveProgressAttempt(vocabulary, 'account-a', signal()), vocabulary);
+  assert.deepEqual(await loadProgressAttempts('account-a', signal()), attempts);
+  assert.deepEqual(await loadProgressAttempt(grammar.id, 'account-a', signal()), grammar);
+});
+
+test('progress rejects an incomplete mixed run or an invalid retry relationship', async t => {
+  const parent = gradeQuiz(createQuizAttempt(mixedQuestions, mixedScope), [0, 1, 0, 3, 1, null]);
+  const retry = gradeQuiz(createQuizAttempt([mixedQuestions[2]], {
+    ...mixedScope, missedRetryOf: parent.id, retrySkill: 'vocabulary',
+  }), [2]);
+  let attempt;
+  t.mock.method(globalThis, 'fetch', async () => json({ attempt }));
+  for (const invalid of [
+    { ...parent, lessonId: 'k1' },
+    { ...parent, questionIds: [...parent.questionIds].reverse() },
+    { ...retry, missedRetryOf: undefined, retrySkill: undefined },
+    { ...retry, missedRetryOf: undefined },
+    { ...retry, retrySkill: undefined },
+    { ...retry, retrySkill: 'listening' },
+    { ...retry, missedRetryOf: retry.id },
+  ]) {
+    attempt = invalid;
+    await assert.rejects(loadProgressAttempt(attempt.id, 'account-a', signal()),
+      error => error instanceof LearningApiError && error.kind === 'contract');
+  }
 });
 
 test('progress rejects a mismatched snapshot or missing lesson material', async t => {

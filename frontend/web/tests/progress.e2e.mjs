@@ -8,13 +8,18 @@ import { CdpConnection, waitFor } from './browser-cdp.mjs';
 const web = new URL(process.env.WEB_TEST_URL || 'http://localhost:5173');
 const cdp = new URL(process.env.BROWSER_CDP_URL || 'http://127.0.0.1:9230');
 const control = process.env.PROGRESS_E2E_CONTROL_DIR;
+const migratedFixturePath = process.env.PROGRESS_E2E_MIGRATED_FIXTURE;
 const attemptsPath = '/api/progress/attempts';
 const listPath = attemptsPath + '?lessonId=k1';
 const history = '[aria-labelledby="account-progress-heading"]';
+const mixedQuizPath = '/quiz?practice=n5-mixed';
+const mixedApiPath = '/api/practice/n5-mixed';
 const form = '.auth-form form';
 const prefsKey = 'kotoba-prototype-v1';
 const answers = [0, 1, 0, null];
+const mixedChoices = [0, 1, 0, 3, 1, null];
 const password = 'Local Progress test phrase';
+const mixedQuestions = JSON.parse(await readFile(new URL('../../../shared/api-contracts/practice-n5-mixed/questions.json', import.meta.url), 'utf8'));
 const fixtures = new Map(await Promise.all(['k1', 'r1', 'l1'].map(async id => {
   const directory = new URL(`../../../shared/api-contracts/${id === 'l1' ? 'listening' : 'learning'}-${id}/`, import.meta.url);
   const load = async file => JSON.parse(await readFile(new URL(file, directory), 'utf8'));
@@ -106,10 +111,15 @@ async function logout(page) {
 
 async function answerQuiz(page, choices, lessonId = 'k1') {
   await go(page, `/quiz?lessonId=${lessonId}`);
-  const { questions } = fixtures.get(lessonId);
+  await answerQuestions(page, fixtures.get(lessonId).questions, choices);
+}
+
+async function answerQuestions(page, questions, choices) {
+  assert.equal(choices.length, questions.length);
   for (const [idx, choice] of choices.entries()) {
     const id = questions[idx].id;
     await page.wait(`${q('.quiz-answer-options input')}?.name.endsWith(${JSON.stringify(id)})`, id);
+    assert.equal(await page.evaluate(exists('.quiz-answer-options input:checked')), false);
     if (choice !== null) await click(page, `.quiz-answer-options input[value="${choice}"]`);
     if (idx < choices.length - 1) await click(page, '.quiz-step-controls .primary');
   }
@@ -120,9 +130,7 @@ async function answerQuiz(page, choices, lessonId = 'k1') {
 async function submitLesson(page, lessonId, choices) {
   const { lesson, questions } = fixtures.get(lessonId);
   await answerQuiz(page, choices, lessonId);
-  const mark = page.responses.length;
-  await click(page, 'dialog[open] .modal-actions .primary');
-  const { value: { attempt } } = await responseSince(page, mark, 'POST', attemptsPath, 201);
+  const attempt = await submitAccountAttempt(page);
   assert.equal(attempt.lessonId, lessonId);
   assert.equal(attempt.lessonTitle, lesson.title);
   assert.deepEqual(attempt.questions, questions);
@@ -130,21 +138,31 @@ async function submitLesson(page, lessonId, choices) {
   assert.deepEqual([attempt.correctCount, attempt.totalCount], [1, 3]);
   assert.equal(attempt.passage, lesson.passage);
   assert.deepEqual(attempt.listening, lesson.listening);
-  await page.wait(exists('.quiz-result-summary'), `${lessonId} account result`);
   return attempt;
 }
 
-async function reviewFromProgress(page, attempt, choices) {
-  const { lesson, questions } = fixtures.get(attempt.lessonId);
-  const score = `${attempt.correctCount}/${questions.length} câu đúng`;
-  const percentage = `${Math.round(attempt.correctCount / questions.length * 100)}%`;
+async function submitAccountAttempt(page) {
+  const mark = page.responses.length;
+  await click(page, 'dialog[open] .modal-actions .primary');
+  const { value: { attempt } } = await responseSince(page, mark, 'POST', attemptsPath, 201);
+  await page.wait(exists('.quiz-result-summary'), `account result ${attempt.id}`);
+  assert.equal(await page.evaluate('location.pathname'), `/progress/attempts/${attempt.id}`);
+  return attempt;
+}
+
+async function reviewFromProgress(page, attempt, choices, title = `Luyện bài: ${fixtures.get(attempt.lessonId).lesson.title}`) {
+  const { questions, correctCount, totalCount } = attempt;
+  const score = `${correctCount}/${totalCount} câu đúng`;
+  const percentage = `${Math.round(correctCount / totalCount * 100)}%`;
+  const selector = attempt.type === 'mixed' && attempt.retrySkill ? 'h4' : 'h3';
   const row = `${history} [data-result-id="${attempt.id}"]`;
   await go(page, '/progress');
-  await page.wait(exists(row), `${attempt.lessonId} in account history`);
-  assert.equal(await page.evaluate(`${q(row + ' h3')}.textContent`), `Luyện bài: ${lesson.title}`);
+  await page.wait(exists(row), `${attempt.id} in account history`);
+  assert.equal(await page.evaluate(`${q(`${row} ${selector}`)}.textContent`), title);
   assert.ok((await page.evaluate(`${q(row + ' p')}.textContent`)).includes(score));
   await click(page, `${history} ${byId(attempt.id, '/progress/attempts')}`);
-  await page.wait(`${q('.quiz-result-summary strong')}?.textContent === ${JSON.stringify(percentage)}`, `${attempt.lessonId} review in a new profile`);
+  await page.wait(`${q('.quiz-result-summary strong')}?.textContent === ${JSON.stringify(percentage)}`, `${attempt.id} review in a new profile`);
+  assert.equal(await page.evaluate(`${q('.quiz-result-score h2')}.textContent`), score);
   const review = await page.evaluate(`[...document.querySelectorAll('.answer-review')].map(item => ({
     id: item.dataset.questionId, state: item.dataset.answerState, prompt: item.querySelector('h3').textContent,
     choices: [...item.querySelectorAll('.answer-choices dd')].map(dd => dd.textContent),
@@ -159,6 +177,42 @@ async function reviewFromProgress(page, attempt, choices) {
       explanation: 'Giải thích: ' + question.explanation,
     };
   }));
+}
+
+async function verifyListeningReview(page, listening) {
+  const audio = q('.quiz-result-page .listening-player audio');
+  assert.deepEqual(await page.evaluate(`[...document.querySelectorAll('.quiz-result-page .listening-transcript > div')]
+    .map(line => ({ speaker: line.querySelector('dt').textContent, text: line.querySelector('dd').textContent }))`), listening.transcript);
+  await page.wait(`${audio}?.duration > 0`, 'saved listening recording');
+  assert.equal(await page.evaluate(`${audio}.getAttribute('src')`), listening.audioPath);
+  await clickText(page, '.quiz-result-page .listening-player button', 'Phát');
+  await page.wait(`${audio}.currentTime > 0.2 && !${audio}.paused`, 'saved listening recording playback');
+}
+
+function assertMixedAttempt(attempt, questions, choices, correctCount, relation = {}) {
+  assert.equal(attempt.type, 'mixed');
+  assert.equal(attempt.level, 'N5');
+  assert.equal(Object.hasOwn(attempt, 'lessonId'), false);
+  assert.deepEqual([attempt.retrySkill, attempt.missedRetryOf], [relation.skill, relation.parentId]);
+  assert.deepEqual(attempt.questions, questions);
+  assert.deepEqual(attempt.answers, questions.map((question, index) => ({ questionId: question.id, selectedOption: choices[index] })));
+  assert.deepEqual([attempt.correctCount, attempt.totalCount], [correctCount, questions.length]);
+}
+
+function skillLink(skill) {
+  return `.skill-retry-link[aria-label="Luyện lại ${skill} (1 câu)"]`;
+}
+
+async function assertMixedGroup(page, parent, children) {
+  const parentRow = `${history} > ul > li[data-result-id="${parent.id}"]`;
+  await page.wait(exists(parentRow), 'mixed parent in account history');
+  const childRows = `${parentRow} > ul > li`;
+  assert.deepEqual(await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(childRows)})]
+    .map(row => row.dataset.resultId)`), children.map(child => child.id));
+  for (const { id } of [parent, ...children]) {
+    const selector = `${history} ${byId(id, '/progress/attempts')}`;
+    assert.equal(await page.evaluate(`document.querySelectorAll(${JSON.stringify(selector)}).length`), 1);
+  }
 }
 
 async function api(page, path, options = {}) {
@@ -201,6 +255,18 @@ try {
   const emailA = `progress-a-${randomUUID()}@example.test`;
   const emailB = `progress-b-${randomUUID()}@example.test`;
   const first = await openProfile();
+  if (migratedFixturePath) {
+    const { email, attempts } = JSON.parse(await readFile(migratedFixturePath, 'utf8'));
+    assert.deepEqual(attempts.map(attempt => attempt.lessonId), ['k1', 'r1', 'l1']);
+    await account(first, email, false);
+    for (const attempt of attempts) {
+      await reviewFromProgress(first, attempt, attempt.answers.map(answer => answer.selectedOption));
+      if (attempt.passage) assert.equal(await first.evaluate(`${q('.reading-passage-text')}.textContent`), attempt.passage);
+      if (attempt.listening) await verifyListeningReview(first, attempt.listening);
+    }
+    await logout(first);
+    console.log('PASS migrated Sprint 14 k1, r1 and l1 open in the browser with original scores and content, including audio playback');
+  }
   const a = await account(first, emailA, true);
   await answerQuiz(first, answers);
 
@@ -247,7 +313,27 @@ try {
   const mediaChoices = [0, 0, null];
   const reading = await submitLesson(first, 'r1', mediaChoices);
   const listening = await submitLesson(first, 'l1', mediaChoices);
-  assert.deepEqual(await api(first, attemptsPath), { status: 200, body: { attempts: [listening, reading, attemptA] } });
+  await go(first, mixedQuizPath);
+  await answerQuestions(first, mixedQuestions, mixedChoices);
+  const mixed = await submitAccountAttempt(first);
+  assertMixedAttempt(mixed, mixedQuestions, mixedChoices, 4);
+
+  await click(first, skillLink('Từ vựng'));
+  await answerQuestions(first, [mixedQuestions[2]], [2]);
+  const vocabulary = await submitAccountAttempt(first);
+  assertMixedAttempt(vocabulary, [mixedQuestions[2]], [2], 1, { skill: 'vocabulary', parentId: mixed.id });
+
+  await go(first, `/progress/attempts/${mixed.id}`);
+  await click(first, skillLink('Ngữ pháp'));
+  await answerQuestions(first, [mixedQuestions[5]], [2]);
+  const grammar = await submitAccountAttempt(first);
+  assertMixedAttempt(grammar, [mixedQuestions[5]], [2], 1, { skill: 'grammar', parentId: mixed.id });
+
+  const repeated = await api(first, attemptsPath, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(grammar),
+  });
+  assert.deepEqual(repeated, { status: 200, body: { attempt: grammar } });
+  assert.deepEqual(await api(first, attemptsPath), { status: 200, body: { attempts: [grammar, vocabulary, mixed, listening, reading, attemptA] } });
   assert.deepEqual(await api(first, listPath), { status: 200, body: { attempts: [attemptA] } });
 
   const second = await openProfile();
@@ -258,14 +344,7 @@ try {
   await reviewFromProgress(second, reading, mediaChoices);
   assert.equal(await second.evaluate(`${q('.quiz-result-page .reading-passage-text')}.textContent`), reading.passage);
   await reviewFromProgress(second, listening, mediaChoices);
-  const audio = q('.quiz-result-page .listening-player audio');
-  assert.deepEqual(await second.evaluate(`[...document.querySelectorAll('.quiz-result-page .listening-transcript > div')]
-    .map(line => ({ speaker: line.querySelector('dt').textContent, text: line.querySelector('dd').textContent }))`),
-  listening.listening.transcript);
-  await second.wait(`${audio}?.duration > 0`, 'saved listening recording');
-  assert.equal(await second.evaluate(`${audio}.getAttribute('src')`), listening.listening.audioPath);
-  await clickText(second, '.quiz-result-page .listening-player button', 'Phát');
-  await second.wait(`${audio}.currentTime > 0.2 && !${audio}.paused`, 'saved listening recording playback');
+  await verifyListeningReview(second, listening.listening);
   console.log('PASS same account reopens k1, r1 and l1 with scores, choices and explanations in a new profile; r1 passage and l1 transcript and audio work with content APIs blocked');
 
   const missedLink = `.result-actions a[href="/quiz?retry=${listening.id}&mode=missed&source=account"]`;
@@ -279,6 +358,39 @@ try {
   await second.send('Network.setBlockedURLs', { urls: blockedFonts });
   console.log('PASS account listening retry opens only the two missed questions, unselected and with saved audio');
 
+  if (control) {
+    await requestService('stop', 'learning');
+    assert.equal((await waitStatus(second, mixedApiPath, 502)).error.code, 'UPSTREAM_UNAVAILABLE');
+  } else {
+    await second.send('Network.setBlockedURLs', { urls: [...blockedFonts, `*${mixedApiPath}`] });
+  }
+
+  await reviewFromProgress(second, mixed, mixedChoices, 'Luyện tổng hợp N5');
+  await reviewFromProgress(second, vocabulary, [2], 'Luyện lại · Từ vựng');
+  await reviewFromProgress(second, grammar, [2], 'Luyện lại · Ngữ pháp');
+  await go(second, '/progress');
+  await assertMixedGroup(second, mixed, [grammar, vocabulary]);
+  console.log('PASS A reopens one grouped 4/6 mixed result and both 1/1 skill retries in another profile with Learning unavailable');
+
+  await click(second, `${history} ${byId(mixed.id, '/progress/attempts')}`);
+  await click(second, skillLink('Từ vựng'));
+  await answerQuestions(second, [mixedQuestions[2]], [2]);
+  await go(second, `/progress/attempts/${mixed.id}`);
+  await clickText(second, '.result-actions button', 'Làm lại');
+  const allCorrect = mixedQuestions.map(question => question.answer);
+  await answerQuestions(second, mixedQuestions, allCorrect);
+  const replay = await submitAccountAttempt(second);
+  assertMixedAttempt(replay, mixedQuestions, allCorrect, 6);
+  await go(second, '/progress');
+  await assertMixedGroup(second, replay, []);
+  await assertMixedGroup(second, mixed, [grammar, vocabulary]);
+  console.log('PASS skill and six-question replays use the saved snapshot with Learning unavailable, and the new full attempt stays separate');
+
+  if (control) {
+    await requestService('start', 'learning');
+    assert.deepEqual(await waitStatus(second, mixedApiPath, 200), mixedQuestions);
+  } else await second.send('Network.setBlockedURLs', { urls: blockedFonts });
+
   await logout(second);
   assert.equal((await api(second, listPath)).status, 401);
   const b = await account(second, emailB, true);
@@ -291,7 +403,7 @@ try {
   await second.wait(exists('.quiz-result-score'), 'B result');
   await go(second, '/progress');
   await second.wait(exists(`${history} ${byId(attemptB.id, '/progress/attempts')}`), 'B account result');
-  for (const attempt of [attemptA, reading, listening]) {
+  for (const attempt of [attemptA, reading, listening, mixed, vocabulary, grammar, replay]) {
     assert.equal(await second.evaluate(exists(byId(attempt.id, '/progress/attempts'))), false);
     assert.equal((await api(second, `${attemptsPath}/${attempt.id}`)).status, 404);
   }
@@ -326,14 +438,28 @@ try {
   await second.wait(`document.querySelector('.quiz-result-score h2')?.textContent === '1/4 câu đúng'`, 'guest result from local history');
   console.log('PASS logout returns to guest who can submit k1 locally and reopen it from Tiến độ');
 
+  await go(second, mixedQuizPath);
+  await answerQuestions(second, mixedQuestions, mixedChoices);
+  await click(second, 'dialog[open] .modal-actions .primary');
+  await second.wait(`location.pathname.startsWith('/quiz/results/') && ${q('.quiz-result-score h2')}?.textContent === '4/6 câu đúng'`, 'guest mixed result');
+  const localMixedId = await second.evaluate('location.pathname.split("/").at(-1)');
+
   mark = second.responses.length;
   assert.equal((await account(second, emailB, false)).id, b.id);
   await go(second, '/progress');
   await second.wait(exists(`${history} ${byId(attemptB.id, '/progress/attempts')}`), 'account result after signing in with local history');
   assert.equal(await second.evaluate(exists(byId(guestId, '/quiz/results'))), true);
+  await click(second, byId(localMixedId, '/quiz/results'));
+  await click(second, skillLink('Từ vựng'));
+  await answerQuestions(second, [mixedQuestions[2]], [2]);
+  await click(second, 'dialog[open] .modal-actions .primary');
+  await second.wait(`location.pathname.startsWith('/quiz/results/') && ${q('.quiz-result-score h2')}?.textContent === '1/1 câu đúng'`, 'device mixed retry while signed in');
+  const localRetryId = await second.evaluate('location.pathname.split("/").at(-1)');
+  await go(second, '/progress');
+  await second.wait(exists(`[data-result-id="${localMixedId}"] .quiz-history-retries ${byId(localRetryId, '/quiz/results')}`), 'grouped device-only retry');
   assert.deepEqual(await api(second, attemptsPath), { status: 200, body: { attempts: [attemptB] } });
   assert.ok(!second.responses.slice(mark).some(response => response.method === 'POST' && new URL(response.url).pathname === attemptsPath));
-  console.log('PASS signing in preserves existing device history without sending it to Progress');
+  console.log('PASS signing in preserves device history and a skill retry of a device-only mixed result stays grouped on the device');
 } finally {
   for (const { browserContextId, page } of profiles) {
     await browser.send('Target.disposeBrowserContext', { browserContextId });

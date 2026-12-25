@@ -1,7 +1,12 @@
 import type { Question } from './data';
-import type { ExamScope, QuizAttempt } from './quiz';
+import { gradeQuiz, type ExamScope, type QuizAttempt, type QuizResult } from './quiz.ts';
 
 export const MOCK_DRAFT_KEY = 'kotoba-mock-draft-v1';
+
+type MockCompletion = {
+  reason: NonNullable<QuizResult['completionReason']>;
+  submittedAt: string;
+};
 
 export type MockDraft = {
   version: 1;
@@ -11,6 +16,8 @@ export type MockDraft = {
   flagged: number[];
   index: number;
   deadline: number;
+  accountId?: string;
+  completion?: MockCompletion;
 };
 
 export type MockDraftRead =
@@ -84,6 +91,7 @@ function mockAttempt(value: unknown): value is MockAttempt {
 function validDraft(value: unknown): value is MockDraft {
   if (!record(value) || value.version !== 1 || !mockAttempt(value.attempt)
     || (value.retryId !== null && !text(value.retryId))
+    || (value.accountId !== undefined && !text(value.accountId))
     || !integer(value.deadline) || value.deadline <= 0
     || value.deadline < Date.parse(value.attempt.startedAt)
     || !Array.isArray(value.answers)
@@ -91,13 +99,19 @@ function validDraft(value: unknown): value is MockDraft {
     || !Array.isArray(value.flagged)
     || !indexIn(value.index, value.attempt.questions.length)) return false;
 
+  const { completion } = value;
+  if (completion !== undefined && (!record(completion)
+    || (completion.reason !== 'manual' && completion.reason !== 'timeout')
+    || !text(completion.submittedAt) || !Number.isFinite(Date.parse(completion.submittedAt))
+    || Date.parse(completion.submittedAt) < Date.parse(value.attempt.startedAt))) return false;
+
   const { questions } = value.attempt;
   return value.answers.every((answer, index) => answer === null || indexIn(answer, questions[index].options.length))
     && value.flagged.every(flag => indexIn(flag, questions.length))
     && new Set(value.flagged).size === value.flagged.length;
 }
 
-export function createMockDraft(attempt: QuizAttempt, retryId: string | null = null, now = Date.now()): MockDraft {
+export function createMockDraft(attempt: QuizAttempt, retryId: string | null = null, now = Date.now(), accountId?: string): MockDraft {
   if (!mockAttempt(attempt)) throw new Error('Invalid mock attempt');
   const draft: MockDraft = {
     version: 1,
@@ -107,9 +121,30 @@ export function createMockDraft(attempt: QuizAttempt, retryId: string | null = n
     flagged: [],
     index: 0,
     deadline: now + attempt.exam.durationSeconds * 1000,
+    ...(accountId !== undefined ? { accountId } : {}),
   };
   if (!validDraft(draft)) throw new Error('Invalid mock draft');
   return draft;
+}
+
+export function finalizeMockDraft(draft: MockDraft, now = Date.now()): MockDraft {
+  if (draft.completion) return draft;
+  return {
+    ...draft,
+    completion: {
+      reason: now >= draft.deadline ? 'timeout' : 'manual',
+      submittedAt: new Date(Math.max(now, Date.parse(draft.attempt.startedAt))).toISOString(),
+    },
+  };
+}
+
+export function gradeFinalizedMockDraft(draft: MockDraft): QuizResult {
+  if (!draft.completion) throw new Error('The mock draft is not finalized');
+  return {
+    ...gradeQuiz(draft.attempt, draft.answers),
+    completionReason: draft.completion.reason,
+    submittedAt: draft.completion.submittedAt,
+  };
 }
 
 export function parseMockDraft(raw: string | null): MockDraftRead {

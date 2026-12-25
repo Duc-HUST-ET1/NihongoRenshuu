@@ -1,5 +1,6 @@
 import { isApiLessonId, LearningApiError, parseN5MixedQuestions } from './learningApi.ts';
 import { isListeningMaterial } from './listening.ts';
+import { hasN5MockSnapshot } from './mock.ts';
 import { parseMixedSkillId, quizReview, type QuizResult } from './quiz.ts';
 
 const attemptsPath = '/api/progress/attempts';
@@ -8,9 +9,12 @@ const record = (value: unknown): value is Record<string, unknown> =>
 
 export const accountAttemptPath = (id: string) => `/progress/attempts/${encodeURIComponent(id)}`;
 
+export type QuizSubmission = { account: boolean; save: (signal: AbortSignal) => string | Promise<string> };
+export type PrepareQuizSubmission = (result: QuizResult, options?: { deviceOnly: boolean } | { accountId: string }) => QuizSubmission;
+
 export function isAccountQuizAttempt(attempt: { type?: unknown; level?: unknown; lessonId?: unknown }) {
   if (attempt.level !== 'N5') return false;
-  if (attempt.type === 'mixed') return attempt.lessonId === undefined;
+  if (attempt.type === 'mixed' || attempt.type === 'mock') return attempt.lessonId === undefined;
   return attempt.type === 'lesson' && typeof attempt.lessonId === 'string' && isApiLessonId(attempt.lessonId);
 }
 
@@ -33,6 +37,7 @@ function readAttempt(value: unknown, expectedId?: string): QuizResult {
   }
   const review = quizReview(value as QuizResult, []);
   if (!review) return invalidResponse();
+  if (value.type === 'mock' && !hasN5MockSnapshot(value as QuizResult)) return invalidResponse();
   if (value.type === 'mixed') {
     if (value.missedRetryOf === undefined && value.retrySkill === undefined) {
       parseN5MixedQuestions(review.map(({ question }) => question));

@@ -56,6 +56,36 @@ export function createMockAttempt(scope: string, level = 'N5') {
   });
 }
 
+export function hasN5MockSnapshot(result: QuizResult) {
+  const { exam, questions: snapshot, questionIds, answers, completionReason } = result;
+  if (!exam || exam.id !== mockExam.id || typeof exam.title !== 'string' || !exam.title.trim()
+    || (exam.scope !== 'all' && exam.scope !== 'section') || !Array.isArray(exam.sections)
+    || (completionReason !== 'manual' && completionReason !== 'timeout')
+    || [result.lessonTitle, result.passage, result.listening, result.missedRetryOf, result.retrySkill]
+      .some(value => value !== undefined)) return false;
+
+  const sections = exam.scope === 'all' ? mockExam.sections
+    : mockExam.sections.filter(section => section.id === exam.sections[0]?.id);
+  if (!sections.length || exam.sections.length !== sections.length
+    || exam.durationSeconds !== sections.reduce((total, section) => total + section.durationSeconds, 0)
+    || !sections.every((expected, index) => {
+      const section = exam.sections[index];
+      return section?.id === expected.id && typeof section.title === 'string' && section.title.trim()
+        && typeof section.description === 'string' && section.description.trim()
+        && section.durationSeconds === expected.durationSeconds && Array.isArray(section.questionIds)
+        && section.questionIds.length === expected.questionIds.length
+        && expected.questionIds.every((id, position) => section.questionIds[position] === id);
+    })) return false;
+
+  const ids = sections.flatMap(section => section.questionIds);
+  return questionIds.length === ids.length && ids.every((id, position) => {
+    const question = snapshot?.[position];
+    const expected = mockQuestions.find(item => item.id === id);
+    return questionIds[position] === id && answers[position]?.questionId === id && question?.id === id
+      && question.level === 'N5' && question.skill === expected?.skill && question.lessonId === expected?.lessonId;
+  });
+}
+
 export function mockSectionScores(result: QuizResult) {
   const review = quizReview(result, mockQuestions);
   const sections = result.exam?.sections;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { LearningApiError } from '../src/learningApi.ts';
+import { createMockAttempt, mockExam, mockQuestions, mockSectionScores } from '../src/mock.ts';
 import { isAccountQuizAttempt, loadProgressAttempt, loadProgressAttempts, ProgressSessionError, saveProgressAttempt } from '../src/progressApi.ts';
 import { createQuizAttempt, gradeQuiz } from '../src/quiz.ts';
 import { k1Choices, k1Questions } from './fixtures/k1.ts';
@@ -12,6 +13,14 @@ const createAttempt = () => gradeQuiz(createQuizAttempt(k1Questions, { type: 'le
 const apiLessons = ['k1', 'k2', 'v1', 'g1', 'r1', 'l1'];
 const mixedQuestions = JSON.parse(readFileSync(new URL('../../../shared/api-contracts/practice-n5-mixed/questions.json', import.meta.url), 'utf8'));
 const mixedScope = { type: 'mixed', level: 'N5' };
+
+const mockResult = (scope, completionReason) => {
+  const attempt = createMockAttempt(scope);
+  return {
+    ...gradeQuiz(attempt, attempt.questions.map((question, index) => index % 2 ? null : question.answer)),
+    completionReason,
+  };
+};
 
 function createApiAttempt(lessonId) {
   const contract = lessonId === 'l1' ? 'listening-l1' : `learning-${lessonId}`;
@@ -108,6 +117,56 @@ test('progress rejects an incomplete mixed run or an invalid retry relationship'
   ]) {
     attempt = invalid;
     await assert.rejects(loadProgressAttempt(attempt.id, 'account-a', signal()),
+      error => error instanceof LearningApiError && error.kind === 'contract');
+  }
+});
+
+test('the mock sample and Progress contract agree on scope, durations, order and question metadata', () => {
+  const contract = JSON.parse(readFileSync(new URL('../../../shared/api-contracts/mock-n5/exam.json', import.meta.url), 'utf8'));
+  assert.deepEqual(contract, {
+    ...mockExam, questions: mockQuestions.map(({ id, lessonId, skill }) => ({ id, ...(lessonId ? { lessonId } : {}), skill })),
+  });
+});
+
+test('progress saves and reads the complete mock and a timed-out section with scores and reasons', async t => {
+  const full = mockResult('all', 'manual');
+  const section = mockResult('reading', 'timeout');
+  const attempts = [section, full, createAttempt()];
+  t.mock.method(globalThis, 'fetch', async (path, init) => {
+    assert.equal(init.headers['X-Progress-Account'], 'account-a');
+    if (init.method === 'POST') {
+      assert.equal(path, '/api/progress/attempts');
+      assert.deepEqual(JSON.parse(init.body), full);
+      return json({ attempt: full }, 201);
+    }
+    if (path === '/api/progress/attempts') return json({ attempts });
+    return json({ attempt: section });
+  });
+  assert.equal(isAccountQuizAttempt(full), true);
+  assert.equal(isAccountQuizAttempt({ ...section, lessonId: 'r1' }), false);
+  assert.deepEqual(await saveProgressAttempt(full, 'account-a', signal()), full);
+  assert.deepEqual(await loadProgressAttempts('account-a', signal()), attempts);
+  const saved = await loadProgressAttempt(section.id, 'account-a', signal());
+  assert.deepEqual(saved, section);
+  assert.equal(saved.completionReason, 'timeout');
+  assert.deepEqual(mockSectionScores(saved).map(({ id, correctCount, totalCount }) => [id, correctCount, totalCount]), [['reading', 2, 3]]);
+});
+
+test('progress rejects inconsistent mock sections and completion metadata', async t => {
+  const full = mockResult('all', 'manual');
+  let attempt;
+  t.mock.method(globalThis, 'fetch', async () => json({ attempt }));
+  for (const invalid of [
+    { ...full, completionReason: undefined },
+    { ...full, completionReason: 'quit' },
+    { ...full, exam: { ...full.exam, scope: 'section' } },
+    { ...full, exam: { ...full.exam, durationSeconds: 18 } },
+    { ...full, exam: { ...full.exam, sections: [...full.exam.sections].reverse() } },
+    { ...full, answers: [...full.answers].reverse() },
+    { ...full, questions: [...full.questions].reverse() },
+  ]) {
+    attempt = invalid;
+    await assert.rejects(loadProgressAttempt(full.id, 'account-a', signal()),
       error => error instanceof LearningApiError && error.kind === 'contract');
   }
 });

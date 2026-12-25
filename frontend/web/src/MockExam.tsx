@@ -1,18 +1,38 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Clock3, Flag, GraduationCap, X } from 'lucide-react';
+import { AccountAttempt, RequireProgressAccount } from './AccountProgress';
 import { ModalDialog } from './ModalDialog';
 import { QuizQuestionMap } from './QuizQuestionMap';
-import { createQuizAttempt, gradeQuiz, quizReview, type QuizAttempt, type QuizResult } from './quiz';
+import type { PrepareQuizSubmission } from './progressApi';
+import { createQuizAttempt, quizReview, type QuizAttempt, type QuizResult } from './quiz';
 import { createMockAttempt, mockExam, mockQuestions, mockSectionScores } from './mock';
-import { clearMockDraft, createMockDraft, readMockDraft, remainingMockSeconds, writeMockDraft, type MockDraft, type MockDraftRead } from './mockDraft';
+import { clearMockDraft, createMockDraft, finalizeMockDraft, gradeFinalizedMockDraft, readMockDraft, remainingMockSeconds, writeMockDraft, type MockDraft, type MockDraftRead } from './mockDraft';
+import type { AuthSession } from './useAuthSession';
 
-export function MockExamPage({ results, targetLevel, onComplete }: {
-  results: QuizResult[]; targetLevel: string; onComplete: (result: QuizResult) => QuizResult;
+type MockExamProps = {
+  results: QuizResult[]; targetLevel: string; auth: AuthSession; onComplete: PrepareQuizSubmission;
+};
+
+export function MockExamPage(props: MockExamProps) {
+  const [params] = useSearchParams();
+  const retryId = params.get('retry');
+  const { auth } = props;
+  if (retryId && params.get('source') === 'account') {
+    return <RequireProgressAccount auth={auth}>
+      {accountId => <AccountAttempt key={`${accountId}:${retryId}`} accountId={accountId} resultId={retryId} refreshSession={auth.retrySession}>
+        {retry => <MockExam {...props} retry={retry} replayAccountId={accountId}/>}
+      </AccountAttempt>}
+    </RequireProgressAccount>;
+  }
+  return <MockExam {...props} retry={props.results.find(result => result.id === retryId)}/>;
+}
+
+function MockExam({ results, targetLevel, auth, onComplete, retry, replayAccountId }: MockExamProps & {
+  retry?: QuizResult; replayAccountId?: string;
 }) {
   const [params] = useSearchParams();
   const retryId = params.get('retry');
-  const retry = results.find(result => result.id === retryId);
   const validRetry = retry && mockSectionScores(retry) ? retry : undefined;
   const navigate = useNavigate();
   const [level, setLevel] = useState(targetLevel === 'N4' ? 'N4' : 'N5');
@@ -26,12 +46,12 @@ export function MockExamPage({ results, targetLevel, onComplete }: {
   const [invalidDraft, setInvalidDraft] = useState(restored.status === 'invalid');
   const [storageError, setStorageError] = useState('');
   const [saveError, setSaveError] = useState('');
-  const failedSave = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const saveRequest = useRef<AbortController | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const [discardConfirm, setDiscardConfirm] = useState(false);
   const [seconds, setSeconds] = useState(() => draft ? remainingMockSeconds(draft.deadline) : 0);
-  const submitted = useRef(false);
   const startedRetry = useRef<string | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -41,6 +61,9 @@ export function MockExamPage({ results, targetLevel, onComplete }: {
   const answers = draft?.answers ?? [];
   const flagged = draft?.flagged ?? [];
   const deadline = draft?.deadline ?? 0;
+  const sessionReady = !auth.pending && auth.session.status === 'ready';
+  const accountId = auth.session.status === 'ready' ? auth.session.user?.id : undefined;
+  const ownerBlocked = Boolean(draft?.accountId && (!sessionReady || draft.accountId !== accountId));
 
   // Save each interaction synchronously: a reload immediately after a click must
   // recover it, without waiting for an effect or changing the frozen deadline.
@@ -55,73 +78,81 @@ export function MockExamPage({ results, targetLevel, onComplete }: {
     setStorageError('');
     return true;
   };
-  const begin = (next: QuizAttempt, source: string | null = null) => {
+  const begin = (next: QuizAttempt, source: string | null, ownerId?: string) => {
     if (currentDraft.current) return;
     let nextDraft: MockDraft;
-    try { nextDraft = createMockDraft(next, source); }
+    try { nextDraft = createMockDraft(next, source, Date.now(), ownerId); }
     catch {
       setStorageError('Đề đã lưu không còn tương thích. Hãy quay về chọn đề mẫu N5 hiện có.');
       return;
     }
     if (!storeDraft(nextDraft)) return;
-    submitted.current = false;
-    failedSave.current = false;
     setSaveError('');
     setConfirm(false);
     setListOpen(false);
     setSeconds(remainingMockSeconds(nextDraft.deadline));
   };
-  const start = () => {
+  const start = (ownerId?: string) => {
     const next = createMockAttempt(scope, level);
-    if (next) begin(next);
+    if (next) begin(next, null, ownerId);
   };
   const startRetry = () => {
     if (!validRetry) return;
-    const review = quizReview(validRetry, mockQuestions);
+    const review = quizReview(validRetry, replayAccountId ? [] : mockQuestions);
     if (review) begin(createQuizAttempt(review.map(item => item.question), {
       type: 'mock', level: validRetry.level, exam: validRetry.exam,
-    }), validRetry.id);
+    }), validRetry.id, replayAccountId);
   };
 
-  const finish = (reason: 'manual' | 'timeout', retrySave = false) => {
+  const finish = async (retrySave = false) => {
     const pending = currentDraft.current;
-    if (!pending || submitted.current || (failedSave.current && !retrySave)) return;
-    // Both the clock and manual submission acquire this guard before saving.
-    submitted.current = true;
+    if (!pending || ownerBlocked || saveRequest.current || (pending.completion && !retrySave)) return;
+    // Both the clock and the submit button finalize the same draft before saving.
+    const controller = new AbortController();
+    saveRequest.current = controller;
     returnFocus.current = null;
     setConfirm(false);
     setListOpen(false);
     setDiscardConfirm(false);
-    let saved: QuizResult;
+    setSaveError('');
+    setSaving(true);
     try {
-      const existing = results.find(result => result.id === pending.attempt.id);
-      saved = onComplete(existing ?? { ...gradeQuiz(pending.attempt, pending.answers), completionReason: reason });
-    } catch {
-      submitted.current = false;
-      failedSave.current = true;
-      setSaveError('Chưa lưu được kết quả. Bản nháp vẫn được giữ trong tab này. Hãy thử lưu lại trước khi rời trang.');
-      return;
+      const frozen = finalizeMockDraft(pending);
+      currentDraft.current = frozen;
+      setDraft(frozen);
+      try { writeMockDraft(sessionStorage, frozen); }
+      catch { throw new Error('Không ghi được trạng thái đã nộp trong tab này. Hãy thử lại trước khi rời trang.'); }
+
+      const existing = !frozen.accountId ? results.find(result => result.id === frozen.attempt.id) : undefined;
+      const options = frozen.accountId ? { accountId: frozen.accountId } : { deviceOnly: true };
+      const { save } = onComplete(existing ?? gradeFinalizedMockDraft(frozen), options);
+      const path = await save(controller.signal);
+      if (controller.signal.aborted) return;
+      navigate(path, { replace: true });
+      try { clearMockDraft(sessionStorage, frozen.attempt.id); } catch { /* A repeat save acknowledges the same result. */ }
+      currentDraft.current = null;
+    } catch (error) {
+      if (!controller.signal.aborted) setSaveError(error instanceof Error ? error.message : 'Vui lòng thử lại.');
+    } finally {
+      saveRequest.current = null;
+      if (!controller.signal.aborted) setSaving(false);
     }
-    // Move the URL first. Reloading at any later point opens the saved result;
-    // a leftover draft is also safe because completion is idempotent by ID.
-    navigate(`/quiz/results/${encodeURIComponent(saved.id)}`, { replace: true });
-    try { clearMockDraft(sessionStorage, pending.attempt.id); } catch { /* The saved ID wins on the next restore. */ }
-    currentDraft.current = null;
   };
   const finishRef = useRef(finish);
   useLayoutEffect(() => { finishRef.current = finish; });
+  useLayoutEffect(() => () => saveRequest.current?.abort(), []);
   useEffect(() => {
-    if (!attempt) return;
+    if (!attempt || draft?.completion || ownerBlocked) return;
     const tick = () => {
       if (currentDraft.current?.attempt.id !== attempt.id) return;
       const remaining = remainingMockSeconds(deadline);
       setSeconds(remaining);
-      if (!remaining || results.some(result => result.id === attempt.id)) finishRef.current('timeout');
+      if (!remaining || (!currentDraft.current?.accountId && results.some(result => result.id === attempt.id))) void finishRef.current();
     };
     tick();
     const timer = window.setInterval(tick, 250);
     return () => window.clearInterval(timer);
-  }, [attempt?.id, deadline, results]);
+  }, [attempt?.id, deadline, draft?.completion, ownerBlocked, results]);
   useEffect(() => {
     if (!draft && !invalidDraft && validRetry && startedRetry.current !== validRetry.id) {
       startedRetry.current = validRetry.id;
@@ -140,8 +171,8 @@ export function MockExamPage({ results, targetLevel, onComplete }: {
   }, [index, listOpen]);
   const changeDraft = (change: (previous: MockDraft) => MockDraft) => {
     const previous = currentDraft.current;
-    if (!previous || submitted.current || failedSave.current) return false;
-    if (!remainingMockSeconds(previous.deadline)) { finishRef.current('timeout'); return false; }
+    if (!previous || previous.completion || ownerBlocked || saveRequest.current) return false;
+    if (!remainingMockSeconds(previous.deadline)) { void finishRef.current(); return false; }
     return storeDraft(change(previous));
   };
   const goTo = (next: number) => {
@@ -154,6 +185,10 @@ export function MockExamPage({ results, targetLevel, onComplete }: {
     returnFocus.current = opener;
     setConfirm(true);
   };
+  const confirmDiscard = (opener: HTMLElement) => {
+    returnFocus.current = opener;
+    setDiscardConfirm(true);
+  };
   const discard = () => {
     try { clearMockDraft(sessionStorage); }
     catch { setStorageError('Không thể xóa bản nháp. Hãy thử lại để về màn chọn đề.'); return; }
@@ -162,7 +197,6 @@ export function MockExamPage({ results, targetLevel, onComplete }: {
     setDraft(null);
     setInvalidDraft(false);
     setStorageError('');
-    failedSave.current = false;
     setSaveError('');
     setConfirm(false);
     setListOpen(false);
@@ -171,10 +205,28 @@ export function MockExamPage({ results, targetLevel, onComplete }: {
     navigate('/mock', { replace: true });
   };
   const storageNotice = storageError && <p role="alert">{storageError}</p>;
+  const discardDialog = discardConfirm && <ModalDialog titleId="mock-discard-title" returnFocus={returnFocus} onClose={() => setDiscardConfirm(false)}><h2 id="mock-discard-title">Bỏ lượt đang làm?</h2><p>Đáp án và thời gian của lượt này sẽ bị xóa. Các kết quả đã nộp vẫn được giữ.</p><div className="modal-actions"><button className="button outline" data-dialog-initial-focus onClick={() => setDiscardConfirm(false)}>Tiếp tục làm</button><button className="button primary" onClick={discard}>Bỏ lượt và chọn đề</button></div>{storageNotice}</ModalDialog>;
 
   if (invalidDraft) return <div className="empty-state"><h1>Không thể khôi phục lượt đang làm</h1><p>Bản nháp bị hỏng hoặc không còn tương thích. Lịch sử kết quả vẫn được giữ nguyên.</p>{storageNotice}<button className="button primary" onClick={discard}>Bỏ bản nháp và chọn đề</button></div>;
 
-  if (saveError) return <div className="empty-state" role="alert"><h1>Chưa lưu được kết quả</h1><p>{saveError}</p><button className="button primary" onClick={() => finish(Date.now() >= deadline ? 'timeout' : 'manual', true)}>Thử lưu kết quả</button></div>;
+  if (ownerBlocked) {
+    if (auth.pending || auth.session.status === 'checking') return <p className="empty-state mock-draft-owner" role="status">Đang kiểm tra phiên đăng nhập…</p>;
+    if (auth.session.status === 'error') return <div className="empty-state mock-draft-owner"><p role="alert">{auth.session.message}</p><button className="button primary" onClick={auth.retrySession}>Thử lại</button></div>;
+    return <div className="empty-state mock-draft-owner">
+      <h1>Lượt này thuộc tài khoản khác</h1>
+      <p role="alert">Đăng nhập lại bằng tài khoản đã bắt đầu lượt thi để tiếp tục. Bản nháp đang được giữ trong tab này.</p>
+      <div className="modal-actions"><Link className="button primary" to="/auth">Mở tài khoản</Link><button className="button outline" onClick={event => confirmDiscard(event.currentTarget)}>Bỏ lượt</button></div>
+      {discardDialog}
+    </div>;
+  }
+
+  if (draft?.completion) return <div className="empty-state mock-save-status">
+    <h1>{saving ? 'Đang lưu kết quả' : 'Chưa lưu được kết quả'}</h1>
+    {saving ? <p role="status">Đang lưu lượt thi đã nộp…</p> : <>
+      <p role="alert">{saveError || 'Lượt thi đã chốt trong tab này. Thử lại để lưu kết quả.'}</p>
+      <div className="modal-actions"><button className="button primary" onClick={() => void finish(true)}>Thử lại</button>{draft.accountId && <Link className="button outline" to="/auth">Mở tài khoản</Link>}</div>
+    </>}
+  </div>;
 
   if (draft && params.has('retry') && retryId !== draft.retryId) return <div className="empty-state"><h1>Bạn còn một lượt đang làm</h1><p>{draft.attempt.exam!.title} · {draft.answers.filter(answer => answer !== null).length}/{draft.answers.length} câu đã trả lời. Đồng hồ của lượt này vẫn tiếp tục chạy.</p>{storageNotice}<div className="modal-actions"><button className="button primary" onClick={() => navigate('/mock', { replace: true })}>Tiếp tục lượt đang làm</button><button className="button outline" onClick={discard}>Bỏ lượt và chọn đề khác</button></div></div>;
 
@@ -191,6 +243,8 @@ export function MockExamPage({ results, targetLevel, onComplete }: {
     return <div className="mock-exam-page">
       <header className="page-heading"><div><span className="eyebrow">THI THỬ · NỘI DUNG PROTOTYPE</span><h1>Đề luyện N5 mẫu</h1><p>Luyện một phần hoặc toàn đề, chấm theo số câu đúng.</p></div></header>
       {storageNotice}
+      {(auth.pending || auth.session.status === 'checking') && <p role="status">Đang kiểm tra phiên đăng nhập…</p>}
+      {auth.session.status === 'error' && <div className="empty-state"><p role="alert">{auth.session.message}</p><div className="modal-actions"><button className="button primary" onClick={auth.retrySession}>Thử lại</button><button className="button outline" onClick={() => start()}>Làm trên thiết bị</button></div></div>}
       <div className="mock-banner"><GraduationCap size={28} aria-hidden="true"/><div><b>Đề ngắn để luyện tập</b><p>Không phải đề JLPT đầy đủ hoặc điểm quy đổi chính thức. Phần hội thoại dùng transcript để đọc, chưa có âm thanh.</p></div></div>
       <section className="mock-config" aria-labelledby="mock-setup-title">
         <h2 id="mock-setup-title">Chọn phạm vi làm bài</h2>
@@ -200,7 +254,7 @@ export function MockExamPage({ results, targetLevel, onComplete }: {
           <button className={scope === 'all' ? 'active' : ''} aria-pressed={scope === 'all'} disabled={level !== 'N5'} onClick={() => setScope('all')}><span aria-hidden="true">✦</span><b>Toàn đề mẫu</b><small>{allCount} câu · {mockExam.sections.length} phần · {allMinutes} phút</small></button>
           {mockExam.sections.map((section, i) => <button key={section.id} className={scope === section.id ? 'active' : ''} aria-pressed={scope === section.id} disabled={level !== 'N5'} onClick={() => setScope(section.id)}><span aria-hidden="true">{['文', '読', '会'][i]}</span><b>{section.title}</b><small>{section.description}</small><small>{section.questionIds.length} câu · {section.durationSeconds / 60} phút</small></button>)}
         </div>
-        <div className="mock-config-bottom"><p>{level === 'N5' ? `${total} câu · ${minutes} phút cho phạm vi đã chọn` : 'Chưa thể bắt đầu ở cấp độ N4'}</p><button className="button primary" disabled={level !== 'N5' || !total} onClick={start}>Bắt đầu làm đề</button></div>
+        <div className="mock-config-bottom"><p>{level === 'N5' ? `${total} câu · ${minutes} phút cho phạm vi đã chọn` : 'Chưa thể bắt đầu ở cấp độ N4'}</p><button className="button primary" disabled={level !== 'N5' || !total || !sessionReady} onClick={() => start(accountId)}>Bắt đầu làm đề</button></div>
       </section>
     </div>;
   }
@@ -222,7 +276,7 @@ export function MockExamPage({ results, targetLevel, onComplete }: {
       {exam.sections.map(item => <button key={item.id} className={`button ${item.id === section.id ? 'soft' : 'outline'}`} aria-current={item.id === section.id ? 'step' : undefined} onClick={() => goTo(attempt.questions.findIndex(q => q.id === item.questionIds[0]))}>{item.title} ({item.questionIds.length})</button>)}
     </nav>
     <p className="mock-scope-note">{exam.scope === 'all' ? `Nộp bài sẽ chấm toàn bộ ${attempt.questions.length} câu của ${exam.sections.length} phần.` : `Lượt này chỉ chấm ${attempt.questions.length} câu của phần ${section.title}.`}</p>
-    <div className="mock-draft-status"><p>Lượt đang làm được lưu trong tab này.</p><button className="button outline" aria-haspopup="dialog" onClick={event => { returnFocus.current = event.currentTarget; setDiscardConfirm(true); }}>Bỏ lượt</button></div>
+    <div className="mock-draft-status"><p>Lượt đang làm được lưu trong tab này.</p><button className="button outline" aria-haspopup="dialog" onClick={event => confirmDiscard(event.currentTarget)}>Bỏ lượt</button></div>
     {storageNotice}
     <div className="quiz-compact-nav" aria-label="Tiến độ câu hỏi"><div><strong>Câu {index + 1}/{attempt.questions.length}</strong><span>{answered}/{attempt.questions.length} câu đã trả lời</span></div><button className="button outline" aria-haspopup="dialog" onClick={event => { returnFocus.current = event.currentTarget; setListOpen(true); }}>Danh sách câu</button></div>
     <div className="quiz-layout learning-workspace">
@@ -241,7 +295,7 @@ export function MockExamPage({ results, targetLevel, onComplete }: {
       <aside className="question-nav quiz-desktop-nav" aria-labelledby="mock-map-title"><h2 id="mock-map-title">Danh sách câu hỏi</h2><p>{answered}/{attempt.questions.length} đã trả lời</p><QuizQuestionMap attempt={attempt} current={index} answers={answers} flagged={flagged} onSelect={goTo}/></aside>
     </div>
     {listOpen && <ModalDialog titleId="mock-list-title" returnFocus={returnFocus} onClose={() => setListOpen(false)} className="question-list-dialog"><button className="modal-close" aria-label="Đóng danh sách câu" onClick={() => setListOpen(false)}><X aria-hidden="true"/></button><h2 id="mock-list-title">Danh sách câu hỏi</h2><p>{answered} đã trả lời · {skipped} chưa trả lời</p><QuizQuestionMap attempt={attempt} current={index} answers={answers} flagged={flagged} onSelect={goTo}/><button className="button outline" data-dialog-initial-focus onClick={() => setListOpen(false)}>Tiếp tục làm</button></ModalDialog>}
-    {confirm && <ModalDialog titleId="mock-submit-title" descriptionId="mock-submit-description" returnFocus={returnFocus} onClose={() => setConfirm(false)}><button className="modal-close" aria-label="Đóng xác nhận nộp đề" onClick={() => setConfirm(false)}><X aria-hidden="true"/></button><h2 id="mock-submit-title">Nộp đề luyện mẫu?</h2><div id="mock-submit-description"><p>Đã trả lời: <b>{answered}/{attempt.questions.length}</b> câu.<br/>Bỏ qua: <b>{skipped}</b> câu chưa trả lời.</p><p>{exam.scope === 'all' ? 'Chấm toàn bộ các phần trong lượt này.' : `Chỉ chấm phần ${section.title}.`} Hết giờ, đề sẽ tự nộp với các lựa chọn hiện tại.</p></div><div className="modal-actions"><button className="button outline" data-dialog-initial-focus onClick={() => setConfirm(false)}>Tiếp tục làm</button><button className="button primary" onClick={() => finish(Date.now() >= deadline ? 'timeout' : 'manual')}>Nộp bài</button></div></ModalDialog>}
-    {discardConfirm && <ModalDialog titleId="mock-discard-title" returnFocus={returnFocus} onClose={() => setDiscardConfirm(false)}><h2 id="mock-discard-title">Bỏ lượt đang làm?</h2><p>Đáp án và thời gian của lượt này sẽ bị xóa. Các kết quả đã nộp vẫn được giữ.</p><div className="modal-actions"><button className="button outline" data-dialog-initial-focus onClick={() => setDiscardConfirm(false)}>Tiếp tục làm</button><button className="button primary" onClick={discard}>Bỏ lượt và chọn đề</button></div>{storageNotice}</ModalDialog>}
+    {confirm && <ModalDialog titleId="mock-submit-title" descriptionId="mock-submit-description" returnFocus={returnFocus} onClose={() => setConfirm(false)}><button className="modal-close" aria-label="Đóng xác nhận nộp đề" onClick={() => setConfirm(false)}><X aria-hidden="true"/></button><h2 id="mock-submit-title">Nộp đề luyện mẫu?</h2><div id="mock-submit-description"><p>Đã trả lời: <b>{answered}/{attempt.questions.length}</b> câu.<br/>Bỏ qua: <b>{skipped}</b> câu chưa trả lời.</p><p>{exam.scope === 'all' ? 'Chấm toàn bộ các phần trong lượt này.' : `Chỉ chấm phần ${section.title}.`} Hết giờ, đề sẽ tự nộp với các lựa chọn hiện tại.</p></div><div className="modal-actions"><button className="button outline" data-dialog-initial-focus onClick={() => setConfirm(false)}>Tiếp tục làm</button><button className="button primary" onClick={() => void finish()}>Nộp bài</button></div></ModalDialog>}
+    {discardDialog}
   </div>;
 }

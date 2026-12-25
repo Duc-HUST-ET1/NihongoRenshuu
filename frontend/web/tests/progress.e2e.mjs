@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CdpConnection, waitFor } from './browser-cdp.mjs';
+import { mockExam, mockQuestions } from '../src/mock.ts';
 
 const web = new URL(process.env.WEB_TEST_URL || 'http://localhost:5173');
 const cdp = new URL(process.env.BROWSER_CDP_URL || 'http://127.0.0.1:9230');
@@ -16,6 +17,7 @@ const mixedQuizPath = '/quiz?practice=n5-mixed';
 const mixedApiPath = '/api/practice/n5-mixed';
 const form = '.auth-form form';
 const prefsKey = 'kotoba-prototype-v1';
+const mockDraftKey = 'kotoba-mock-draft-v1';
 const answers = [0, 1, 0, null];
 const mixedChoices = [0, 1, 0, 3, 1, null];
 const password = 'Local Progress test phrase';
@@ -51,8 +53,11 @@ async function openProfile() {
 }
 
 async function go(page, path) {
+  const url = new URL(path, web).href;
+  const alreadyThere = await page.evaluate(`location.href === ${JSON.stringify(url)}`);
   await page.evaluate("document.documentElement.dataset.qaLeaving = '1'");
-  await page.send('Page.navigate', { url: new URL(path, web).href });
+  if (alreadyThere) await page.send('Page.reload', { ignoreCache: true });
+  else await page.send('Page.navigate', { url });
   await page.wait(`document.documentElement && !document.documentElement.dataset.qaLeaving
     && location.pathname+location.search === ${JSON.stringify(path)}
     && !!document.querySelector('.page-container')`, path);
@@ -115,6 +120,12 @@ async function answerQuiz(page, choices, lessonId = 'k1') {
 }
 
 async function answerQuestions(page, questions, choices) {
+  await chooseAnswers(page, questions, choices);
+  await click(page, '.quiz-top > button');
+  await page.wait(exists('dialog[open] .modal-actions .primary'), 'submit dialog');
+}
+
+async function chooseAnswers(page, questions, choices) {
   assert.equal(choices.length, questions.length);
   for (const [idx, choice] of choices.entries()) {
     const id = questions[idx].id;
@@ -123,8 +134,6 @@ async function answerQuestions(page, questions, choices) {
     if (choice !== null) await click(page, `.quiz-answer-options input[value="${choice}"]`);
     if (idx < choices.length - 1) await click(page, '.quiz-step-controls .primary');
   }
-  await click(page, '.quiz-top > button');
-  await page.wait(exists('dialog[open] .modal-actions .primary'), 'submit dialog');
 }
 
 async function submitLesson(page, lessonId, choices) {
@@ -144,6 +153,10 @@ async function submitLesson(page, lessonId, choices) {
 async function submitAccountAttempt(page) {
   const mark = page.responses.length;
   await click(page, 'dialog[open] .modal-actions .primary');
+  return readAccountSave(page, mark);
+}
+
+async function readAccountSave(page, mark) {
   const { value: { attempt } } = await responseSince(page, mark, 'POST', attemptsPath, 201);
   await page.wait(exists('.quiz-result-summary'), `account result ${attempt.id}`);
   assert.equal(await page.evaluate('location.pathname'), `/progress/attempts/${attempt.id}`);
@@ -215,6 +228,57 @@ async function assertMixedGroup(page, parent, children) {
   }
 }
 
+function readMockDraft(page) {
+  return page.evaluate(`JSON.parse(sessionStorage.getItem(${JSON.stringify(mockDraftKey)}))`);
+}
+
+async function startMock(page, section) {
+  await go(page, '/mock');
+  if (section) {
+    const mode = `.mock-modes button:nth-child(${mockExam.sections.findIndex(item => item.id === section.id) + 2})`;
+    await click(page, mode);
+    assert.equal(await page.evaluate(`${q(mode)}.getAttribute('aria-pressed')`), 'true');
+  }
+  await click(page, '.mock-config-bottom button');
+  await page.wait(exists('.mock-exam-toolbar'), 'active mock exam');
+  return readMockDraft(page);
+}
+
+// Advance the browser's clock while leaving the real interval and network active.
+async function setMockTime(page, timestamp) {
+  await page.evaluate(`(() => {
+    const BrowserDate = Date;
+    const now = ${JSON.stringify(timestamp)};
+    window.Date = new Proxy(BrowserDate, {
+      get: (target, name) => name === 'now' ? () => now : Reflect.get(target, name),
+      construct: (target, args) => new target(...(args.length ? args : [now])),
+    });
+  })()`);
+}
+
+function assertMockAttempt(attempt, sections, choices, reason) {
+  const scope = sections.length === 1 ? 'section' : 'all';
+  const durationSeconds = sections.reduce((total, section) => total + section.durationSeconds, 0);
+  const ids = sections.flatMap(section => section.questionIds);
+  const questions = ids.map(id => mockQuestions.find(question => question.id === id));
+  assert.deepEqual(attempt.exam, { id: mockExam.id, title: mockExam.title, scope, durationSeconds, sections });
+  assert.deepEqual(attempt.questionIds, ids);
+  assert.deepEqual(attempt.questions, questions);
+  assert.deepEqual(attempt.answers, ids.map((questionId, index) => ({ questionId, selectedOption: choices[index] })));
+  assert.equal(attempt.type, 'mock');
+  assert.equal(attempt.level, 'N5');
+  assert.equal(attempt.completionReason, reason);
+  assert.equal(Object.hasOwn(attempt, 'lessonId'), false);
+  assert.equal(attempt.totalCount, ids.length);
+  assert.equal(attempt.correctCount, questions.filter((question, index) => question.answer === choices[index]).length);
+}
+
+async function verifyMockBreakdown(page, expected) {
+  const sections = await page.evaluate(`[...document.querySelectorAll('.mock-section-results [data-section-id]')]
+    .map(section => [section.dataset.sectionId, section.querySelector('strong').textContent, section.querySelector('span').textContent])`);
+  assert.deepEqual(sections, expected);
+}
+
 async function api(page, path, options = {}) {
   return page.evaluate(`fetch(${JSON.stringify(path)}, ${JSON.stringify(options)}).then(async response =>
     ({ status: response.status, body: await response.json() }))`);
@@ -251,12 +315,122 @@ async function injectSaveFailure(page) {
   };
 }
 
+async function verifyAccountMocks(first, second, { a, b, emailA, emailB, attemptB }) {
+  const [language, reading, conversation] = mockExam.sections;
+  const fullChoices = mockQuestions.map((question, index) => {
+    if ([0, 3, 4, 7].includes(index)) return question.answer;
+    if ([2, 5].includes(index)) return null;
+    return (question.answer + 1) % question.options.length;
+  });
+  const draft = await startMock(first);
+  assert.equal(draft.accountId, a.id);
+  await chooseAnswers(first, mockQuestions, fullChoices);
+  await click(first, '.mock-exam-toolbar button');
+  const restore = await injectSaveFailure(first);
+  let mark = first.responses.length;
+  await click(first, 'dialog[open] .modal-actions .primary');
+  const failed = await responseSince(first, mark, 'POST', attemptsPath, 502);
+  const frozen = JSON.parse((await first.send('Network.getRequestPostData', { requestId: failed.requestId })).postData);
+  assertMockAttempt(frozen, mockExam.sections, fullChoices, 'manual');
+  assert.equal(frozen.id, draft.attempt.id);
+  await first.wait(`${q('.mock-save-status')}?.textContent.includes('Chưa lưu được kết quả')`, 'frozen mock save error');
+  await restore();
+
+  await logout(first);
+  assert.equal((await account(first, emailB, false)).id, b.id);
+  mark = first.responses.length;
+  await go(first, '/mock');
+  await first.wait(`${q('.mock-draft-owner')}?.textContent.includes('Lượt này thuộc tài khoản khác')`, 'mock draft ownership screen');
+  assert.equal(await first.evaluate(exists('.mock-save-status button')), false);
+  assert.equal(await first.evaluate(exists('.quiz-answer-options')), false);
+  assert.deepEqual(await api(first, attemptsPath), { status: 200, body: { attempts: [attemptB] } });
+  assert.equal((await readMockDraft(first)).attempt.id, draft.attempt.id);
+  assert.ok(!first.responses.slice(mark).some(response => response.method === 'POST' && new URL(response.url).pathname === attemptsPath));
+
+  await logout(first);
+  assert.equal((await account(first, emailA, false)).id, a.id);
+  await go(first, '/mock');
+  await first.wait(`${q('.mock-save-status')}?.textContent.includes('Chưa lưu được kết quả')`, 'restored frozen mock');
+  await setMockTime(first, draft.deadline + 1000);
+  mark = first.responses.length;
+  await clickText(first, '.mock-save-status button', 'Thử lại');
+  const manual = await readAccountSave(first, mark);
+  assert.deepEqual(manual, frozen);
+  assert.equal(await readMockDraft(first), null);
+  const duplicate = await api(first, attemptsPath, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(frozen),
+  });
+  assert.deepEqual(duplicate, { status: 200, body: { attempt: manual } });
+  assert.equal((await api(first, attemptsPath)).body.attempts.filter(item => item.id === manual.id).length, 1);
+  console.log('PASS manual mock survives failed save, account switch, reload and elapsed deadline, with an identical successful retry and one row');
+
+  const readingDraft = await startMock(first, reading);
+  const readingQuestions = mockQuestions.filter(question => reading.questionIds.includes(question.id));
+  const readingChoices = [readingQuestions[0].answer, null, null];
+  await chooseAnswers(first, readingQuestions, readingChoices);
+  await click(first, '.mock-exam-toolbar button');
+  mark = first.responses.length;
+  await setMockTime(first, readingDraft.deadline + 1000);
+  const timed = await readAccountSave(first, mark);
+  assert.equal(timed.id, readingDraft.attempt.id);
+  assertMockAttempt(timed, [reading], readingChoices, 'timeout');
+  assert.ok(Date.parse(timed.submittedAt) >= readingDraft.deadline);
+  const writes = first.responses.slice(mark).filter(response => response.method === 'POST' && new URL(response.url).pathname === attemptsPath);
+  assert.equal(writes.length, 1);
+  assert.ok((await first.evaluate(`${q('.mock-completion-note')}.textContent`)).includes('Đã tự nộp khi hết giờ'));
+  console.log('PASS reading section auto-submits on the controlled clock while the manual dialog is open, with two skipped questions and one write');
+
+  for (const attempt of [manual, timed]) {
+    assert.equal((await api(second, `${attemptsPath}/${attempt.id}`)).status, 404);
+  }
+  assert.deepEqual(await api(second, attemptsPath), { status: 200, body: { attempts: [attemptB] } });
+  await logout(second);
+  assert.equal((await account(second, emailA, false)).id, a.id);
+  await reviewFromProgress(second, manual, fullChoices, `Thi thử · ${mockExam.title} · Toàn đề mẫu`);
+  await verifyMockBreakdown(second, [
+    [language.id, '2/4 câu đúng', '1 sai · 1 bỏ qua'],
+    [reading.id, '1/3 câu đúng', '1 sai · 1 bỏ qua'],
+    [conversation.id, '1/2 câu đúng', '1 sai · 0 bỏ qua'],
+  ]);
+  await reviewFromProgress(second, timed, readingChoices, `Thi thử · ${mockExam.title} · ${reading.title}`);
+  await verifyMockBreakdown(second, [[reading.id, '1/3 câu đúng', '0 sai · 2 bỏ qua']]);
+  assert.ok((await second.evaluate(`${q('.mock-completion-note')}.textContent`)).includes('Đã tự nộp khi hết giờ'));
+  await go(second, `/progress/attempts/${manual.id}`);
+  await clickText(second, '.result-actions button', 'Làm lại');
+  await second.wait(exists('.mock-exam-toolbar'), 'account mock replay');
+  const replay = await readMockDraft(second);
+  assert.equal(replay.accountId, a.id);
+  assert.equal(replay.retryId, manual.id);
+  assert.notEqual(replay.attempt.id, manual.id);
+  assert.deepEqual(replay.attempt.exam, manual.exam);
+  assert.deepEqual(replay.attempt.questions, manual.questions);
+  assert.deepEqual(replay.answers, Array(9).fill(null));
+  const remaining = await second.evaluate(`${replay.deadline} - Date.now()`);
+  assert.ok(remaining >= 890_000 && remaining <= 900_000, 'new 15-minute deadline');
+  console.log('PASS a second profile reviews both mock results and starts the saved nine-question replay with clean choices, a new ID and timer');
+
+  await logout(first);
+  const guestDraft = await startMock(first, conversation);
+  await chooseAnswers(first, guestDraft.attempt.questions, [2, null]);
+  await go(first, '/mock');
+  await first.wait(exists('.mock-exam-toolbar'), 'restored guest mock draft');
+  assert.deepEqual(await readMockDraft(first), { ...guestDraft, answers: [2, null], index: 1 });
+  mark = first.responses.length;
+  await click(first, '.mock-exam-toolbar button');
+  await click(first, 'dialog[open] .modal-actions .primary');
+  await first.wait(`location.pathname.startsWith('/quiz/results/') && ${q('.quiz-result-score h2')}?.textContent === '1/2 câu đúng'`, 'guest mock result');
+  const local = await first.evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(prefsKey)})).quizResults.find(attempt => attempt.id === ${JSON.stringify(guestDraft.attempt.id)})`);
+  assertMockAttempt(local, [conversation], [2, null], 'manual');
+  assert.ok(!first.responses.slice(mark).some(response => response.method === 'POST' && new URL(response.url).pathname === attemptsPath));
+  console.log('PASS a guest restores a mock draft after reload and saves the result on the device');
+}
+
 try {
   const emailA = `progress-a-${randomUUID()}@example.test`;
   const emailB = `progress-b-${randomUUID()}@example.test`;
   const first = await openProfile();
   if (migratedFixturePath) {
-    const { email, attempts } = JSON.parse(await readFile(migratedFixturePath, 'utf8'));
+    const { email, attempts, mixed: migratedMixed } = JSON.parse(await readFile(migratedFixturePath, 'utf8'));
     assert.deepEqual(attempts.map(attempt => attempt.lessonId), ['k1', 'r1', 'l1']);
     await account(first, email, false);
     for (const attempt of attempts) {
@@ -264,8 +438,17 @@ try {
       if (attempt.passage) assert.equal(await first.evaluate(`${q('.reading-passage-text')}.textContent`), attempt.passage);
       if (attempt.listening) await verifyListeningReview(first, attempt.listening);
     }
+    if (migratedMixed) {
+      const [parent, vocabulary, grammar] = migratedMixed;
+      await go(first, '/progress');
+      await assertMixedGroup(first, parent, [grammar, vocabulary]);
+      await reviewFromProgress(first, parent, mixedChoices, 'Luyện tổng hợp N5');
+      await reviewFromProgress(first, vocabulary, [2], 'Luyện lại · Từ vựng');
+      await reviewFromProgress(first, grammar, [2], 'Luyện lại · Ngữ pháp');
+      console.log('PASS the migrated mixed 4/6 result and both grouped 1/1 children reopen with their original reviews');
+    }
     await logout(first);
-    console.log('PASS migrated Sprint 14 k1, r1 and l1 open in the browser with original scores and content, including audio playback');
+    console.log('PASS migrated k1, r1 and l1 open in the browser with original scores and content, including audio playback');
   }
   const a = await account(first, emailA, true);
   await answerQuiz(first, answers);
@@ -460,6 +643,7 @@ try {
   assert.deepEqual(await api(second, attemptsPath), { status: 200, body: { attempts: [attemptB] } });
   assert.ok(!second.responses.slice(mark).some(response => response.method === 'POST' && new URL(response.url).pathname === attemptsPath));
   console.log('PASS signing in preserves device history and a skill retry of a device-only mixed result stays grouped on the device');
+  await verifyAccountMocks(first, second, { a, b, emailA, emailB, attemptB });
 } finally {
   for (const { browserContextId, page } of profiles) {
     await browser.send('Target.disposeBrowserContext', { browserContextId });

@@ -5,7 +5,7 @@ import { gradeQuiz } from '../src/quiz.ts';
 import { QUIZ_PREFS_KEY, persistQuizResult } from '../src/quizStorage.ts';
 import {
   MOCK_DRAFT_KEY, createMockDraft, parseMockDraft, readMockDraft,
-  writeMockDraft, clearMockDraft, remainingMockSeconds,
+  writeMockDraft, clearMockDraft, remainingMockSeconds, finalizeMockDraft, gradeFinalizedMockDraft,
 } from '../src/mockDraft.ts';
 
 function fixture(scope = 'all') {
@@ -96,6 +96,40 @@ test('single-section scope and retry identity survive reload without changing th
   assert.deepEqual(oldResult, original);
 });
 
+test('a finalized manual submission keeps its owner, timestamp and exact payload after the deadline and a reload', () => {
+  const { attempt, now } = fixture();
+  const draft = createMockDraft(attempt, null, now, 'account-a');
+  draft.answers[0] = attempt.questions[0].answer;
+  const at = draft.deadline - 1;
+  const frozen = finalizeMockDraft(draft, at);
+  const original = gradeFinalizedMockDraft(frozen);
+  assert.equal(original.completionReason, 'manual');
+  assert.equal(original.submittedAt, new Date(at).toISOString());
+  assert.equal(original.id, attempt.id);
+  assert.equal(original.answers[0].selectedOption, attempt.questions[0].answer);
+
+  const saved = storage();
+  writeMockDraft(saved, frozen);
+  const restored = readMockDraft(saved);
+  assert.equal(restored.status, 'ready');
+  assert.equal(restored.draft.accountId, 'account-a');
+  assert.equal(finalizeMockDraft(restored.draft, draft.deadline + 1000), restored.draft);
+  assert.deepEqual(gradeFinalizedMockDraft(restored.draft), original);
+});
+
+test('a section that reaches the deadline records timeout and preserves skipped choices', () => {
+  const { draft } = fixture('reading');
+  draft.answers[0] = draft.attempt.questions[0].answer;
+  const frozen = finalizeMockDraft(draft, draft.deadline);
+  const result = gradeFinalizedMockDraft(frozen);
+  assert.equal(frozen.accountId, undefined);
+  assert.equal(result.completionReason, 'timeout');
+  assert.equal(result.exam.scope, 'section');
+  assert.deepEqual(result.exam.sections.map(section => section.id), ['reading']);
+  assert.deepEqual(result.answers.map(answer => answer.selectedOption), [0, null, null]);
+  assert.deepEqual(mockSectionScores(result).map(section => [section.correctCount, section.skippedCount]), [[1, 2]]);
+});
+
 test('missing drafts are empty while malformed JSON and incompatible snapshots are rejected', () => {
   assert.deepEqual(parseMockDraft(null), { status: 'empty' });
   for (const raw of ['', '{', 'null', '[]', 'true', '1', '"draft"', '{}']) {
@@ -136,6 +170,9 @@ test('missing drafts are empty while malformed JSON and incompatible snapshots a
     value => { value.attempt.exam.sections[0].questionIds.pop(); },
     value => { value.retryId = ''; },
     value => { delete value.retryId; },
+    value => { value.accountId = ''; },
+    value => { value.completion = { reason: 'quit', submittedAt: value.attempt.startedAt }; },
+    value => { value.completion = { reason: 'manual', submittedAt: 'invalid' }; },
     value => { value.answers.pop(); },
     value => { value.answers[0] = -1; },
     value => { value.answers[0] = value.attempt.questions[0].options.length; },

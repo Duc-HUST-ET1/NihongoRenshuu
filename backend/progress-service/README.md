@@ -26,7 +26,7 @@ For a Sprint 15 database, stop Progress and run `npm run db:migrate` with the ex
 
 ## Quick check through Gateway
 
-Start Gateway and run the following commands against temporary Auth and Progress databases. The guest request returns `401 AUTH_REQUIRED`. Both authenticated list requests return `200` with `{"attempts":[]}` for the new account.
+Start Gateway and run the following commands against temporary Auth and Progress databases. The guest request returns `401 AUTH_REQUIRED`. The valid authenticated lists return `200` with `{"attempts":[]}` for the new account. The conflicting query returns `400 INVALID_REQUEST`.
 
 ```sh
 gateway=http://127.0.0.1:3000
@@ -36,11 +36,16 @@ curl -i -c "$cookie_jar" -H 'Content-Type: application/json' \
   -d '{"name":"Progress Demo","email":"progress-demo@example.test","password":"temporary-demo-password"}' \
   "$gateway/api/auth/register"
 curl -i -b "$cookie_jar" "$gateway/api/progress/attempts"
+curl -i -b "$cookie_jar" "$gateway/api/progress/attempts?type=lesson"
+curl -i -b "$cookie_jar" "$gateway/api/progress/attempts?type=lesson&lessonId=k1"
 curl -i -b "$cookie_jar" "$gateway/api/progress/attempts?lessonId=k1"
+curl -i -b "$cookie_jar" "$gateway/api/progress/attempts?type=mixed"
+curl -i -b "$cookie_jar" "$gateway/api/progress/attempts?type=mock"
+curl -i -b "$cookie_jar" "$gateway/api/progress/attempts?type=mock&lessonId=k1"
 ```
 
-Use a fresh email if the demonstration account already exists. Sign in with that account on the web frontend and submit **Đề luyện N5 mẫu**. Open the same account in another browser profile and verify the total and section scores in **Tiến độ**. The unfiltered request includes the exam result. The filtered request lists the account's `k1` lesson attempts. [Two-profile quick check](../../README.md#6-start-the-web-frontend)
+Use a fresh email if the demonstration account already exists. Sign in with that account on the web frontend and submit a lesson quiz, **Luyện tổng hợp N5** with a skill retry, and **Đề luyện N5 mẫu**. Compare the lists through Gateway, then verify the same filters under **Tiến độ → Kết quả trên tài khoản**. Each list is newest first and scoped to the signed-in account. The mixed filter includes the original and its skill retries. [Two-profile quick check](../../README.md#6-start-the-web-frontend)
 
 ## Test
 
-Run `npm test` from `backend/progress-service`. Tests use temporary databases and local HTTP endpoints. They cover upgrading existing databases, lesson and mixed snapshots, the original attempt for a skill retry, full and single-section exams, account isolation, concurrent retry of the same ID, and Auth outage handling.
+Run `npm test` from `backend/progress-service`. Tests use temporary databases and local HTTP endpoints. They cover list filters through Gateway, upgrading existing databases, saved snapshots, account isolation, concurrent retry of the same ID, and Auth outage handling.

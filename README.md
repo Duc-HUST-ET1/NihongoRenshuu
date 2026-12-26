@@ -80,6 +80,8 @@ For a two-profile check, sign in and open **Thi thử JLPT → Toàn đề mẫu
 
 Account history also includes the six N5 lesson quizzes and **Luyện tổng hợp N5** with skill retries grouped below their original attempt. Guest results and existing device history stay on the device.
 
+In **Tiến độ → Kết quả trên tài khoản**, use **Loại lượt** to show all results, lesson practice, N5 mixed practice, or mock exams. For lesson practice, use **Bài N5** to select a lesson. For example, `/progress?type=lesson&lessonId=k1` keeps that selection on reload and when returning from a review. The matching Gateway request is `GET /api/progress/attempts?type=lesson&lessonId=k1`. [Gateway quick check](backend/progress-service/README.md#quick-check-through-gateway)
+
 ### Preview the production build
 
 With all five backend processes running, run these commands in `frontend/web` and open the preview URL printed by Vite.

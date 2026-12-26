@@ -1,4 +1,4 @@
-import { isApiLessonId, LearningApiError, parseN5MixedQuestions } from './learningApi.ts';
+import { isApiLessonId, LearningApiError, parseN5MixedQuestions, type ApiLessonId } from './learningApi.ts';
 import { isListeningMaterial } from './listening.ts';
 import { hasN5MockSnapshot } from './mock.ts';
 import { parseMixedSkillId, quizReview, type QuizResult } from './quiz.ts';
@@ -8,6 +8,36 @@ const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export const accountAttemptPath = (id: string) => `/progress/attempts/${encodeURIComponent(id)}`;
+
+type ProgressAttemptType = 'lesson' | 'mixed' | 'mock';
+
+export type ProgressFilters = { type?: 'lesson'; lessonId?: ApiLessonId }
+  | { type: 'mixed' | 'mock'; lessonId?: never };
+
+export function isProgressAttemptType(value: string): value is ProgressAttemptType {
+  return value === 'lesson' || value === 'mixed' || value === 'mock';
+}
+
+export function readProgressFilters(params: URLSearchParams): ProgressFilters {
+  const types = params.getAll('type');
+  const lessonIds = params.getAll('lessonId');
+  const [type] = types;
+  const [lessonId] = lessonIds;
+  const validType = types.length === 1 && isProgressAttemptType(type) ? type : undefined;
+  if (lessonIds.length === 1 && isApiLessonId(lessonId) && (types.length === 0 || validType === 'lesson')) {
+    return { type: 'lesson', lessonId };
+  }
+  return validType ? { type: validType } : {};
+}
+
+export function progressFilterSearch(filters: ProgressFilters, base?: URLSearchParams) {
+  const params = new URLSearchParams(base);
+  params.delete('type');
+  params.delete('lessonId');
+  if (filters.type) params.set('type', filters.type);
+  if (filters.lessonId) params.set('lessonId', filters.lessonId);
+  return params.size ? `?${params}` : '';
+}
 
 export type QuizSubmission = { account: boolean; save: (signal: AbortSignal) => string | Promise<string> };
 export type PrepareQuizSubmission = (result: QuizResult, options?: { deviceOnly: boolean } | { accountId: string }) => QuizSubmission;
@@ -84,8 +114,8 @@ async function requestProgress(path: string, accountId: string, signal: AbortSig
   return body;
 }
 
-export async function loadProgressAttempts(accountId: string, signal: AbortSignal): Promise<QuizResult[]> {
-  const { attempts } = await requestProgress(attemptsPath, accountId, signal);
+export async function loadProgressAttempts(accountId: string, signal: AbortSignal, filters: ProgressFilters = {}): Promise<QuizResult[]> {
+  const { attempts } = await requestProgress(`${attemptsPath}${progressFilterSearch(filters)}`, accountId, signal);
   if (!Array.isArray(attempts)) return invalidResponse();
   return attempts.map(attempt => readAttempt(attempt));
 }

@@ -13,6 +13,8 @@ const migratedFixturePath = process.env.PROGRESS_E2E_MIGRATED_FIXTURE;
 const attemptsPath = '/api/progress/attempts';
 const listPath = attemptsPath + '?lessonId=k1';
 const history = '[aria-labelledby="account-progress-heading"]';
+const historyType = '#account-progress-type';
+const historyLesson = '#account-progress-lesson';
 const mixedQuizPath = '/quiz?practice=n5-mixed';
 const mixedApiPath = '/api/practice/n5-mixed';
 const form = '.auth-form form';
@@ -29,7 +31,7 @@ const fixtures = new Map(await Promise.all(['k1', 'r1', 'l1'].map(async id => {
 })));
 const profiles = [];
 const blockedFonts = ['*://fonts.googleapis.com/*', '*://fonts.gstatic.com/*'];
-const byId = (id, prefix) => `a[href="${prefix}/${id}"]`;
+const byId = (id, prefix, search = '') => `a[href="${prefix}/${id}${search}"]`;
 const q = selector => `document.querySelector(${JSON.stringify(selector)})`;
 const exists = selector => `!!${q(selector)}`;
 const { webSocketDebuggerUrl } = await (await fetch(new URL('/json/version', cdp))).json();
@@ -216,14 +218,14 @@ function skillLink(skill) {
   return `.skill-retry-link[aria-label="Luyện lại ${skill} (1 câu)"]`;
 }
 
-async function assertMixedGroup(page, parent, children) {
+async function assertMixedGroup(page, parent, children, search = '') {
   const parentRow = `${history} > ul > li[data-result-id="${parent.id}"]`;
   await page.wait(exists(parentRow), 'mixed parent in account history');
   const childRows = `${parentRow} > ul > li`;
   assert.deepEqual(await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(childRows)})]
     .map(row => row.dataset.resultId)`), children.map(child => child.id));
   for (const { id } of [parent, ...children]) {
-    const selector = `${history} ${byId(id, '/progress/attempts')}`;
+    const selector = `${history} ${byId(id, '/progress/attempts', search)}`;
     assert.equal(await page.evaluate(`document.querySelectorAll(${JSON.stringify(selector)}).length`), 1);
   }
 }
@@ -313,6 +315,135 @@ async function injectSaveFailure(page) {
     await page.send('Fetch.disable');
     page.socket.removeEventListener('message', listener);
   };
+}
+
+async function selectHistoryValue(page, selector, value) {
+  await page.wait(exists(selector), selector);
+  await page.evaluate(`(() => {
+    const select = ${q(selector)};
+    select.value = ${JSON.stringify(value)};
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+}
+
+async function expectHistoryRows(page, results) {
+  const selector = `${history} [data-result-id]`;
+  const ids = results.map(result => result.id).sort();
+  await page.wait(`JSON.stringify([...document.querySelectorAll(${JSON.stringify(selector)})]
+    .map(row => row.dataset.resultId).sort()) === ${JSON.stringify(JSON.stringify(ids))}`, `history has ${ids.length} expected attempt links`);
+}
+
+async function pressKey(page, key, windowsVirtualKeyCode) {
+  const params = { key, code: key, windowsVirtualKeyCode };
+  await page.send('Input.dispatchKeyEvent', { ...params, type: 'keyDown' });
+  await page.send('Input.dispatchKeyEvent', { ...params, type: 'keyUp' });
+}
+
+async function verifyHistoryFilters(page, { emailB, b, attemptB, attemptA, mixed, vocabulary, grammar }) {
+  const lessonSearch = '?type=lesson&lessonId=k1';
+  const mixedSearch = '?type=mixed';
+  const mockSearch = '?type=mock';
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 780, deviceScaleFactor: 1, mobile: false });
+  await go(page, '/progress');
+  const { body: { attempts: all } } = await api(page, attemptsPath);
+  const lessons = all.filter(attempt => attempt.type === 'lesson');
+  const mixedResults = all.filter(attempt => attempt.type === 'mixed');
+  const mocks = all.filter(attempt => attempt.type === 'mock');
+  assert.deepEqual([lessons.length, mixedResults.length, mocks.length], [3, 4, 2]);
+  await expectHistoryRows(page, all);
+  assert.deepEqual(await page.evaluate(`[...${q(historyType)}.options].map(option => option.text)`), [
+    'Tất cả', 'Luyện theo bài', 'Luyện tổng hợp N5', 'Thi thử',
+  ]);
+
+  await page.evaluate(`${q(historyType)}.focus()`);
+  let mark = page.responses.length;
+  await pressKey(page, 'ArrowDown', 40);
+  await page.wait(`${q(historyType)}?.value === 'lesson' && ${exists(historyLesson)}`, 'lesson type selected by keyboard');
+  await responseSince(page, mark, 'GET', `${attemptsPath}?type=lesson`, 200);
+  await expectHistoryRows(page, lessons);
+  assert.equal(await page.evaluate(`document.activeElement.id`), 'account-progress-type');
+  await pressKey(page, 'Tab', 9);
+  assert.equal(await page.evaluate(`document.activeElement.id`), 'account-progress-lesson');
+  mark = page.responses.length;
+  await pressKey(page, 'ArrowDown', 40);
+  await page.wait(`location.search === ${JSON.stringify(lessonSearch)}`, 'k1 selected by keyboard');
+  await responseSince(page, mark, 'GET', attemptsPath + lessonSearch, 200);
+  await expectHistoryRows(page, [attemptA]);
+  assert.ok(await page.evaluate(`document.documentElement.scrollWidth <= 320
+    && [${q(historyType)}, ${q(historyLesson)}].every(control => {
+      const bounds = control.getBoundingClientRect();
+      return bounds.left >= 0 && bounds.right <= 320;
+    })`));
+  console.log('PASS at 320px keyboard selects lesson then k1, controls fit, and Gateway returns the current filter');
+
+  await go(page, '/progress' + lessonSearch);
+  await expectHistoryRows(page, [attemptA]);
+  assert.equal(await page.evaluate(`${q(historyLesson)}.value`), 'k1');
+  await click(page, `${history} ${byId(attemptA.id, '/progress/attempts', lessonSearch)}`);
+  const filteredDetail = `/progress/attempts/${attemptA.id}${lessonSearch}`;
+  await go(page, filteredDetail);
+  await page.wait(exists('.quiz-result-summary'), 'reloaded filtered detail');
+  await click(page, `.result-actions a[href="/progress${lessonSearch}"]`);
+  await expectHistoryRows(page, [attemptA]);
+  assert.equal(await page.evaluate(`location.search`), lessonSearch);
+
+  await selectHistoryValue(page, historyLesson, 'k2');
+  await page.wait(`${q(`${history} .empty-state`)}?.textContent.includes('Không có kết quả phù hợp với bộ lọc.')`, 'empty filtered lesson');
+  await selectHistoryValue(page, historyType, 'mixed');
+  await expectHistoryRows(page, mixedResults);
+  await assertMixedGroup(page, mixed, [grammar, vocabulary], mixedSearch);
+  for (const [attempt, score] of [[mixed, '4/6'], [grammar, '1/1'], [vocabulary, '1/1']]) {
+    await click(page, `${history} ${byId(attempt.id, '/progress/attempts', mixedSearch)}`);
+    await page.wait(`${q('.quiz-result-score h2')}?.textContent === ${JSON.stringify(`${score} câu đúng`)}`, 'filtered mixed review score');
+    await click(page, `.result-actions a[href="/progress${mixedSearch}"]`);
+    await expectHistoryRows(page, mixedResults);
+  }
+  console.log('PASS mixed filter keeps both linked children with one detail link each, and filtered reload/back and empty state work');
+
+  await selectHistoryValue(page, historyType, '');
+  await expectHistoryRows(page, all);
+  assert.equal(await page.evaluate(`location.search`), '');
+  await page.evaluate(`(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = async (input, options) => {
+      if (input === ${JSON.stringify(attemptsPath + mixedSearch)}) {
+        const reply = await original(input, { ...options, signal: undefined });
+        await new Promise(resolve => { window.releaseOldFilter = resolve; });
+        return reply;
+      }
+      if (input === ${JSON.stringify(attemptsPath + mockSearch)} && !window.mockFilterRecovered) {
+        return new Response(JSON.stringify({error: {code: 'UPSTREAM_UNAVAILABLE', message: 'Không thể tải kết quả thử nghiệm.'}}), {
+          status: 503, headers: {'Content-Type': 'application/json'},
+        });
+      }
+      return original(input, options);
+    };
+  })()`);
+  await selectHistoryValue(page, historyType, 'mixed');
+  await page.wait(`typeof window.releaseOldFilter === 'function' && ${exists(`${history} [role="status"]`)}`, 'delayed mixed result and loading status');
+  assert.equal(await page.evaluate(`document.querySelectorAll(${JSON.stringify(`${history} [data-result-id]`)}).length`), 0);
+  await selectHistoryValue(page, historyType, 'mock');
+  await page.wait(`${q(`${history} [role="alert"]`)}?.textContent.includes('Không thể tải kết quả thử nghiệm')`, 'mock filter error');
+  assert.equal(await page.evaluate(`location.search`), mockSearch);
+  await page.evaluate('window.mockFilterRecovered = true');
+  mark = page.responses.length;
+  await clickText(page, `${history} button`, 'Thử lại');
+  await responseSince(page, mark, 'GET', attemptsPath + mockSearch, 200);
+  await expectHistoryRows(page, mocks);
+  await page.evaluate('window.releaseOldFilter(); new Promise(resolve => setTimeout(resolve, 100))');
+  await expectHistoryRows(page, mocks);
+  assert.equal(await page.evaluate(`${q(historyType)}.value`), 'mock');
+  console.log('PASS retry retains mock filter, the delayed response for the old filter cannot replace it, and all restores the list');
+
+  await logout(page);
+  await go(page, '/progress' + lessonSearch);
+  assert.equal(await page.evaluate(exists(historyType)), false);
+  await page.wait(exists('.quiz-history-row a[href^="/quiz/results/"]'), 'guest device history after logout');
+  assert.equal((await account(page, emailB, false)).id, b.id);
+  await go(page, '/progress' + lessonSearch);
+  await expectHistoryRows(page, [attemptB]);
+  assert.equal(await page.evaluate(`${q(historyLesson)}.value`), 'k1');
+  console.log('PASS B sees only the B k1 result with the same filter, while guest device history remains accessible');
 }
 
 async function verifyAccountMocks(first, second, { a, b, emailA, emailB, attemptB }) {
@@ -644,6 +775,7 @@ try {
   assert.ok(!second.responses.slice(mark).some(response => response.method === 'POST' && new URL(response.url).pathname === attemptsPath));
   console.log('PASS signing in preserves device history and a skill retry of a device-only mixed result stays grouped on the device');
   await verifyAccountMocks(first, second, { a, b, emailA, emailB, attemptB });
+  await verifyHistoryFilters(second, { emailB, b, attemptB, attemptA, mixed, vocabulary, grammar });
 } finally {
   for (const { browserContextId, page } of profiles) {
     await browser.send('Target.disposeBrowserContext', { browserContextId });

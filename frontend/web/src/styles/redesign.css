@@ -1089,6 +1089,27 @@ textarea:focus-visible {
   padding: 0 12px;
 }
 
+.account-progress-filters {
+  display: flex;
+  margin-bottom: 14px;
+}
+
+.account-progress-filters label {
+  display: grid;
+  flex: 1 1 220px;
+  max-width: 320px;
+  min-width: 0;
+  gap: 7px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.account-progress-filters select {
+  min-width: 0;
+  width: 100%;
+}
+
 .result-count {
   margin: 18px 0 13px;
   color: var(--color-text);
@@ -3573,7 +3594,8 @@ html:has(.mock-exam-page.quiz-active) {
   }
 
   .library-filters input,
-  .library-filters select {
+  .library-filters select,
+  .account-progress-filters select {
     font-size: 16px;
   }
 

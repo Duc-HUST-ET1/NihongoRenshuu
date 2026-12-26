@@ -74,7 +74,9 @@ export function QuizHistory({ results, legacy, groupSkillRetries = false, result
   </ul>;
 }
 
-export function QuizResultPage({ results, account = false }: { results: QuizResult[]; account?: boolean }) {
+export function QuizResultPage({ results, account = false, accountProgressPath }: {
+  results: QuizResult[]; account?: boolean; accountProgressPath?: string;
+}) {
   const { resultId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -83,12 +85,12 @@ export function QuizResultPage({ results, account = false }: { results: QuizResu
   if (!result) return <div className="empty-state"><h1>Không tìm thấy kết quả</h1><p>Lượt luyện này không còn trong lịch sử trên thiết bị.</p><Link className="button primary" to="/quiz">Về Kiểm tra</Link></div>;
   const lessonState = createLessonNavigationState(returnTo, getApiLessonNavigation(location.state, result.lessonId));
   const retryQuery = `?retry=${encodeURIComponent(result.id)}${account ? '&source=account' : ''}`;
-  return <QuizResultView key={result.id} result={result} lessonState={lessonState} account={account}
+  return <QuizResultView key={result.id} result={result} lessonState={lessonState} account={account} accountProgressPath={accountProgressPath}
     onRetry={() => navigate(`${result.type === 'mock' ? '/mock' : '/quiz'}${retryQuery}`, { state: lessonState })}/>;
 }
 
-export function QuizResultView({ result, onRetry, lessonState, account = false }: {
-  result: QuizResult; onRetry: () => void; lessonState: LessonNavigationState; account?: boolean;
+export function QuizResultView({ result, onRetry, lessonState, account = false, accountProgressPath = '/progress' }: {
+  result: QuizResult; onRetry: () => void; lessonState: LessonNavigationState; account?: boolean; accountProgressPath?: string;
 }) {
   const [filter, setFilter] = useState<'all' | 'incorrect' | 'skipped'>('all');
   const reviewHeading = useRef<HTMLHeadingElement>(null);
@@ -129,7 +131,7 @@ export function QuizResultView({ result, onRetry, lessonState, account = false }
       {review && <button className={`button ${wrong || missedCount ? 'outline' : 'primary'}`} onClick={onRetry}><RotateCcw size={16} aria-hidden="true"/> Làm lại</button>}
       {result.lessonId && <Link className="button outline" to={`/learn/${encodeURIComponent(result.lessonId)}`} state={lessonState}>Về bài học</Link>}
       {result.type === 'mock' && <Link className="button outline" to="/mock">Chọn đề mẫu</Link>}
-      {account && <Link className="button outline" to="/progress">Về Tiến độ</Link>}
+      {account && <Link className="button outline" to={accountProgressPath}>Về Tiến độ</Link>}
       <Link className="button outline" to="/quiz">Về Kiểm tra</Link>
     </div>
     {sectionScores && <section className="result-breakdown mock-section-results" aria-labelledby="mock-section-results-title"><h2 id="mock-section-results-title">Kết quả theo phần</h2><dl>{sectionScores.map(section => <div key={section.id} data-section-id={section.id}><dt>{section.title}</dt><dd><strong>{section.correctCount}/{section.totalCount} câu đúng</strong><span>{section.wrongCount} sai · {section.skippedCount} bỏ qua</span></dd></div>)}</dl></section>}

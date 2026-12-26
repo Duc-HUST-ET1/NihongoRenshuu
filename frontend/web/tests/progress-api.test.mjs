@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { LearningApiError } from '../src/learningApi.ts';
 import { createMockAttempt, mockExam, mockQuestions, mockSectionScores } from '../src/mock.ts';
-import { isAccountQuizAttempt, loadProgressAttempt, loadProgressAttempts, ProgressSessionError, saveProgressAttempt } from '../src/progressApi.ts';
+import { isAccountQuizAttempt, loadProgressAttempt, loadProgressAttempts, progressFilterSearch, ProgressSessionError, readProgressFilters, saveProgressAttempt } from '../src/progressApi.ts';
 import { createQuizAttempt, gradeQuiz } from '../src/quiz.ts';
 import { k1Choices, k1Questions } from './fixtures/k1.ts';
 
@@ -70,6 +70,69 @@ test('progress reads all six account lesson snapshots in the server order', asyn
   assert.equal(isAccountQuizAttempt({ ...attempt, type: 'mixed' }), false);
   assert.equal(isAccountQuizAttempt({ ...attempt, level: 'N4' }), false);
   assert.equal(isAccountQuizAttempt({ ...attempt, lessonId: 'mock-only' }), false);
+});
+
+test('progress filters round-trip through the URL and discard invalid combinations', () => {
+  const cases = [
+    ['', {}],
+    ['type=mixed', { type: 'mixed' }],
+    ['type=mock&lessonId=k1', { type: 'mock' }],
+    ['type=lesson', { type: 'lesson' }],
+    ['lessonId=k1', { type: 'lesson', lessonId: 'k1' }],
+    ['type=lesson&lessonId=r1', { type: 'lesson', lessonId: 'r1' }],
+    ['type=lesson&lessonId=k3', { type: 'lesson' }],
+    ['type=lesson&lessonId=k1&lessonId=k2', { type: 'lesson' }],
+    ['type=mixed&type=mock', {}],
+    ['type=unknown&lessonId=k1', {}],
+  ];
+  for (const [value, expected] of cases) {
+    const filters = readProgressFilters(new URLSearchParams(value));
+    assert.deepEqual(filters, expected);
+    assert.deepEqual(readProgressFilters(new URLSearchParams(progressFilterSearch(filters))), expected);
+  }
+  const base = new URLSearchParams('type=lesson&lessonId=k1&from=dashboard');
+  assert.equal(progressFilterSearch({ type: 'mock' }, base), '?from=dashboard&type=mock');
+  assert.equal(progressFilterSearch({}, base), '?from=dashboard');
+  assert.equal(base.toString(), 'type=lesson&lessonId=k1&from=dashboard');
+});
+
+test('progress sends the selected account and filters, then retries the same request', async t => {
+  const lesson = createAttempt();
+  const mock = mockResult('reading', 'manual');
+  const mixed = gradeQuiz(createQuizAttempt(mixedQuestions, mixedScope), [0, 1, 0, 3, 1, null]);
+  const requests = [];
+  const rows = new Map([
+    ['/api/progress/attempts', [mock, mixed, lesson]],
+    ['/api/progress/attempts?type=lesson', [lesson]],
+    ['/api/progress/attempts?type=lesson&lessonId=k1', [lesson]],
+    ['/api/progress/attempts?lessonId=k1', [lesson]],
+    ['/api/progress/attempts?type=mixed', [mixed]],
+    ['/api/progress/attempts?type=mock', [mock]],
+  ]);
+  t.mock.method(globalThis, 'fetch', async (path, init) => {
+    assert.equal(init.method, 'GET');
+    requests.push([path, init.headers['X-Progress-Account']]);
+    if (requests.length === 1) return json({ error: { message: 'Dịch vụ đang gián đoạn.' } }, 503);
+    return json({ attempts: rows.get(path) });
+  });
+
+  const filters = { type: 'lesson', lessonId: 'k1' };
+  await assert.rejects(loadProgressAttempts('account-a', signal(), filters), /Dịch vụ đang gián đoạn/);
+  assert.deepEqual(await loadProgressAttempts('account-a', signal(), filters), [lesson]);
+  assert.deepEqual(await loadProgressAttempts('account-a', signal(), { type: 'lesson' }), [lesson]);
+  assert.deepEqual(await loadProgressAttempts('account-a', signal(), { lessonId: 'k1' }), [lesson]);
+  assert.deepEqual(await loadProgressAttempts('account-a', signal(), { type: 'mixed' }), [mixed]);
+  assert.deepEqual(await loadProgressAttempts('account-b', signal(), { type: 'mock' }), [mock]);
+  assert.deepEqual(await loadProgressAttempts('account-b', signal()), [mock, mixed, lesson]);
+  assert.deepEqual(requests, [
+    ['/api/progress/attempts?type=lesson&lessonId=k1', 'account-a'],
+    ['/api/progress/attempts?type=lesson&lessonId=k1', 'account-a'],
+    ['/api/progress/attempts?type=lesson', 'account-a'],
+    ['/api/progress/attempts?lessonId=k1', 'account-a'],
+    ['/api/progress/attempts?type=mixed', 'account-a'],
+    ['/api/progress/attempts?type=mock', 'account-b'],
+    ['/api/progress/attempts', 'account-b'],
+  ]);
 });
 
 test('progress saves mixed retries and reads lesson and mixed snapshots together', async t => {

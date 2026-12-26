@@ -1,13 +1,17 @@
-import { useCallback, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useMemo, type ReactNode } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { lessons } from './data';
+import { isApiLessonId } from './learningApi';
 import { useLearningResource } from './LearningResource';
-import { accountAttemptPath, loadProgressAttempt, loadProgressAttempts, ProgressSessionError } from './progressApi';
+import { accountAttemptPath, isProgressAttemptType, loadProgressAttempt, loadProgressAttempts, progressFilterSearch, ProgressSessionError, readProgressFilters, type ProgressFilters } from './progressApi';
 import { QuizHistory, QuizResultPage } from './QuizResults';
 import type { AuthSession } from './useAuthSession';
 import type { QuizResult } from './quiz';
 
+const availableLessons = lessons.filter(lesson => lesson.level === 'N5' && isApiLessonId(lesson.id));
+
 export function RequireProgressAccount({ auth, children }: { auth: AuthSession; children: (accountId: string) => ReactNode }) {
-  if (auth.session.status === 'checking') return <p className="empty-state" role="status">Đang kiểm tra phiên đăng nhập…</p>;
+  if (auth.pending || auth.session.status === 'checking') return <p className="empty-state" role="status">Đang kiểm tra phiên đăng nhập…</p>;
   if (auth.session.status === 'error') return <div className="empty-state">
     <p role="alert">{auth.session.message}</p>
     <button className="button outline" onClick={auth.retrySession}>Thử lại</button>
@@ -19,23 +23,61 @@ export function RequireProgressAccount({ auth, children }: { auth: AuthSession; 
   return children(auth.session.user.id);
 }
 
-function ProgressStatus({ resource, label, refreshSession }: {
-  resource: ReturnType<typeof useLearningResource<string, unknown>>; label: string; refreshSession: () => void;
+function ProgressStatus({ resource, label, refreshSession, backTo }: {
+  resource: ReturnType<typeof useLearningResource<string, unknown>>; label: string; refreshSession: () => void; backTo?: string;
 }) {
   if (resource.state.status === 'loading') return <p className="empty-state" role="status">Đang tải {label}…</p>;
   if (resource.state.status === 'ready') return null;
   const error = resource.state.error;
   return <div className="empty-state">
     <p role="alert">{error.message}</p>
-    {error.kind === 'not-found' ? <Link className="button outline" to="/progress">Về Tiến độ</Link>
+    {error.kind === 'not-found' && backTo ? <Link className="button outline" to={backTo}>Về Tiến độ</Link>
       : <button className="button outline" onClick={error instanceof ProgressSessionError ? refreshSession : resource.retry}>Thử lại</button>}
   </div>;
 }
 
 function AccountProgressHistory({ accountId, refreshSession }: { accountId: string; refreshSession: () => void }) {
-  const resource = useLearningResource(accountId, loadProgressAttempts);
+  const [params, setParams] = useSearchParams();
+  const filters = useMemo(() => readProgressFilters(params), [params]);
+  const filterSearch = progressFilterSearch(filters);
+  const linkSearch = progressFilterSearch(filters, params);
+  const updateFilters = (next: ProgressFilters) => setParams(progressFilterSearch(next, params), { replace: true });
+
+  return <>
+    <div className="filter-panel account-progress-filters" role="group" aria-label="Lọc kết quả trên tài khoản">
+      <label htmlFor="account-progress-type">Loại lượt
+        <select id="account-progress-type" value={filters.type ?? ''} onChange={event => {
+          const value = event.currentTarget.value;
+          updateFilters(isProgressAttemptType(value) ? { type: value } : {});
+        }}>
+          <option value="">Tất cả</option>
+          <option value="lesson">Luyện theo bài</option>
+          <option value="mixed">Luyện tổng hợp N5</option>
+          <option value="mock">Thi thử</option>
+        </select>
+      </label>
+      {filters.type === 'lesson' && <label htmlFor="account-progress-lesson">Bài N5
+        <select id="account-progress-lesson" value={filters.lessonId ?? ''} onChange={event => {
+          const lessonId = event.currentTarget.value;
+          updateFilters(isApiLessonId(lessonId) ? { type: 'lesson', lessonId } : { type: 'lesson' });
+        }}>
+          <option value="">Tất cả bài N5</option>
+          {availableLessons.map(lesson => <option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}
+        </select>
+      </label>}
+    </div>
+    <AccountProgressResults key={filterSearch} accountId={accountId} refreshSession={refreshSession} filters={filters} linkSearch={linkSearch} />
+  </>;
+}
+
+function AccountProgressResults({ accountId, refreshSession, filters, linkSearch }: {
+  accountId: string; refreshSession: () => void; filters: ProgressFilters; linkSearch: string;
+}) {
+  const load = useCallback((id: string, signal: AbortSignal) => loadProgressAttempts(id, signal, filters), [filters]);
+  const resource = useLearningResource(accountId, load);
   if (resource.state.status !== 'ready') return <ProgressStatus resource={resource} label="kết quả trên tài khoản" refreshSession={refreshSession} />;
-  return <QuizHistory results={resource.state.data.slice().reverse()} legacy={[]} groupSkillRetries resultPath={accountAttemptPath} />;
+  if (!resource.state.data.length && filters.type) return <p className="empty-state" role="status">Không có kết quả phù hợp với bộ lọc.</p>;
+  return <QuizHistory results={resource.state.data.slice().reverse()} legacy={[]} groupSkillRetries resultPath={id => accountAttemptPath(id) + linkSearch} />;
 }
 
 export function AccountProgress({ auth }: { auth: AuthSession }) {
@@ -48,21 +90,23 @@ export function AccountProgress({ auth }: { auth: AuthSession }) {
   </section>;
 }
 
-export function AccountAttempt({ accountId, resultId, refreshSession, children }: {
-  accountId: string; resultId: string; refreshSession: () => void; children: (attempt: QuizResult) => ReactNode;
+export function AccountAttempt({ accountId, resultId, refreshSession, children, backTo = '/progress' }: {
+  accountId: string; resultId: string; refreshSession: () => void; children: (attempt: QuizResult) => ReactNode; backTo?: string;
 }) {
   const load = useCallback((id: string, signal: AbortSignal) => loadProgressAttempt(id, accountId, signal), [accountId]);
   const resource = useLearningResource(resultId, load);
-  if (resource.state.status !== 'ready') return <ProgressStatus resource={resource} label="lượt luyện" refreshSession={refreshSession} />;
+  if (resource.state.status !== 'ready') return <ProgressStatus resource={resource} label="lượt luyện" refreshSession={refreshSession} backTo={backTo} />;
   return children(resource.state.data);
 }
 
 export function AccountResultPage({ auth }: { auth: AuthSession }) {
   const { resultId } = useParams();
+  const [params] = useSearchParams();
   if (!resultId) return null;
+  const backTo = '/progress' + progressFilterSearch(readProgressFilters(params), params);
   return <RequireProgressAccount auth={auth}>
-    {accountId => <AccountAttempt key={`${accountId}:${resultId}`} accountId={accountId} resultId={resultId} refreshSession={auth.retrySession}>
-      {attempt => <QuizResultPage results={[attempt]} account />}
+    {accountId => <AccountAttempt key={`${accountId}:${resultId}`} accountId={accountId} resultId={resultId} refreshSession={auth.retrySession} backTo={backTo}>
+      {attempt => <QuizResultPage results={[attempt]} account accountProgressPath={backTo} />}
     </AccountAttempt>}
   </RequireProgressAccount>;
 }

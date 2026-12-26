@@ -8,8 +8,11 @@ An optional `X-Progress-Account` header carries the account that the client expe
 | --- | --- |
 | `POST /api/progress/attempts` | `201` `{"attempt":{…}}` for a new attempt, `200` `{"attempt":{…}}` for an attempt already saved with the same ID and account |
 | `GET /api/progress/attempts` | `200` `{"attempts":[…]}` for the current account's lesson attempts, mixed attempts and skill retries, and mock exams, ordered by submission time and then ID, both descending |
-| `GET /api/progress/attempts?lessonId=k1` | Same list shape and order, limited to `lesson` attempts for the requested supported lesson ID |
+| `GET /api/progress/attempts?type=mixed` | Same list shape and order, limited to the requested `lesson`, `mixed`, or `mock` type. Mixed results include both original attempts and their skill retries. |
+| `GET /api/progress/attempts?type=lesson&lessonId=k1` | Same list shape and order, limited to `lesson` attempts for the requested supported lesson ID. `?lessonId=k1` is equivalent. |
 | `GET /api/progress/attempts/:id` | `200` `{"attempt":{…}}` for an attempt owned by the current account |
+
+The collection query accepts at most one `type` and one `lessonId`. Omit both to list all attempts. When both are present, `type` must be `lesson`. Empty values, unknown parameters or values, repeated parameters, and incompatible combinations return `400 INVALID_REQUEST`.
 
 The POST body is the JSON attempt itself. The attempt returned by POST, list and detail uses the same shape. `attempt` includes these fields.
 
@@ -60,7 +63,7 @@ Errors are JSON with `error.code` and `error.message`. Typical responses are as 
 | HTTP | Code | Condition |
 | --- | --- | --- |
 | `400` | `INVALID_ATTEMPT` | Invalid JSON, scope, dates, question order, answers or score. For a mixed skill retry, this also covers a missing or foreign original, and differences from its missed-question snapshots. |
-| `400` | `INVALID_REQUEST` | The list query contains a repeated or unsupported `lessonId` |
+| `400` | `INVALID_REQUEST` | The list query contains an invalid, repeated, unknown, or conflicting filter |
 | `401` | `AUTH_REQUIRED` | Auth confirms the session is a guest session |
 | `404` | `ATTEMPT_NOT_FOUND` | The ID is missing from the current account's history |
 | `409` | `SESSION_CHANGED` | The expected account header differs from the current session |

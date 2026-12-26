@@ -4,6 +4,7 @@ import { createProgressRepository } from './database.mjs';
 
 const attemptsPath = '/api/progress/attempts';
 const maxBodyBytes = 32 * 1024;
+const attemptTypes = new Set(['lesson', 'mixed', 'mock']);
 
 class RequestError extends Error {
   constructor(status, code, message) {
@@ -15,6 +16,26 @@ class RequestError extends Error {
 
 function invalidAttempt(message = 'Kết quả luyện tập N5 không hợp lệ.') {
   return new RequestError(400, 'INVALID_ATTEMPT', message);
+}
+
+function readAttemptFilters(searchParams) {
+  const types = searchParams.getAll('type');
+  const lessonIds = searchParams.getAll('lessonId');
+  const [type] = types;
+  const [lessonId] = lessonIds;
+  if ([...searchParams.keys()].some(key => key !== 'type' && key !== 'lessonId')) {
+    throw new RequestError(400, 'INVALID_REQUEST', 'Bộ lọc kết quả chỉ hỗ trợ type và lessonId.');
+  }
+  if (types.length > 1 || (type !== undefined && !attemptTypes.has(type))) {
+    throw new RequestError(400, 'INVALID_REQUEST', 'Bộ lọc type phải là lesson, mixed hoặc mock.');
+  }
+  if (lessonIds.length > 1 || (lessonId !== undefined && !isProgressLessonId(lessonId))) {
+    throw new RequestError(400, 'INVALID_REQUEST', 'Bộ lọc lessonId phải chỉ định một bài luyện N5 được hỗ trợ.');
+  }
+  if (lessonId !== undefined && type !== undefined && type !== 'lesson') {
+    throw new RequestError(400, 'INVALID_REQUEST', 'Chỉ dùng lessonId cùng type=lesson.');
+  }
+  return { type, lessonId };
 }
 
 function sendJson(response, status, payload, headers) {
@@ -106,12 +127,8 @@ export function createProgressServer(db, { authTarget = 'http://127.0.0.1:3003',
         if (!attempt) throw new RequestError(404, 'ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt luyện.');
         sendJson(response, 200, { attempt });
       } else if (request.method === 'GET') {
-        const lessonIds = searchParams.getAll('lessonId');
-        const [lessonId] = lessonIds;
-        if (lessonIds.length > 1 || (lessonId !== undefined && !isProgressLessonId(lessonId))) {
-          throw new RequestError(400, 'INVALID_REQUEST', 'Bộ lọc lessonId phải chỉ định một bài luyện N5 được hỗ trợ.');
-        }
-        sendJson(response, 200, { attempts: repository.listAttempts(userId, lessonId) });
+        const { type, lessonId } = readAttemptFilters(searchParams);
+        sendJson(response, 200, { attempts: repository.listAttempts(userId, lessonId, type) });
       } else {
         const body = await readJson(request);
         const existing = isAttemptId(body?.id) ? repository.getAttempt(userId, body.id) : null;

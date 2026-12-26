@@ -225,6 +225,72 @@ test('all six lesson snapshots round trip through Gateway and list filters retai
   }
 });
 
+test('Gateway lists history by type and lesson while preserving account scope and descending order', async t => {
+  const { request } = await startStack(t, { viaGateway: true });
+  const lowerId = makeAttempt({ id: '00000000-0000-4000-8000-000000000001' });
+  const higherId = makeAttempt({ id: '00000000-0000-4000-8000-000000000002' });
+  const otherLesson = makeAttempt({ lessonId: 'k2', submittedAt: '2026-12-24T10:30:00.000Z' });
+  const original = makeMixedAttempt({ choices: [0, 1, 0, 3, 1, null] });
+  const vocabulary = makeSkillRetry(original, 'vocabulary', [original.questions[2]]);
+  const grammar = makeSkillRetry(original, 'grammar', [original.questions[5]], '2026-12-24T12:00:00.000Z');
+  const mock = makeMockResult('all');
+  const bobLesson = makeAttempt({ id: lowerId.id, choices: [0, 1, 2, 3] });
+  const bobMock = makeMockResult('reading');
+
+  const savedByOwner = [
+    [alice, [higherId, lowerId, original, grammar, mock, otherLesson, vocabulary]],
+    [bob, [bobLesson, bobMock]],
+  ];
+  for (const [cookie, attempts] of savedByOwner) {
+    for (const attempt of attempts) {
+      assert.deepEqual(await request(attemptsPath, { method: 'POST', body: attempt, cookie }), {
+        status: 201, body: { attempt },
+      });
+    }
+  }
+
+  const cases = [
+    ['', [mock, grammar, vocabulary, otherLesson, original, higherId, lowerId], [bobMock, bobLesson]],
+    ['?type=lesson', [otherLesson, higherId, lowerId], [bobLesson]],
+    ['?type=mixed', [grammar, vocabulary, original], []],
+    ['?type=mock', [mock], [bobMock]],
+    ['?lessonId=k1', [higherId, lowerId], [bobLesson]],
+    ['?type=lesson&lessonId=k1', [higherId, lowerId], [bobLesson]],
+    ['?lessonId=k2&type=lesson', [otherLesson], []],
+  ];
+  for (const [query, aliceAttempts, bobAttempts] of cases) {
+    assert.deepEqual(await request(`${attemptsPath}${query}`, { cookie: alice }), {
+      status: 200, body: { attempts: aliceAttempts },
+    }, `Alice ${query}`);
+    assert.deepEqual(await request(`${attemptsPath}${query}`, { cookie: bob }), {
+      status: 200, body: { attempts: bobAttempts },
+    }, `Bob ${query}`);
+  }
+
+  const guest = await request(`${attemptsPath}?type=mixed`);
+  assert.equal(guest.status, 401);
+  assert.equal(guest.body.error.code, 'AUTH_REQUIRED');
+  const staleSession = await request(`${attemptsPath}?type=mock`, { cookie: bob, expectedAccount: 'account-a' });
+  assert.equal(staleSession.status, 409);
+  assert.equal(staleSession.body.error.code, 'SESSION_CHANGED');
+});
+
+test('Gateway preserves INVALID_REQUEST for invalid, repeated or conflicting history filters', async t => {
+  const { request } = await startStack(t, { viaGateway: true });
+  const invalidQueries = [
+    'type', 'type=', 'type=Lesson', 'type=custom', 'type=%20lesson',
+    'type=mixed&type=mixed', 'type=lesson&type=mock', 'type=lesson&%74ype=lesson',
+    'type=lesson&lessonId=', 'type=lesson&lessonId=n4', 'type=lesson&lessonId=k1&lessonId=k2',
+    'type=mixed&lessonId=k1', 'lessonId=k1&type=mock', 'attemptType=mixed', 'type=lesson&sort=oldest',
+  ];
+  for (const query of invalidQueries) {
+    const response = await request(`${attemptsPath}?${query}`, { cookie: alice });
+    assert.equal(response.status, 400, query);
+    assert.equal(response.body.error.code, 'INVALID_REQUEST', query);
+    assert.equal(typeof response.body.error.message, 'string', query);
+  }
+});
+
 test('mixed attempts and their skill retries round trip through Gateway with account and lesson scopes', async t => {
   const { request, db } = await startStack(t, { viaGateway: true });
   const send = (body, cookie = alice) => request(attemptsPath, { method: 'POST', body, cookie });

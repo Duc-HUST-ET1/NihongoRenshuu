@@ -53,7 +53,9 @@ export function createProgressRepository(db) {
   const find = db.prepare('SELECT attempt_json FROM attempts WHERE user_id = ? AND id = ?');
   const listAccount = db.prepare(`SELECT attempt_json FROM attempts WHERE user_id = ?
     ORDER BY submitted_at DESC, id DESC`);
-  const listLesson = db.prepare(`SELECT attempt_json FROM attempts WHERE user_id = ? AND lesson_id = ?
+  const listType = db.prepare(`SELECT attempt_json FROM attempts WHERE user_id = ? AND attempt_type = ?
+    ORDER BY submitted_at DESC, id DESC`);
+  const listLesson = db.prepare(`SELECT attempt_json FROM attempts WHERE user_id = ? AND attempt_type = 'lesson' AND lesson_id = ?
     ORDER BY submitted_at DESC, id DESC`);
 
   function getAttempt(userId, id) {
@@ -63,8 +65,11 @@ export function createProgressRepository(db) {
 
   return {
     getAttempt,
-    listAttempts(userId, lessonId) {
-      const rows = lessonId === undefined ? listAccount.all(userId) : listLesson.all(userId, lessonId);
+    listAttempts(userId, lessonId, type) {
+      let rows;
+      if (lessonId !== undefined) rows = listLesson.all(userId, lessonId);
+      else if (type !== undefined) rows = listType.all(userId, type);
+      else rows = listAccount.all(userId);
       return rows.map(row => JSON.parse(row.attempt_json));
     },
     saveAttempt(userId, attempt) {

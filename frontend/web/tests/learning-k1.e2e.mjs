@@ -41,7 +41,12 @@ class Connection {
   }
   async wait(expression) {
     for (let i = 0; i < 600; i++) {
-      if (await this.evaluate(expression)) return;
+      try {
+        if (await this.evaluate(expression)) return;
+      } catch (error) {
+        // DevTools can briefly lose the evaluation target during hard navigation.
+        if (!error.message.includes('"message":"Inspected target navigated or closed"')) throw error;
+      }
       await pause(50);
     }
     throw new Error(`Timed out: ${expression}\n${await this.evaluate('document.body.innerText')}`);
@@ -87,8 +92,11 @@ class Connection {
     })();`;
     const { identifier } = await this.send('Page.addScriptToEvaluateOnNewDocument', { source: injection });
     this.scriptId = identifier;
+    const url = new URL(path, base).href;
+    const alreadyThere = await this.evaluate(`location.href === ${JSON.stringify(url)}`);
     await this.evaluate(`document.documentElement.dataset.learningLeaving='yes'`);
-    await this.send('Page.navigate', { url: `${base}${path}` });
+    if (alreadyThere) await this.send('Page.reload', { ignoreCache: true });
+    else await this.send('Page.navigate', { url });
     await this.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && location.pathname===${JSON.stringify(path.split('?')[0])} && !!document.querySelector('.page-container')`);
   }
   async navigate(path) {

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams, type NavigateFunction } from 'react-router-dom';
-import { BookOpen, Bookmark, ChartNoAxesColumn, ChevronRight, CircleHelp, Headphones, Home, Languages, Library, Menu, Search, Settings, Sparkles, Target, X, GraduationCap, Check, FileText, Play, Pause, RotateCcw, Flag } from 'lucide-react';
+import { BookOpen, Bookmark, ChartNoAxesColumn, ChevronRight, CircleHelp, Headphones, Home, Languages, Library, Menu, Search, Settings, Sparkles, Target, X, GraduationCap, Check, FileText, Play, RotateCcw, Flag } from 'lucide-react';
 import { lessons, lessonSkills, questions, questionsForLesson, type Lesson, type Question } from './data';
 import { createQuizAttempt, gradeQuiz, missedQuizQuestions, mixedSkillScores, n5MixedQuizTitle, n5MixedTitle, parseMixedSkillId, quizReview, type QuizAttempt, type QuizResult, type QuizScope } from './quiz';
 import { QuizHistory, QuizResultPage } from './QuizResults';
@@ -26,10 +26,11 @@ import { Heading } from './Heading';
 import { ReviewQuiz } from './ReviewQuiz';
 import './styles/dashboard.css';
 
-type Prefs={level:string;dailyQuizzes:number;furigana:boolean;name:string;onboarded:boolean;review:string[];learned:string[];history:number[];quizResults:QuizResult[];language:string;notifyDaily:boolean;notifyResults:boolean};
+type Prefs={level:string;dailyQuizzes:number;furigana:boolean;name:string;onboarded:boolean;review:string[];learned:string[];history:number[];quizResults:QuizResult[]};
 const KEY=QUIZ_PREFS_KEY;
 class QuizSessionUnavailable extends Error {}
-function getPrefs():Prefs{try{return {...{level:'N5',dailyQuizzes:2,furigana:false,name:'Minh Anh',onboarded:false,review:[],learned:[],history:[],quizResults:[],language:'Tiếng Việt',notifyDaily:true,notifyResults:false},...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return {level:'N5',dailyQuizzes:2,furigana:false,name:'Minh Anh',onboarded:false,review:[],learned:[],history:[],quizResults:[],language:'Tiếng Việt',notifyDaily:true,notifyResults:false}}}
+const defaultPrefs:Prefs={level:'N5',dailyQuizzes:2,furigana:false,name:'Minh Anh',onboarded:false,review:[],learned:[],history:[],quizResults:[]};
+function getPrefs():Prefs{try{return {...defaultPrefs,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return {...defaultPrefs}}}
 export default function App(){const [prefs,setPrefs]=useState<Prefs>(getPrefs);const [collapsed,setCollapsed]=useState(()=>window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches);const [more,setMore]=useState(false);const navigate=useNavigate();const location=useLocation();
  const auth=useAuthSession();
  const currentAuth=useRef(auth);
@@ -270,13 +271,6 @@ function LessonDetail({prefs,toggleReview,markLearned,lesson:l}:LessonPageProps 
  const lessonState=createLessonNavigationState(returnTo,apiLesson);
  const hasPractice=apiLesson?hasLessonPractice(apiLesson.questionCount):isApiLessonId(l?.id)||hasLessonPractice(questionsForLesson(l?.id).length);
  const [showReading,setShowReading]=useState(prefs.furigana);
- const [audioPlaying,setAudioPlaying]=useState(false);
- const [audioTime,setAudioTime]=useState(0);
- useEffect(()=>{
-  if(!audioPlaying)return;
-  const timer=window.setInterval(()=>setAudioTime(t=>t<10?t+1:0),1000);
-  return()=>window.clearInterval(timer);
- },[audioPlaying]);
  if(!l)return <div className="empty-state">Không tìm thấy bài học.</div>;
  return <>
   <NavLink className="back-link" to={{pathname:returnTo.pathname,search:returnTo.search}} replace>← {returnTo.label}</NavLink>
@@ -295,7 +289,7 @@ function LessonDetail({prefs,toggleReview,markLearned,lesson:l}:LessonPageProps 
      <h3>Ghi nhớ</h3><p>{l.detail}</p>
      <h3>Ví dụ</h3>{l.examples.map((e,i)=><div className="example" key={i}><button type="button" className="jp-line" aria-pressed={showReading} aria-label={showReading?"Ẩn furigana ví dụ":"Hiện furigana ví dụ"} onClick={()=>setShowReading(!showReading)}><ruby>{e.jp}{showReading&&<rt>{e.reading}</rt>}</ruby></button><p>{e.vi}</p></div>)}
     </>}
-    {l.skill==='Nghe hiểu'&&!l.listening&&<div className="audio-mock"><button className="play-audio" aria-label={audioPlaying?"Tạm dừng audio mẫu":"Phát audio mẫu"} onClick={()=>setAudioPlaying(!audioPlaying)}>{audioPlaying?<Pause size={18}/>:<Play size={18}/>}</button><div><b>{audioPlaying?"Đang phát thử giao diện":"Trình phát âm thanh mẫu"}</b><small>Audio chưa khả dụng · Transcript bên dưới có thể tương tác</small><div className="audio-progress"><i style={{width:`${audioTime*10}%`}}/></div></div><span>0:{String(audioTime).padStart(2,"0")} / 0:10</span></div>}
+    {l.skill==='Nghe hiểu'&&!l.listening&&<p className="setup-note">Bài này chưa có audio.</p>}
     <div className="practice-callout">{hasPractice?<><b>Luyện tập cùng bài học</b><p>Trả lời câu hỏi về nội dung vừa học và xem giải thích sau khi nộp.</p><button className="button outline" onClick={()=>navigate(`/quiz?lessonId=${encodeURIComponent(l.id)}`,{state:lessonState})}>Luyện bài này <ChevronRight size={15} aria-hidden="true"/></button></>:<p>Bài này chưa có câu hỏi mẫu.</p>}</div>
     <button className="button primary" onClick={()=>markLearned(l.id)}><Check size={16}/> Đánh dấu đã học</button>
    </article>
@@ -635,7 +629,6 @@ function SettingsPage({prefs,update,auth}:{prefs:Prefs;update:(p:Partial<Prefs>)
     <section className="settings-panel" id="profile">
      <h2>Thông tin hồ sơ</h2><p>Tùy chọn hồ sơ lưu trên thiết bị này.</p>
      <label>Tên hiển thị<input value={prefs.name} onChange={e=>update({name:e.target.value})}/></label>
-     <label>Ngôn ngữ giao diện<select value={prefs.language} onChange={e=>update({language:e.target.value})}><option>Tiếng Việt</option><option>日本語</option><option>English</option></select></label>
     </section>
     <section className="settings-panel" id="learning">
      <h2>Mục tiêu học tập</h2><p>Thiết lập lộ trình học tiếng Nhật của bạn.</p>
@@ -643,10 +636,8 @@ function SettingsPage({prefs,update,auth}:{prefs:Prefs;update:(p:Partial<Prefs>)
      <label>Mục tiêu hằng ngày<select value={prefs.dailyQuizzes} onChange={e=>update({dailyQuizzes:Number(e.target.value)})}>{DAILY_QUIZ_OPTIONS.map(x=><option key={x} value={x}>{x} lượt quiz mỗi ngày</option>)}</select></label>
     </section>
     <section className="settings-panel" id="preferences">
-     <h2>Tùy chọn</h2><p>Cá nhân hóa cách học và thông báo.</p>
+     <h2>Tùy chọn</h2><p>Cá nhân hóa cách học.</p>
      <Toggle label="Hiện furigana" checked={prefs.furigana} onChange={v=>update({furigana:v})}/>
-     <Toggle label="Nhắc nhở học tập" checked={prefs.notifyDaily} onChange={v=>update({notifyDaily:v})}/>
-     <Toggle label="Thông báo kết quả ôn tập" checked={prefs.notifyResults} onChange={v=>update({notifyResults:v})}/>
     </section>
     <section className="settings-panel" id="account">
      <h2>Tài khoản</h2>

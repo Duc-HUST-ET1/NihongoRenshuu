@@ -1,4 +1,4 @@
-import { lessonSkills, type Lesson, type Question } from './data.ts';
+import { lessonSkills, sampleLessons, type Lesson, type Question, type Skill } from './data.ts';
 import { isListeningMaterial } from './listening.ts';
 
 export type LearningErrorKind = 'not-found' | 'network' | 'http' | 'contract';
@@ -22,51 +22,24 @@ const invalid = (detail: string): never => {
   throw new LearningApiError('contract', `Dữ liệu API thiếu hoặc không đúng contract: ${detail}`);
 };
 
-const lessonContracts = {
-  k1: {
-    skill: 'Kanji', japanese: '日', exampleCount: 2,
-    questionIds: ['k1-meaning', 'k1-reading', 'k1-sunday', 'k1-example'],
-  },
-  k2: {
-    skill: 'Kanji', topic: 'Đời sống', japanese: '食', exampleCount: 1,
-    questionIds: ['k2-meaning', 'k2-reading', 'k2-breakfast', 'k2-complete'],
-    optionCount: 4,
-    answers: [0, 1, 2, 3],
-  },
-  v1: {
-    skill: 'Từ vựng', topic: 'Đồ ăn', japanese: '水', exampleCount: 1,
-    questionIds: ['v1-reading', 'v1-meaning', 'v1-request', 'v1-complete'],
-    answers: [0, 1, 2, 3],
-  },
-  g1: {
-    skill: 'Ngữ pháp', topic: 'Yêu cầu', japanese: 'ここに名前を書いてください。', exampleCount: 1,
-    questionIds: ['g1-meaning', 'g1-form', 'g1-write', 'g1-request'],
-    optionCount: 4,
-    answers: [0, 1, 2, 3],
-  },
-  r1: {
-    skill: 'Đọc hiểu', topic: 'Thông báo', japanese: '図書館のお知らせ', exampleCount: 0,
-    questionIds: ['r1-closed-days', 'r1-opening-time', 'r1-closing-time'],
-    optionCount: 4,
-    answers: [0, 1, 2],
-  },
-  l1: {
-    skill: 'Nghe hiểu', topic: 'Đời sống', japanese: 'コーヒーを一つお願いします。', exampleCount: 0,
-    questionIds: ['l1-audio-order', 'l1-audio-place', 'l1-audio-price'],
-    optionCount: 4,
-    answers: [0, 1, 2],
-  },
-} as const;
+// A lesson ID is its skill's prefix and a number. The services enforce the same rule on
+// their seeds, so the web needs no list of lessons to route, validate or save one.
+const skillsByPrefix: Record<string, Skill> = { k: 'Kanji', v: 'Từ vựng', g: 'Ngữ pháp', r: 'Đọc hiểu', l: 'Nghe hiểu' };
+const courseLessonId = /^[kvgrl][1-9]\d{0,5}$/;
 
-export type ApiLessonId = keyof typeof lessonContracts;
-
-export function isApiLessonId(id: string | undefined): id is ApiLessonId {
-  return id !== undefined && Object.hasOwn(lessonContracts, id);
+export function isApiLessonId(id: string | undefined): id is string {
+  return Boolean(id) && !sampleLessons.some(lesson => lesson.id === id);
 }
 
-export function isListeningLessonId(id: string): id is 'l1' {
-  return id === 'l1';
+export function isCourseLessonId(id: string | undefined): id is string {
+  return isApiLessonId(id) && courseLessonId.test(id);
 }
+
+export function isListeningLessonId(id: string): boolean {
+  return isCourseLessonId(id) && id.startsWith('l');
+}
+
+const courseSkill = (id: string) => isCourseLessonId(id) ? skillsByPrefix[id[0]] : undefined;
 
 const isLessonLevel = (level: unknown) => level === 'N5' || level === 'N4';
 const isLessonSkill = (skill: unknown) => lessonSkills.some(value => value === skill);
@@ -108,38 +81,31 @@ export function parseLessonList(value: unknown): LessonSummary[] {
 }
 
 export function parseLesson(value: unknown, lessonId: string): Lesson {
-  const contract = isApiLessonId(lessonId) ? lessonContracts[lessonId] : undefined;
-  if (!hasCardFields(value) || value.id !== lessonId || !text(value.detail)
-    || (contract && (value.level !== 'N5' || value.skill !== contract.skill
-      || value.japanese !== contract.japanese || ('topic' in contract && value.topic !== contract.topic)))
-    || !Array.isArray(value.examples) || (contract && value.examples.length !== contract.exampleCount)
-    || !value.examples.every(example => record(example) && ['jp', 'reading', 'vi'].every(field => text(example[field])))) {
+  const skill = courseSkill(lessonId);
+  if (!hasCardFields(value) || value.id !== lessonId || value.level !== 'N5' || !text(value.detail)
+    || (skill && value.skill !== skill) || !Array.isArray(value.examples)
+    || !value.examples.every(example => record(example) && ['jp', 'reading', 'vi'].every(field => text(example[field])))
+    || (skill && !value.examples.length && skill !== 'Đọc hiểu' && skill !== 'Nghe hiểu')) {
     return invalid(`bài ${lessonId} thiếu nội dung, metadata hoặc ví dụ hợp lệ.`);
   }
   if ((value.skill === 'Đọc hiểu' || value.passage !== undefined) && !text(value.passage)) {
     return invalid(`bài ${lessonId} thiếu đoạn đọc hợp lệ.`);
   }
-  if ((isListeningLessonId(lessonId) || value.listening !== undefined) && !isListeningMaterial(value.listening)) {
+  if ((value.skill === 'Nghe hiểu' || value.listening !== undefined) && !isListeningMaterial(value.listening)) {
     return invalid(`bài ${lessonId} thiếu đường dẫn audio hoặc lời thoại hợp lệ.`);
   }
   return value as Lesson;
 }
 
 export function parseQuestions(value: unknown, lessonId: string): Question[] {
-  const contract = isApiLessonId(lessonId) ? lessonContracts[lessonId] : undefined;
+  const skill = courseSkill(lessonId);
   if (!Array.isArray(value)) return invalid('câu hỏi phải là một mảng.');
-  if (contract && value.length !== contract.questionIds.length) {
-    const count = contract.questionIds.length;
-    return invalid(`bài ${lessonId} phải có đúng ${count === 4 ? 'bốn' : 'ba'} câu luyện.`);
-  }
+  if (skill && !value.length) return invalid(`bài ${lessonId} chưa có câu luyện.`);
   const ids = new Set<string>();
   for (const [index, question] of value.entries()) {
-    if (!isLearningQuestion(question) || ids.has(question.id) || question.lessonId !== lessonId
-      || (contract && (question.id !== contract.questionIds[index] || question.level !== 'N5' || question.skill !== contract.skill
-        || ('topic' in contract && question.topic !== contract.topic)))
-      || (contract && 'optionCount' in contract && question.options.length !== contract.optionCount)
-      || (contract && 'answers' in contract && question.answer !== contract.answers[index])) {
-      return invalid(`câu ${index + 1} có ID, thứ tự, nội dung hoặc đáp án không hợp lệ.`);
+    if (!isLearningQuestion(question) || ids.has(question.id) || question.lessonId !== lessonId || question.level !== 'N5'
+      || (skill && (question.skill !== skill || !question.id.startsWith(`${lessonId}-`)))) {
+      return invalid(`câu ${index + 1} có ID, nội dung hoặc đáp án không hợp lệ.`);
     }
     ids.add(question.id);
   }

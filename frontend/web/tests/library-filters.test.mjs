@@ -13,7 +13,7 @@ test('Japanese search and Vietnamese filter values survive a URL round trip', ()
     status: 'Chưa học',
     practice: '1',
   });
-  const restored = readLibraryFilters(new URLSearchParams(params.toString()), 'N4');
+  const restored = readLibraryFilters(new URLSearchParams(params.toString()), 'N4', ['Đồ ăn']);
   assert.deepEqual(restored, {
     query,
     level: 'N5',
@@ -123,6 +123,12 @@ test('the l1 summary is shown once from Listening and a stale Learning row stays
   assert.equal(mergeLibraryLessons([stale]).some(lesson => lesson.id === 'l1'), false);
   assert.deepEqual(mergeLibraryLessons([], [l1]).filter(lesson => lesson.id === 'l1'),
     [{ ...l1, source: 'api' }]);
+});
+
+test('lessons are ordered by skill and then by number, whatever order the API returns', () => {
+  const row = (id, skill) => ({ id, title: id, level: 'N5', skill, topic: 'x', japanese: 'x', reading: 'x', meaning: 'x', questionCount: 3 });
+  const merged = mergeLibraryLessons([row('r2', 'Đọc hiểu'), row('v1', 'Từ vựng'), row('k10', 'Kanji'), row('k4', 'Kanji')], [row('l1', 'Nghe hiểu')]);
+  assert.deepEqual(merged.map(lesson => lesson.id), ['k3', 'k4', 'k10', 'v1', 'v2', 'g2', 'l1', 'l2', 'r2']);
 });
 
 test('updating or clearing a repeated filter leaves no stale duplicate values', () => {

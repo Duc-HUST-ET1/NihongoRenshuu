@@ -1,4 +1,4 @@
-import { isApiLessonId, LearningApiError, parseN5MixedQuestions, type ApiLessonId } from './learningApi.ts';
+import { isCourseLessonId, LearningApiError, parseN5MixedQuestions } from './learningApi.ts';
 import { isListeningMaterial } from './listening.ts';
 import { hasN5MockSnapshot } from './mock.ts';
 import { parseMixedSkillId, quizReview, type QuizResult } from './quiz.ts';
@@ -11,7 +11,7 @@ export const accountAttemptPath = (id: string) => `/progress/attempts/${encodeUR
 
 type ProgressAttemptType = 'lesson' | 'mixed' | 'mock';
 
-export type ProgressFilters = { type?: 'lesson'; lessonId?: ApiLessonId }
+export type ProgressFilters = { type?: 'lesson'; lessonId?: string }
   | { type: 'mixed' | 'mock'; lessonId?: never };
 
 export function isProgressAttemptType(value: string): value is ProgressAttemptType {
@@ -24,7 +24,7 @@ export function readProgressFilters(params: URLSearchParams): ProgressFilters {
   const [type] = types;
   const [lessonId] = lessonIds;
   const validType = types.length === 1 && isProgressAttemptType(type) ? type : undefined;
-  if (lessonIds.length === 1 && isApiLessonId(lessonId) && (types.length === 0 || validType === 'lesson')) {
+  if (lessonIds.length === 1 && isCourseLessonId(lessonId) && (types.length === 0 || validType === 'lesson')) {
     return { type: 'lesson', lessonId };
   }
   return validType ? { type: validType } : {};
@@ -45,7 +45,7 @@ export type PrepareQuizSubmission = (result: QuizResult, options?: { deviceOnly:
 export function isAccountQuizAttempt(attempt: { type?: unknown; level?: unknown; lessonId?: unknown }) {
   if (attempt.level !== 'N5') return false;
   if (attempt.type === 'mixed' || attempt.type === 'mock') return attempt.lessonId === undefined;
-  return attempt.type === 'lesson' && typeof attempt.lessonId === 'string' && isApiLessonId(attempt.lessonId);
+  return attempt.type === 'lesson' && typeof attempt.lessonId === 'string' && isCourseLessonId(attempt.lessonId);
 }
 
 export class ProgressSessionError extends LearningApiError {
@@ -76,8 +76,9 @@ function readAttempt(value: unknown, expectedId?: string): QuizResult {
       return invalidResponse();
     }
   }
-  if (value.lessonId === 'r1' && (typeof value.passage !== 'string' || !value.passage.trim())) return invalidResponse();
-  if (value.lessonId === 'l1' && !isListeningMaterial(value.listening)) return invalidResponse();
+  const skill = value.type === 'lesson' ? review[0]?.question.skill : undefined;
+  if (skill === 'Đọc hiểu' && (typeof value.passage !== 'string' || !value.passage.trim())) return invalidResponse();
+  if (skill === 'Nghe hiểu' && !isListeningMaterial(value.listening)) return invalidResponse();
   return value as QuizResult;
 }
 

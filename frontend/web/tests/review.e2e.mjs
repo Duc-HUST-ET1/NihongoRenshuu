@@ -112,6 +112,8 @@ try {
   // Saved in the order v1, k1, k2, r1, l1, so the newest is l1.
   await seed(['v1', 'k1', 'k2', 'r1', 'l1']);
   await go('/review');
+  // Rows appear once the lesson list has loaded.
+  await waitFor(async () => (await rows()).length === 5, 'five saved rows');
   const title = Object.fromEntries((await rows()).map((name, index) => [['l1', 'r1', 'k2', 'k1', 'v1'][index], name]));
   assert.deepEqual([title.l1, title.r1], [l1Lesson.title, r1Lesson.title]);
   assert.ok((await texts('.filter-panel select:first-of-type option')).includes('Đọc hiểu'));
@@ -121,7 +123,7 @@ try {
   await check(2);
   await check(3);
   await clickText('.bulkbar button', 'Ôn các mục đã chọn');
-  await page.wait(`location.pathname === '/review/session'`, 'review session');
+  await page.wait(`location.pathname === '/review/session' && !!${q('.setup-card')}`, 'review session');
   assert.equal(await page.evaluate("new URLSearchParams(location.search).get('ids')"), 'r1,k2');
   assert.deepEqual(await texts('.setup-card label:first-child option'), ['Kanji', 'Đọc hiểu']);
   assert.deepEqual(await texts('.setup-card button'), ['Bắt đầu · 1 mục']);
@@ -148,6 +150,7 @@ try {
 
   // Remove l1, k2 and k1 (rows 1, 3 and 4) in one action.
   await go('/review');
+  await waitFor(async () => (await rows()).length === 5, 'five saved rows');
   for (const row of [1, 3, 4]) await check(row);
   await clickText('.bulkbar button', 'Xóa khỏi danh sách');
   await waitFor(async () => (await rows()).length === 2, 'two rows left');

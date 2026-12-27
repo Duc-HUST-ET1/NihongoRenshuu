@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lessons, questions, questionsForLesson } from '../src/data.ts';
+import { readFileSync } from 'node:fs';
+import { questions, questionsForLesson } from '../src/data.ts';
 import { createQuizAttempt, gradeQuiz, quizReview, quizScore } from '../src/quiz.ts';
 import { k1Lesson, k1Questions, k1Choices } from './fixtures/k1.ts';
 
 test('k1 source matches the complete lesson and ordered four-question snapshot', () => {
-  assert.deepEqual(lessons.filter(lesson => lesson.id === 'k1'), [k1Lesson]);
+  assert.deepEqual(JSON.parse(readFileSync(new URL('../../../shared/api-contracts/learning-k1/lesson.json', import.meta.url), 'utf8')), k1Lesson);
   assert.deepEqual(questions.filter(question => question.lessonId === 'k1'), k1Questions);
   assert.deepEqual(questionsForLesson('k1'), k1Questions);
   assert.deepEqual(k1Questions.map(question => question.id), [

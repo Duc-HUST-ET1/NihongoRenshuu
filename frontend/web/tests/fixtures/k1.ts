@@ -1,6 +1,6 @@
 import type { Lesson, Question } from '../../src/data';
 
-// Source snapshot from src/data.ts. This is not a DB seed or an API contract.
+// Snapshot of the k1 contract and its questions in src/data.ts. This is not a DB seed or an API contract.
 // Keep every string, ID and array position unchanged when comparing data.
 export const k1Lesson: Lesson = {
   id: 'k1',

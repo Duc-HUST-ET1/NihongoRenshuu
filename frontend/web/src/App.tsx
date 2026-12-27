@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams, type NavigateFunction } from 'react-router-dom';
 import { BookOpen, Bookmark, ChartNoAxesColumn, ChevronRight, CircleHelp, Headphones, Home, Languages, Library, Menu, Search, Settings, Sparkles, Target, X, GraduationCap, Check, FileText, Play, RotateCcw, Flag } from 'lucide-react';
-import { lessons, lessonSkills, questions, questionsForLesson, type Lesson, type Question } from './data';
+import { lessonSkills, questions, questionsForLesson, sampleLessons, type Lesson, type Question } from './data';
 import { createQuizAttempt, gradeQuiz, missedQuizQuestions, mixedSkillScores, n5MixedQuizTitle, n5MixedTitle, parseMixedSkillId, quizReview, type QuizAttempt, type QuizResult, type QuizScope } from './quiz';
 import { QuizHistory, QuizResultPage } from './QuizResults';
 import { ModalDialog } from './ModalDialog';
@@ -12,9 +12,9 @@ import { ListeningTranscript } from './ListeningTranscript';
 import { isListeningMaterial } from './listening';
 import { MockExamPage } from './MockExam';
 import { persistQuizResult, QUIZ_PREFS_KEY } from './quizStorage';
-import { mergeLibraryLessons, readLibraryFilters, updateLibraryFilters, resetLibraryFilters } from './libraryFilters';
+import { readLibraryFilters, updateLibraryFilters, resetLibraryFilters } from './libraryFilters';
 import { createLessonNavigationState, getApiLessonNavigation, getLessonReturnTo } from './lessonNavigation';
-import { isApiLessonId, LearningApiError, loadLesson, loadLessonList, loadListeningLessonList, loadN5MixedQuestions, loadQuestions, n5MixedPractice, type LessonSummary } from './learningApi';
+import { isApiLessonId, LearningApiError, loadLesson, loadN5MixedQuestions, loadQuestions, n5MixedPractice, type LessonSummary } from './learningApi';
 import { LearningResourceStatus, useLearningResource } from './LearningResource';
 import { AuthAccount, AuthPage } from './AuthPage';
 import { useAuthSession, type AuthSession } from './useAuthSession';
@@ -23,6 +23,7 @@ import { accountAttemptPath, isAccountQuizAttempt, ProgressSessionError, savePro
 import { ACTIVITY_KEY, countQuizzesOn, DAILY_QUIZ_OPTIONS, readActivity, recordSubmission } from './activity';
 import { removeFromReview, reviewSessionPath, reviewSessionPool, sortReviewItems, type ReviewSort } from './review';
 import { Heading } from './Heading';
+import { CatalogStatus, loadFullLesson, useCatalogLessons, useLessonCatalog } from './lessonCatalog';
 import { ReviewQuiz } from './ReviewQuiz';
 import './styles/dashboard.css';
 
@@ -105,11 +106,15 @@ export default function App(){const [prefs,setPrefs]=useState<Prefs>(getPrefs);c
 
 function Dashboard({prefs,navigate,toggleReview}:{prefs:Prefs;navigate:NavigateFunction;toggleReview:(id:string)=>void}) {
  const location=useLocation();
- const currentLessons=lessons.filter(lesson=>lesson.level===prefs.level);
+ const catalog=useLessonCatalog();
+ // Wait for both services, or the suggested lesson could change while it is being read.
+ const loading=prefs.level==='N5'&&catalog.loading;
+ const missing=prefs.level==='N5'&&!catalog.complete;
+ const currentLessons=loading?[]:catalog.lessons.filter(lesson=>lesson.level===prefs.level);
  const unlearnedLessons=currentLessons.filter(lesson=>!prefs.learned.includes(lesson.id));
  const featured=unlearnedLessons[0];
  const nextLessons=unlearnedLessons.slice(1,3);
- const allLearned=currentLessons.length>0&&!unlearnedLessons.length;
+ const allLearned=!missing&&currentLessons.length>0&&!unlearnedLessons.length;
  const goal=prefs.dailyQuizzes;
  const doneToday=countQuizzesOn(new Date(),prefs.quizResults,readActivity(localStorage));
  const goalProgress=goal>0?Math.min(100,Math.round(doneToday/goal*100)):0;
@@ -129,11 +134,11 @@ function Dashboard({prefs,navigate,toggleReview}:{prefs:Prefs;navigate:NavigateF
     {featured?<><div className="study-feature-top"><span>01 — BÀI HỌC GỢI Ý</span><span>{featured.level} / {featured.skill}</span></div>
      <div className="study-feature-content">
       <div className="study-character"><span className={featured.japanese.length>6?'is-sentence':undefined} lang="ja">{featured.japanese}</span><small lang="ja">{featured.reading}</small></div>
-      <div className="study-feature-copy"><span className="eyebrow">{featured.skill.toUpperCase()} · {featured.topic}</span><h2 id="today-lesson-title">{featured.title}</h2><p className="study-meaning">{featured.meaning}</p><p className="study-detail">{featured.detail}</p>
+      <div className="study-feature-copy"><span className="eyebrow">{featured.skill.toUpperCase()} · {featured.topic}</span><h2 id="today-lesson-title">{featured.title}</h2><p className="study-meaning">{featured.meaning}</p><FeaturedDetail key={featured.id} lessonId={featured.id}/>
        <div className="study-actions"><button className="button primary" onClick={()=>navigate(`/learn/${featured.id}`,{state:createLessonNavigationState(location)})}>Mở bài học <ChevronRight size={16} aria-hidden="true"/></button><button className={`save-button ${prefs.review.includes(featured.id)?'is-saved':''}`} onClick={()=>toggleReview(featured.id)} aria-label={prefs.review.includes(featured.id)?'Bỏ lưu bài học':'Lưu bài học để ôn tập'} aria-pressed={prefs.review.includes(featured.id)}><Bookmark size={18} aria-hidden="true"/></button></div>
       </div>
      </div>
-    </>:allLearned?<div className="study-empty"><span className="eyebrow">{prefs.level} · ĐÃ HOÀN THÀNH BÀI MẪU</span><h2 id="today-lesson-title">Bạn đã học hết bài mẫu ở cấp độ này!</h2><p>Ôn lại những điều đã học để ghi nhớ lâu hơn.</p><button className="button outline" onClick={()=>navigate('/review')}>Đến góc ôn tập <ChevronRight size={16} aria-hidden="true"/></button></div>:<div className="study-empty"><span className="eyebrow">{prefs.level} · NỘI DUNG ĐANG ĐƯỢC CHUẨN BỊ</span><h2 id="today-lesson-title">Bài học mẫu sẽ sớm có mặt.</h2><p>Thư viện hiện có nội dung minh họa ở N5 và N4.</p><button className="button outline" onClick={()=>navigate('/library')}>Mở thư viện <ChevronRight size={16} aria-hidden="true"/></button></div>}
+    </>:missing?<div className="study-empty"><span className="eyebrow">{prefs.level} · BÀI HỌC GỢI Ý</span><h2 id="today-lesson-title">{loading?'Đang tải bài học…':'Chưa tải được danh sách bài học'}</h2><p role="status">{loading?'Danh sách bài N5 sẽ hiện ngay sau đây.':'Các phần khác vẫn dùng được. Thử tải lại ở mục Bài học tiếp theo.'}</p></div>:allLearned?<div className="study-empty"><span className="eyebrow">{prefs.level} · ĐÃ HOÀN THÀNH BÀI MẪU</span><h2 id="today-lesson-title">Bạn đã học hết bài mẫu ở cấp độ này!</h2><p>Ôn lại những điều đã học để ghi nhớ lâu hơn.</p><button className="button outline" onClick={()=>navigate('/review')}>Đến góc ôn tập <ChevronRight size={16} aria-hidden="true"/></button></div>:<div className="study-empty"><span className="eyebrow">{prefs.level} · NỘI DUNG ĐANG ĐƯỢC CHUẨN BỊ</span><h2 id="today-lesson-title">Bài học mẫu sẽ sớm có mặt.</h2><p>Thư viện hiện có nội dung minh họa ở N5 và N4.</p><button className="button outline" onClick={()=>navigate('/library')}>Mở thư viện <ChevronRight size={16} aria-hidden="true"/></button></div>}
    </section>
    <aside className="study-ledger" aria-label="Tổng quan học hôm nay">
     <section className="goal-entry"><span className="eyebrow">MỤC TIÊU HÔM NAY</span><p className="goal-total"><strong>{doneToday}</strong><span> / {goal} lượt quiz</span></p><div className="goal-track" role="progressbar" aria-label="Tiến độ mục tiêu hôm nay" aria-valuemin={0} aria-valuemax={100} aria-valuenow={goalProgress}><span style={{width:`${goalProgress}%`}}/></div><p className="goal-caption">{doneToday>=goal?'Bạn đã hoàn thành mục tiêu hôm nay.':`Còn ${goal-doneToday} lượt quiz để đạt mục tiêu.`}</p></section>
@@ -145,10 +150,15 @@ function Dashboard({prefs,navigate,toggleReview}:{prefs:Prefs;navigate:NavigateF
    <nav className="skill-index" aria-label="Chọn kỹ năng luyện tập">{skillItems.map(({label,icon:Icon,description},index)=><button key={label} onClick={()=>navigate(`/library?skill=${encodeURIComponent(label)}`)}><span className="skill-index-number">0{index+1}</span><Icon size={18} aria-hidden="true"/><span className="skill-index-copy"><b>{label}</b><small>{description}</small></span><ChevronRight size={16} aria-hidden="true"/></button>)}</nav>
   </section>
   <section className="next-section" aria-labelledby="next-heading"><div className="editorial-section-heading"><div><span className="eyebrow">TRONG LỘ TRÌNH {prefs.level}</span><h2 id="next-heading">Bài học tiếp theo</h2></div></div>
-   {nextLessons.length?<div className="next-lesson-list">{nextLessons.map((lesson,index)=><article className="next-lesson" key={lesson.id}><span className="next-lesson-number">0{index+2}</span><span className={`next-lesson-japanese ${lesson.japanese.length>6?'is-sentence':''}`} lang="ja">{lesson.japanese}</span><div className="next-lesson-copy"><span className="eyebrow">{lesson.skill} · {lesson.level}</span><h3>{lesson.title}</h3><p>{lesson.meaning}</p></div><div className="next-lesson-actions"><button className="text-link" onClick={()=>navigate(`/learn/${lesson.id}`,{state:createLessonNavigationState(location)})}>Mở bài <ChevronRight size={15} aria-hidden="true"/></button><button className={`save-button ${prefs.review.includes(lesson.id)?'is-saved':''}`} onClick={()=>toggleReview(lesson.id)} aria-label={prefs.review.includes(lesson.id)?`Bỏ lưu ${lesson.title}`:`Lưu ${lesson.title} để ôn tập`} aria-pressed={prefs.review.includes(lesson.id)}><Bookmark size={17} aria-hidden="true"/></button></div></article>)}</div>:<p className="next-empty">{allLearned?'Bạn đã hoàn thành toàn bộ bài mẫu ở cấp độ này.':'Chưa có bài chưa học khác trong lộ trình.'} <button className="text-link" onClick={()=>navigate(allLearned?'/review':'/library')}>{allLearned?'Đến góc ôn tập':'Xem thư viện'}</button></p>}
+   {nextLessons.length?<div className="next-lesson-list">{nextLessons.map((lesson,index)=><article className="next-lesson" key={lesson.id}><span className="next-lesson-number">0{index+2}</span><span className={`next-lesson-japanese ${lesson.japanese.length>6?'is-sentence':''}`} lang="ja">{lesson.japanese}</span><div className="next-lesson-copy"><span className="eyebrow">{lesson.skill} · {lesson.level}</span><h3>{lesson.title}</h3><p>{lesson.meaning}</p></div><div className="next-lesson-actions"><button className="text-link" onClick={()=>navigate(`/learn/${lesson.id}`,{state:createLessonNavigationState(location)})}>Mở bài <ChevronRight size={15} aria-hidden="true"/></button><button className={`save-button ${prefs.review.includes(lesson.id)?'is-saved':''}`} onClick={()=>toggleReview(lesson.id)} aria-label={prefs.review.includes(lesson.id)?`Bỏ lưu ${lesson.title}`:`Lưu ${lesson.title} để ôn tập`} aria-pressed={prefs.review.includes(lesson.id)}><Bookmark size={17} aria-hidden="true"/></button></div></article>)}</div>:!missing&&<p className="next-empty">{allLearned?'Bạn đã hoàn thành toàn bộ bài mẫu ở cấp độ này.':'Chưa có bài chưa học khác trong lộ trình.'} <button className="text-link" onClick={()=>navigate(allLearned?'/review':'/library')}>{allLearned?'Đến góc ôn tập':'Xem thư viện'}</button></p>}
+   {missing&&<CatalogStatus/>}
   </section>
   <p className="dashboard-note"><CircleHelp size={15} aria-hidden="true"/> Nội dung và kết quả luyện tập là dữ liệu mẫu phục vụ trải nghiệm prototype.</p>
  </div>;
+}
+function FeaturedDetail({lessonId}:{lessonId:string}){
+ const {state}=useLearningResource(lessonId,loadFullLesson);
+ return <p className="study-detail">{state.status==='ready'?state.data.detail:'\u00a0'}</p>;
 }
 function hasLessonPractice(questionCount:number){
  return questionCount>0;
@@ -176,14 +186,7 @@ function LibraryPage({prefs,toggleReview}:{prefs:Prefs;toggleReview:(id:string)=
  const navigate=useNavigate();
  const location=useLocation();
  const [searchParams,setSearchParams]=useSearchParams();
- const learningCatalog=useLearningResource('N5',loadLessonList);
- const listeningCatalog=useLearningResource('N5',loadListeningLessonList);
- const learningState=learningCatalog.state;
- const listeningState=listeningCatalog.state;
- const libraryLessons=useMemo(()=>mergeLibraryLessons(
-  learningState.status==='ready'?learningState.data:[],
-  listeningState.status==='ready'?listeningState.data:[],
- ),[learningState,listeningState]);
+ const {lessons:libraryLessons,learning:{state:learningState},listening:{state:listeningState}}=useLessonCatalog();
  const topics=new Set(libraryLessons.map(lesson=>lesson.topic));
  const requestedTopic=searchParams.get('topic');
  if((learningState.status!=='ready'||listeningState.status!=='ready')&&requestedTopic&&requestedTopic!=='Tất cả')topics.add(requestedTopic);
@@ -237,8 +240,7 @@ function LibraryPage({prefs,toggleReview}:{prefs:Prefs;toggleReview:(id:string)=
    <p className="result-count" role="status">{filtered.length} bài {level==='Tất cả'?'ở tất cả cấp độ':level}{context&&<span>{context}</span>}</p>
    <button className="text-link library-reset" onClick={()=>resetFilters()}>Xóa bộ lọc</button>
   </div>
-  {showLearningStatus&&<div className="library-catalog-status" data-catalog="learning"><LearningResourceStatus resource={learningCatalog} label="danh sách bài học N5"/></div>}
-  {showListeningStatus&&<div className="library-catalog-status" data-catalog="listening"><LearningResourceStatus resource={listeningCatalog} label="danh sách bài nghe N5"/></div>}
+  <CatalogStatus learning={showLearningStatus} listening={showListeningStatus}/>
   {filtered.length?<div className="library-grid">{filtered.map(lesson=><LessonCard key={lesson.id} lesson={lesson} saved={prefs.review.includes(lesson.id)}
    onOpen={()=>navigate(`/learn/${encodeURIComponent(lesson.id)}`,{state:createLessonNavigationState(location,lesson.source==='api'?lesson:undefined)})}
    onSave={()=>toggleReview(lesson.id)}/>)}</div>
@@ -251,8 +253,8 @@ type LessonPageProps = {prefs:Prefs;toggleReview:(id:string)=>void;markLearned:(
 function LessonPage(props:LessonPageProps){
  const {id}=useParams();
  const {state}=useLocation();
- const sample=lessons.find(item=>item.id===id);
- return id&&(isApiLessonId(id)||getApiLessonNavigation(state,id)||!sample)
+ const sample=sampleLessons.find(item=>item.id===id);
+ return id&&(isApiLessonId(id)||getApiLessonNavigation(state,id))
   ? <ApiLessonPage key={id} lessonId={id} {...props}/>
   : <LessonDetail {...props} lesson={sample}/>;
 }
@@ -297,8 +299,14 @@ function LessonDetail({prefs,toggleReview,markLearned,lesson:l}:LessonPageProps 
   </div>
  </>;
 }
-function ReviewPage({prefs,toggleReview,removeReview,navigate}:{prefs:Prefs;toggleReview:(id:string)=>void;removeReview:(ids:string[])=>void;navigate:NavigateFunction}){const location=useLocation();const [skill,setSkill]=useState('Tất cả');const [selected,setSelected]=useState<string[]>([]);const [query,setQuery]=useState('');const [sort,setSort]=useState<ReviewSort>('Mới lưu');const [level,setLevel]=useState('Tất cả');const items=lessons.filter(l=>prefs.review.includes(l.id)&&(skill==='Tất cả'||l.skill===skill)&&(level==='Tất cả'||l.level===level)&&`${l.title} ${l.meaning}`.toLowerCase().includes(query.toLowerCase()));const orderedItems=sortReviewItems(items,prefs.review,sort);const checked=selected.filter(id=>prefs.review.includes(id));return <><Heading eyebrow="GÓC ÔN TẬP" title="Danh sách đã lưu" sub={`${prefs.review.length} mục đang chờ bạn ôn lại.`} action={<button className="button primary" disabled={!items.length} onClick={()=>navigate('/review/session')}>Bắt đầu ôn tập <ChevronRight size={16}/></button>}/><div className="filter-panel"><div className="search-field"><Search size={17}/><input placeholder="Tìm trong danh sách..." value={query} onChange={e=>setQuery(e.target.value)}/></div><select value={skill} onChange={e=>setSkill(e.target.value)}><option>Tất cả</option>{lessonSkills.map(s=><option key={s}>{s}</option>)}</select><select value={level} onChange={e=>setLevel(e.target.value)}><option>Tất cả</option><option>N5</option><option>N4</option></select><select value={sort} onChange={e=>setSort(e.target.value as ReviewSort)}><option>Mới lưu</option><option>A → Z</option><option>Cấp độ</option></select><button className="button outline" onClick={()=>setSelected(orderedItems.map(x=>x.id))}>Chọn tất cả</button></div>{checked.length>0&&<div className="bulkbar">Đã chọn {checked.length} mục <button onClick={()=>{removeReview(checked);setSelected([])}}>Xóa khỏi danh sách</button><button onClick={()=>navigate(reviewSessionPath(checked))}>Ôn các mục đã chọn</button></div>}{items.length?<div className="review-list">{orderedItems.map(l=><div className="review-row" key={l.id}><input type="checkbox" checked={selected.includes(l.id)} onChange={e=>setSelected(e.target.checked?[...selected,l.id]:selected.filter(x=>x!==l.id))}/><span className="review-glyph">{l.japanese.slice(0,2)}</span><div className="review-content"><b>{l.title}</b><small>{l.skill} · {l.level} · {l.meaning}</small></div><button className="text-link" onClick={()=>navigate(`/learn/${l.id}`,{state:createLessonNavigationState(location)})}>Mở</button><button className="save-button is-saved" onClick={()=>toggleReview(l.id)} title="Xóa khỏi danh sách"><Bookmark size={17}/></button></div>)}</div>:<div className="empty-state"><Bookmark size={24}/><h3>Danh sách đang trống</h3><p>Lưu kanji, từ vựng, ngữ pháp hoặc bài nghe để ôn lại tại đây.</p><button className="button primary" onClick={()=>navigate('/library')}>Khám phá thư viện</button></div>}</>}
-function ReviewSession({prefs,markLearned}:{prefs:Prefs;markLearned:(id:string)=>void}){const [mode,setMode]=useState('flashcard');const [count,setCount]=useState('Tất cả');const [order,setOrder]=useState('Tuần tự');const [skill,setSkill]=useState('');const [started,setStarted]=useState(false);const [index,setIndex]=useState(0);const [revealed,setRevealed]=useState(false);const [params]=useSearchParams();const chosen=params.get('ids');const pool=reviewSessionPool(prefs.review,chosen);const reviewSkills=lessonSkills.filter(s=>lessons.some(l=>pool.includes(l.id)&&l.skill===s));const activeSkill=skill||reviewSkills[0]||'';const items=useMemo(()=>{let list=lessons.filter(l=>pool.includes(l.id)&&l.skill===activeSkill);if(count!=='Tất cả')list=list.slice(0,Number(count));if(order==='Ngẫu nhiên')list=[...list].sort(()=>Math.random()-.5);return list},[prefs.review,chosen,count,order,activeSkill]);if(!started)return <><Heading eyebrow="PHIÊN ÔN TẬP" title="Sẵn sàng ghi nhớ?" sub={chosen===null?'Mỗi phiên tập trung vào một kỹ năng để bạn học sâu hơn.':`Chỉ ôn ${pool.length} mục bạn đã chọn, mỗi phiên một kỹ năng.`}/><div className="setup-card"><label>Kỹ năng<select value={activeSkill} onChange={e=>setSkill(e.target.value)}>{reviewSkills.map(s=><option key={s}>{s}</option>)}</select></label><label>Chế độ<select value={mode} onChange={e=>setMode(e.target.value)}><option value="flashcard">Flashcard</option><option value="quiz">Trắc nghiệm</option></select></label><label>Số lượng<select value={count} onChange={e=>setCount(e.target.value)}>{['5','10','20','Tất cả'].map(x=><option key={x}>{x}</option>)}</select></label><label>Thứ tự<select value={order} onChange={e=>setOrder(e.target.value)}><option>Tuần tự</option><option>Ngẫu nhiên</option></select></label><button className="button primary" disabled={!items.length} onClick={()=>setStarted(true)}><Play size={16}/> Bắt đầu · {items.length} mục</button>{!items.length&&<p>Hãy lưu nội dung từ thư viện trước.</p>}</div></>;if(!items.length)return <div className="empty-state">Không có nội dung trong phiên.</div>;if(mode==='quiz')return <ReviewQuiz lessonIds={items.map(l=>l.id).join(',')} onExit={()=>setStarted(false)}/>;const item=items[index%items.length];return <><Heading eyebrow={`FLASHCARD · ${index+1}/${items.length}`} title="Ôn tập" action={<button className="button outline" onClick={()=>setStarted(false)}>Kết thúc</button>}/><div className="session-card"><span className="pill">{item.skill} · {item.level}</span><div className="session-question">{item.japanese}</div>{revealed?<div className="session-answer"><b>{item.meaning}</b><p>{item.detail}</p>{item.examples[0]&&<p>{item.examples[0].jp}<br/><small>{item.examples[0].vi}</small></p>}</div>:<button className="button primary" onClick={()=>setRevealed(true)}>Hiện đáp án</button>}</div>{revealed&&<div className="session-actions"><button className="button outline" onClick={()=>{setIndex((index+1)%items.length);setRevealed(false)}}><RotateCcw size={16}/> Chưa nhớ</button><button className="button primary" onClick={()=>{markLearned(item.id);setIndex((index+1)%items.length);setRevealed(false)}}><Check size={16}/> Đã nhớ</button></div>}</>}
+function ReviewPage({prefs,toggleReview,removeReview,navigate}:{prefs:Prefs;toggleReview:(id:string)=>void;removeReview:(ids:string[])=>void;navigate:NavigateFunction}){const location=useLocation();const [skill,setSkill]=useState('Tất cả');const [selected,setSelected]=useState<string[]>([]);const [query,setQuery]=useState('');const [sort,setSort]=useState<ReviewSort>('Mới lưu');const [level,setLevel]=useState('Tất cả');const {lessons,complete}=useLessonCatalog();const items=lessons.filter(l=>prefs.review.includes(l.id)&&(skill==='Tất cả'||l.skill===skill)&&(level==='Tất cả'||l.level===level)&&`${l.title} ${l.meaning}`.toLowerCase().includes(query.toLowerCase()));const orderedItems=sortReviewItems(items,prefs.review,sort);const checked=selected.filter(id=>prefs.review.includes(id));return <><Heading eyebrow="GÓC ÔN TẬP" title="Danh sách đã lưu" sub={`${prefs.review.length} mục đang chờ bạn ôn lại.`} action={<button className="button primary" disabled={!items.length} onClick={()=>navigate('/review/session')}>Bắt đầu ôn tập <ChevronRight size={16}/></button>}/><div className="filter-panel"><div className="search-field"><Search size={17}/><input placeholder="Tìm trong danh sách..." value={query} onChange={e=>setQuery(e.target.value)}/></div><select value={skill} onChange={e=>setSkill(e.target.value)}><option>Tất cả</option>{lessonSkills.map(s=><option key={s}>{s}</option>)}</select><select value={level} onChange={e=>setLevel(e.target.value)}><option>Tất cả</option><option>N5</option><option>N4</option></select><select value={sort} onChange={e=>setSort(e.target.value as ReviewSort)}><option>Mới lưu</option><option>A → Z</option><option>Cấp độ</option></select><button className="button outline" onClick={()=>setSelected(orderedItems.map(x=>x.id))}>Chọn tất cả</button></div>{checked.length>0&&<div className="bulkbar">Đã chọn {checked.length} mục <button onClick={()=>{removeReview(checked);setSelected([])}}>Xóa khỏi danh sách</button><button onClick={()=>navigate(reviewSessionPath(checked))}>Ôn các mục đã chọn</button></div>}{!complete&&prefs.review.length>0&&<CatalogStatus/>}{items.length?<div className="review-list">{orderedItems.map(l=><div className="review-row" key={l.id}><input type="checkbox" checked={selected.includes(l.id)} onChange={e=>setSelected(e.target.checked?[...selected,l.id]:selected.filter(x=>x!==l.id))}/><span className="review-glyph">{l.japanese.slice(0,2)}</span><div className="review-content"><b>{l.title}</b><small>{l.skill} · {l.level} · {l.meaning}</small></div><button className="text-link" onClick={()=>navigate(`/learn/${l.id}`,{state:createLessonNavigationState(location)})}>Mở</button><button className="save-button is-saved" onClick={()=>toggleReview(l.id)} title="Xóa khỏi danh sách"><Bookmark size={17}/></button></div>)}</div>:(complete||!prefs.review.length)&&<div className="empty-state"><Bookmark size={24}/><h3>Danh sách đang trống</h3><p>Lưu kanji, từ vựng, ngữ pháp hoặc bài nghe để ôn lại tại đây.</p><button className="button primary" onClick={()=>navigate('/library')}>Khám phá thư viện</button></div>}</>}
+function FlashcardNote({lessonId}:{lessonId:string}){
+ const resource=useLearningResource(lessonId,loadFullLesson);
+ if(resource.state.status!=='ready')return <LearningResourceStatus resource={resource} label="ghi nhớ và ví dụ"/>;
+ const {detail,examples:[example]}=resource.state.data;
+ return <><p>{detail}</p>{example&&<p>{example.jp}<br/><small>{example.vi}</small></p>}</>;
+}
+function ReviewSession({prefs,markLearned}:{prefs:Prefs;markLearned:(id:string)=>void}){const [mode,setMode]=useState('flashcard');const [count,setCount]=useState('Tất cả');const [order,setOrder]=useState('Tuần tự');const [skill,setSkill]=useState('');const [started,setStarted]=useState(false);const [index,setIndex]=useState(0);const [revealed,setRevealed]=useState(false);const [params]=useSearchParams();const {lessons,loading,complete}=useLessonCatalog();const chosen=params.get('ids');const pool=reviewSessionPool(prefs.review,chosen);const reviewSkills=lessonSkills.filter(s=>lessons.some(l=>pool.includes(l.id)&&l.skill===s));const activeSkill=skill||reviewSkills[0]||'';const items=useMemo(()=>{let list=lessons.filter(l=>pool.includes(l.id)&&l.skill===activeSkill);if(count!=='Tất cả')list=list.slice(0,Number(count));if(order==='Ngẫu nhiên')list=[...list].sort(()=>Math.random()-.5);return list},[lessons,prefs.review,chosen,count,order,activeSkill]);if(!started&&loading&&pool.length)return <><Heading eyebrow="PHIÊN ÔN TẬP" title="Sẵn sàng ghi nhớ?"/><CatalogStatus/></>;if(!started)return <><Heading eyebrow="PHIÊN ÔN TẬP" title="Sẵn sàng ghi nhớ?" sub={chosen===null?'Mỗi phiên tập trung vào một kỹ năng để bạn học sâu hơn.':`Chỉ ôn ${pool.length} mục bạn đã chọn, mỗi phiên một kỹ năng.`}/><div className="setup-card"><label>Kỹ năng<select value={activeSkill} onChange={e=>setSkill(e.target.value)}>{reviewSkills.map(s=><option key={s}>{s}</option>)}</select></label><label>Chế độ<select value={mode} onChange={e=>setMode(e.target.value)}><option value="flashcard">Flashcard</option><option value="quiz">Trắc nghiệm</option></select></label><label>Số lượng<select value={count} onChange={e=>setCount(e.target.value)}>{['5','10','20','Tất cả'].map(x=><option key={x}>{x}</option>)}</select></label><label>Thứ tự<select value={order} onChange={e=>setOrder(e.target.value)}><option>Tuần tự</option><option>Ngẫu nhiên</option></select></label><button className="button primary" disabled={!items.length} onClick={()=>setStarted(true)}><Play size={16}/> Bắt đầu · {items.length} mục</button>{!items.length&&(complete||!pool.length)&&<p>Hãy lưu nội dung từ thư viện trước.</p>}</div>{!complete&&pool.length>0&&<CatalogStatus/>}</>;if(!items.length)return <div className="empty-state">Không có nội dung trong phiên.</div>;if(mode==='quiz')return <ReviewQuiz lessonIds={items.map(l=>l.id).join(',')} onExit={()=>setStarted(false)}/>;const item=items[index%items.length];return <><Heading eyebrow={`FLASHCARD · ${index+1}/${items.length}`} title="Ôn tập" action={<button className="button outline" onClick={()=>setStarted(false)}>Kết thúc</button>}/><div className="session-card"><span className="pill">{item.skill} · {item.level}</span><div className="session-question">{item.japanese}</div>{revealed?<div className="session-answer"><b>{item.meaning}</b><FlashcardNote key={item.id} lessonId={item.id}/></div>:<button className="button primary" onClick={()=>setRevealed(true)}>Hiện đáp án</button>}</div>{revealed&&<div className="session-actions"><button className="button outline" onClick={()=>{setIndex((index+1)%items.length);setRevealed(false)}}><RotateCcw size={16}/> Chưa nhớ</button><button className="button primary" onClick={()=>{markLearned(item.id);setIndex((index+1)%items.length);setRevealed(false)}}><Check size={16}/> Đã nhớ</button></div>}</>}
 
 type QuizPreset = { questions: Question[]; scope: QuizScope };
 
@@ -335,11 +343,12 @@ function QuizPage({prefs,onComplete,auth}:{prefs:Prefs;onComplete:PrepareQuizSub
  if(lessonId&&(isApiLessonId(lessonId)||getApiLessonNavigation(state,lessonId))){
   return <ApiQuizSession key={lessonId} lessonId={lessonId} prefs={prefs} onComplete={onComplete}/>;
  }
- return <QuizSession key={lessonId===undefined?'custom':`lesson:${lessonId}`} prefs={prefs} lessonId={lessonId} lesson={lessons.find(item=>item.id===lessonId)} lessonQuestions={questionsForLesson(lessonId)} onComplete={onComplete}/>;
+ return <QuizSession key={lessonId===undefined?'custom':`lesson:${lessonId}`} prefs={prefs} lessonId={lessonId} lesson={sampleLessons.find(item=>item.id===lessonId)} lessonQuestions={questionsForLesson(lessonId)} onComplete={onComplete}/>;
 }
 
 function QuizRetrySession({prefs,result,onComplete,account=false}:{prefs:Prefs;result:QuizResult;onComplete:PrepareQuizSubmission;account?:boolean}){
  const [params]=useSearchParams();
+ const fallbackTitle=useCatalogLessons().lessons.find(item=>item.id===result.lessonId)?.title;
  const missed=params.get('mode')==='missed';
  const skillParam=params.get('skill');
  const skill=parseMixedSkillId(skillParam);
@@ -374,7 +383,7 @@ function QuizRetrySession({prefs,result,onComplete,account=false}:{prefs:Prefs;r
   ...(isListeningMaterial(listening)?{listening}:{}),
   ...(missedRetryOf?{missedRetryOf}:{}),...(retrySkill?{retrySkill}:{}),
  };
- return <QuizSession key={`${missed?skill??'missed':'retry'}:${result.id}`} prefs={prefs} lessonId={lessonId} lesson={lessons.find(item=>item.id===lessonId)} preset={{questions:selected,scope}} onComplete={onComplete} deviceOnly={deviceOnly}/>;
+ return <QuizSession key={`${missed?skill??'missed':'retry'}:${result.id}`} prefs={prefs} lessonId={lessonId} fallbackTitle={fallbackTitle} preset={{questions:selected,scope}} onComplete={onComplete} deviceOnly={deviceOnly}/>;
 }
 
 function N5MixedQuizSession({prefs,onComplete}:{prefs:Prefs;onComplete:PrepareQuizSubmission}) {
@@ -414,7 +423,7 @@ function ApiQuizSession({lessonId,prefs,onComplete}:{lessonId:string;prefs:Prefs
  </>;
 }
 
-function QuizSession({prefs,lessonId,lesson,lessonQuestions=[],preset,onComplete,deviceOnly=false}:{prefs:Prefs;lessonId?:string;lesson?:Lesson;lessonQuestions?:Question[];preset?:QuizPreset;onComplete:PrepareQuizSubmission;deviceOnly?:boolean}) {
+function QuizSession({prefs,lessonId,lesson,fallbackTitle,lessonQuestions=[],preset,onComplete,deviceOnly=false}:{prefs:Prefs;lessonId?:string;lesson?:Lesson;fallbackTitle?:string;lessonQuestions?:Question[];preset?:QuizPreset;onComplete:PrepareQuizSubmission;deviceOnly?:boolean}) {
  const navigate=useNavigate();
  const location=useLocation();
  const lessonState=createLessonNavigationState(getLessonReturnTo(location.state),getApiLessonNavigation(location.state,lessonId));
@@ -546,7 +555,7 @@ function QuizSession({prefs,lessonId,lesson,lessonQuestions=[],preset,onComplete
  const question=attempt.questions[idx];
  const answered=answers.filter(choice=>choice!==null).length;
  const skipped=attempt.questions.length-answered;
- const title=attempt.type==='mixed'?n5MixedQuizTitle(attempt.retrySkill):attempt.type==='lesson'?attempt.lessonTitle??lesson?.title??'Luyện theo bài':'Bài kiểm tra tự chọn';
+ const title=attempt.type==='mixed'?n5MixedQuizTitle(attempt.retrySkill):attempt.type==='lesson'?attempt.lessonTitle??lesson?.title??fallbackTitle??'Luyện theo bài':'Bài kiểm tra tự chọn';
  const category=attempt.missedRetryOf?'LUYỆN LẠI CÂU SAI VÀ BỎ QUA':attempt.type==='lesson'?'LUYỆN THEO BÀI':attempt.type==='mixed'?'BÀI LUYỆN MẪU':'BÀI KIỂM TRA';
  return <div className="quiz-active">
   <div className="quiz-top"><div><div className="eyebrow">{category} · {attempt.level}</div><h1>{title}</h1></div><button className="button outline" onClick={event=>openConfirm(event.currentTarget)}>{accountDraft?'Thử lại':'Nộp bài'}</button></div>
@@ -598,6 +607,7 @@ function QuizSession({prefs,lessonId,lesson,lessonQuestions=[],preset,onComplete
 }
 
 function ProgressPage({prefs,auth}:{prefs:Prefs;auth:AuthSession}) {
+ const {lessons,complete}=useLessonCatalog();
  const total=prefs.history.length+prefs.quizResults.length;
  const signedIn=auth.session.status==='ready'&&Boolean(auth.session.user);
  return <>
@@ -608,6 +618,7 @@ function ProgressPage({prefs,auth}:{prefs:Prefs;auth:AuthSession}) {
    <div className="stat-card"><span className="stat-icon peach"><Bookmark/></span><div className="stat-label">Mục chờ ôn</div><strong>{prefs.review.length}</strong></div>
   </div>
   <div className="section-title"><div><span className="eyebrow">LỊCH SỬ GẦN ĐÂY</span><h2>Hoạt động của bạn</h2></div></div>
+  {prefs.learned.length>0&&!complete&&<CatalogStatus/>}
   {prefs.learned.length?<div className="history-list">{prefs.learned.slice().reverse().map(id=>{
    const lesson=lessons.find(item=>item.id===id);
    return lesson?<div className="review-row" key={id}><span className="review-glyph">{lesson.japanese.slice(0,2)}</span><div className="review-content"><b>{lesson.title}</b><small>{lesson.skill} · {lesson.level}</small></div><span className="completed-tag">Đã học</span></div>:null;

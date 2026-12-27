@@ -1,14 +1,12 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { lessons } from './data';
-import { isApiLessonId } from './learningApi';
+import { isCourseLessonId } from './learningApi';
+import { useCatalogLessons } from './lessonCatalog';
 import { useLearningResource } from './LearningResource';
 import { accountAttemptPath, isProgressAttemptType, loadProgressAttempt, loadProgressAttempts, progressFilterSearch, ProgressSessionError, readProgressFilters, type ProgressFilters } from './progressApi';
 import { QuizHistory, QuizResultPage } from './QuizResults';
 import type { AuthSession } from './useAuthSession';
 import type { QuizResult } from './quiz';
-
-const availableLessons = lessons.filter(lesson => lesson.level === 'N5' && isApiLessonId(lesson.id));
 
 export function RequireProgressAccount({ auth, children }: { auth: AuthSession; children: (accountId: string) => ReactNode }) {
   if (auth.pending || auth.session.status === 'checking') return <p className="empty-state" role="status">Đang kiểm tra phiên đăng nhập…</p>;
@@ -39,6 +37,8 @@ function ProgressStatus({ resource, label, refreshSession, backTo }: {
 function AccountProgressHistory({ accountId, refreshSession }: { accountId: string; refreshSession: () => void }) {
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => readProgressFilters(params), [params]);
+  const { lessons } = useCatalogLessons();
+  const availableLessons = lessons.filter(lesson => isCourseLessonId(lesson.id));
   const filterSearch = progressFilterSearch(filters);
   const linkSearch = progressFilterSearch(filters, params);
   const updateFilters = (next: ProgressFilters) => setParams(progressFilterSearch(next, params), { replace: true });
@@ -59,9 +59,11 @@ function AccountProgressHistory({ accountId, refreshSession }: { accountId: stri
       {filters.type === 'lesson' && <label htmlFor="account-progress-lesson">Bài N5
         <select id="account-progress-lesson" value={filters.lessonId ?? ''} onChange={event => {
           const lessonId = event.currentTarget.value;
-          updateFilters(isApiLessonId(lessonId) ? { type: 'lesson', lessonId } : { type: 'lesson' });
+          updateFilters(isCourseLessonId(lessonId) ? { type: 'lesson', lessonId } : { type: 'lesson' });
         }}>
           <option value="">Tất cả bài N5</option>
+          {filters.lessonId && !availableLessons.some(lesson => lesson.id === filters.lessonId)
+            && <option value={filters.lessonId}>Bài {filters.lessonId}</option>}
           {availableLessons.map(lesson => <option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}
         </select>
       </label>}

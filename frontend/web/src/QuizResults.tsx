@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
-import { lessons, questions } from './data';
+import { questions } from './data';
+import { isCourseLessonId } from './learningApi';
+import { useCatalogLessons } from './lessonCatalog';
+import type { LibraryLesson } from './libraryFilters';
 import { groupQuizHistory, missedQuizQuestions, mixedSkillScores, n5MixedQuizTitle, quizReview, quizScore, type QuizResult } from './quiz';
 import { mockSectionScores } from './mock';
 import { ReadingPassage } from './ReadingPassage';
@@ -13,7 +16,7 @@ import { createLessonNavigationState, getApiLessonNavigation, getLessonReturnTo,
 const missedRetryLabel = 'Luyện lại câu sai và bỏ qua';
 const resultCategories = { lesson: 'LUYỆN THEO BÀI', custom: 'KIỂM TRA TỰ CHỌN', mock: 'THI THỬ', mixed: 'BÀI LUYỆN MẪU' };
 
-function resultTitle(result: QuizResult) {
+function resultTitle(result: QuizResult, lessons: LibraryLesson[]) {
   if (result.type === 'mock') return `Thi thử · ${result.exam?.title ?? 'Đề mẫu đã lưu'} · ${result.exam?.scope === 'all' ? 'Toàn đề mẫu' : result.exam?.sections[0]?.title ?? 'Một phần'}`;
   if (result.type === 'mixed') return n5MixedQuizTitle(result.retrySkill);
   if (result.type !== 'lesson') return 'Bài kiểm tra tự chọn';
@@ -34,7 +37,7 @@ function QuizHistoryResult({ result, retries = [], nested = false, resultPath }:
 }) {
   const score = quizScore(result);
   const time = resultTime(result.submittedAt);
-  const title = resultTitle(result);
+  const title = resultTitle(result, useCatalogLessons().lessons);
   const linkLabel = quizReview(result, questions) ? 'Xem chi tiết' : 'Xem tóm tắt';
   const grouped = nested || retries.length > 0;
   const Title = nested ? 'h4' : 'h3';
@@ -92,6 +95,7 @@ export function QuizResultPage({ results, account = false, accountProgressPath }
 export function QuizResultView({ result, onRetry, lessonState, account = false, accountProgressPath = '/progress' }: {
   result: QuizResult; onRetry: () => void; lessonState: LessonNavigationState; account?: boolean; accountProgressPath?: string;
 }) {
+  const { lessons } = useCatalogLessons();
   const [filter, setFilter] = useState<'all' | 'incorrect' | 'skipped'>('all');
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const score = quizScore(result);
@@ -115,7 +119,7 @@ export function QuizResultView({ result, onRetry, lessonState, account = false, 
     });
   };
   return <div className="quiz-result-page">
-    <header className="page-heading"><div><span className="eyebrow">{resultCategories[result.type] ?? resultCategories.custom} · {result.level}</span><h1>{result.type === 'mock' ? 'Kết quả đề luyện mẫu' : 'Kết quả luyện tập'}</h1><p>{resultTitle(result)}</p></div></header>
+    <header className="page-heading"><div><span className="eyebrow">{resultCategories[result.type] ?? resultCategories.custom} · {result.level}</span><h1>{result.type === 'mock' ? 'Kết quả đề luyện mẫu' : 'Kết quả luyện tập'}</h1><p>{resultTitle(result, lessons)}</p></div></header>
     <section className="result-banner quiz-result-summary" aria-label="Tóm tắt kết quả">
       <div className="quiz-result-score"><h2>{score.label}</h2>
         {review && <dl className="quiz-result-counts"><div><dt>Câu sai</dt><dd>{wrong}</dd></div><div><dt>Bỏ qua</dt><dd>{skipped}</dd></div></dl>}
@@ -167,15 +171,14 @@ export function QuizResultView({ result, onRetry, lessonState, account = false, 
       </div>
       <p className="review-filter-count" role="status">Đang hiển thị {visible.length}/{review.length} câu</p>
       {visible.length ? visible.map(({ question, number, choice, status }) => {
-        const sourceLesson = result.type === 'mixed' && status !== 'correct'
-          ? lessons.find(lesson => lesson.id === question.lessonId) : undefined;
+        const sourceId = result.type === 'mixed' && status !== 'correct' && isCourseLessonId(question.lessonId) ? question.lessonId : undefined;
         return <article className="answer-review" key={question.id} data-question-id={question.id} data-answer-state={status}>
           <span className={`answer-state ${status === 'correct' ? 'good' : status === 'incorrect' ? 'bad' : 'skipped'}`}>{status === 'correct' ? 'Đúng' : status === 'incorrect' ? 'Sai' : 'Bỏ qua'} · Câu {number}</span>
           <h3>{question.prompt}</h3>
           <dl className="answer-choices"><div><dt>Bạn chọn</dt><dd>{choice === null ? 'Chưa trả lời' : `${String.fromCharCode(65 + choice)}. ${question.options[choice]}`}</dd></div><div><dt>Đáp án đúng</dt><dd>{String.fromCharCode(65 + question.answer)}. {question.options[question.answer]}</dd></div></dl>
           <p className="answer-explanation"><b>Giải thích:</b> {question.explanation}</p>
-          {sourceLesson && <Link className="button outline answer-lesson-link" to={`/learn/${encodeURIComponent(sourceLesson.id)}`}
-            state={lessonState} aria-label={`Mở bài học ${sourceLesson.title}`}>Mở bài học</Link>}
+          {sourceId && <Link className="button outline answer-lesson-link" to={`/learn/${encodeURIComponent(sourceId)}`}
+            state={lessonState} aria-label={`Mở bài học ${lessons.find(lesson => lesson.id === sourceId)?.title ?? sourceId}`}>Mở bài học</Link>}
         </article>;
       }) : <div className="empty-state">{filter === 'incorrect' ? 'Không có câu sai trong lượt luyện này.' : 'Không có câu bỏ qua trong lượt luyện này.'}</div>}
     </section> : <div className="empty-state result-summary-only"><h2>Chỉ có bản tóm tắt</h2><p>Lượt này chưa có đủ dữ liệu để xác minh lựa chọn và giải thích từng câu. Số câu đúng đã lưu vẫn được giữ lại.</p></div>}

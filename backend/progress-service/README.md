@@ -1,6 +1,6 @@
 # Progress Service
 
-Stores and serves account history for six N5 lessons (`k1`, `k2`, `v1`, `g1`, `r1`, `l1`), N5 mixed practice and its skill retries, and submitted N5 sample exams. Progress checks the incoming session cookie with Auth Service on each request and stores snapshots in its own SQLite database. [Progress API contract](../../shared/api-contracts/progress/README.md)
+Stores and serves account history for N5 lessons, N5 mixed practice and its skill retries, and submitted N5 sample exams. Progress checks the incoming session cookie with Auth Service on each request and stores snapshots in its own SQLite database. [Progress API contract](../../shared/api-contracts/progress/README.md)
 
 ## Run locally
 
@@ -23,6 +23,8 @@ npm start
 For a disposable database, run `export PROGRESS_DB_PATH="$(mktemp -d)/progress.sqlite"` before migrating. Use the same value for `npm start`. Keep `AUTH_TIMEOUT_MS` shorter than the Gateway upstream deadline so that the client receives the Progress error when Auth is slow. [Gateway configuration](../api-gateway/README.md)
 
 For a Sprint 15 database, stop Progress and run `npm run db:migrate` with the existing database path before starting it again. Migration `004_n5_mock_attempts.sql` copies existing rows in one transaction, preserving account and attempt IDs, type, submission times, and the stored JSON. New exam results use `attempt_type = 'mock'` and a `NULL` lesson ID. Running the command again reports that the migrations are up to date.
+
+Migration `005_any_lesson_attempts.sql` replaces the fixed list of lesson IDs in the table with a check on the ID format and copies every row. Progress keeps no list of lessons. Back up the SQLite file before migrating data you want to keep.
 
 ## Quick check through Gateway
 

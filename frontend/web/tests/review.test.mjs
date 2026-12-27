@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { lessons } from '../src/data.ts';
-import { removeFromReview, reviewSessionPath, reviewSessionPool, sortReviewItems } from '../src/review.ts';
+import { removeFromReview, reviewCards, reviewSessionPath, reviewSessionPool, sortReviewItems } from '../src/review.ts';
 
 const saved = ['v1', 'k1', 'r1'];
 const items = lessons.filter(lesson => saved.includes(lesson.id));
@@ -23,4 +23,17 @@ test('a session covers the whole list or only the chosen items', () => {
   assert.deepEqual(reviewSessionPool(saved, null), saved);
   assert.deepEqual(reviewSessionPool(saved, 'k2'), []);
   assert.deepEqual(reviewSessionPool(saved, ''), []);
+});
+
+test('review questions come only from the chosen lessons', () => {
+  const lesson = id => lessons.find(item => item.id === id);
+  const question = id => ({ id, prompt: id, options: ['a', 'b'], answer: 0 });
+  const { cards, withoutQuestions } = reviewCards([
+    { lesson: lesson('k2'), questions: [question('k2-a'), question('k2-b')] },
+    { lesson: lesson('v2'), questions: [] },
+    { lesson: { ...lesson('r1'), passage: 'お知らせ' }, questions: [question('r1-a')] },
+  ]);
+  assert.deepEqual(cards.map(card => [card.lessonId, card.question.id, card.passage]),
+    [['k2', 'k2-a', undefined], ['k2', 'k2-b', undefined], ['r1', 'r1-a', 'お知らせ']]);
+  assert.deepEqual(withoutQuestions, [lesson('v2').title]);
 });

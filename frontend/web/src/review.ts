@@ -1,4 +1,4 @@
-import type { Lesson } from './data.ts';
+import type { Lesson, Question } from './data.ts';
 
 export type ReviewSort = 'Mới lưu' | 'A → Z' | 'Cấp độ';
 
@@ -24,4 +24,17 @@ export function reviewSessionPool(review: string[], ids: string | null): string[
   if (ids === null) return review;
   const chosen = new Set(ids.split(','));
   return review.filter(id => chosen.has(id));
+}
+
+export type ReviewSource = { lesson: Lesson; questions: Question[] };
+export type ReviewCard = { lessonId: string; question: Question; passage?: string; listening?: Lesson['listening'] };
+
+// Each question stays with its own lesson, including the passage or audio it asks about.
+export function reviewCards(sources: ReviewSource[]): { cards: ReviewCard[]; withoutQuestions: string[] } {
+  return {
+    cards: sources.flatMap(({ lesson, questions }) => questions.map(question => ({
+      lessonId: lesson.id, question, passage: lesson.passage, listening: lesson.listening,
+    }))),
+    withoutQuestions: sources.filter(source => !source.questions.length).map(source => source.lesson.title),
+  };
 }

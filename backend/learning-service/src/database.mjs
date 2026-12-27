@@ -5,45 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 export const defaultDatabasePath = fileURLToPath(new URL('../data/learning.sqlite', import.meta.url));
 const migrationsDirectory = new URL('../migrations/', import.meta.url);
-const seedRequirements = new Map([
-  ['k1', {
-    skill: 'Kanji',
-    questionIds: ['k1-meaning', 'k1-reading', 'k1-sunday', 'k1-example'],
-  }],
-  ['v1', {
-    skill: 'Từ vựng',
-    topic: 'Đồ ăn',
-    exampleCount: 1,
-    questionIds: ['v1-reading', 'v1-meaning', 'v1-request', 'v1-complete'],
-    answers: [0, 1, 2, 3],
-  }],
-  ['g1', {
-    skill: 'Ngữ pháp',
-    topic: 'Yêu cầu',
-    exampleCount: 1,
-    questionIds: ['g1-meaning', 'g1-form', 'g1-write', 'g1-request'],
-    answers: [0, 1, 2, 3],
-  }],
-  ['k2', {
-    skill: 'Kanji',
-    topic: 'Đời sống',
-    japanese: '食',
-    exampleCount: 1,
-    questionIds: ['k2-meaning', 'k2-reading', 'k2-breakfast', 'k2-complete'],
-    optionCount: 4,
-    answers: [0, 1, 2, 3],
-  }],
-  ['r1', {
-    skill: 'Đọc hiểu',
-    topic: 'Thông báo',
-    japanese: '図書館のお知らせ',
-    exampleCount: 0,
-    requiresPassage: true,
-    questionIds: ['r1-closed-days', 'r1-opening-time', 'r1-closing-time'],
-    optionCount: 4,
-    answers: [0, 1, 2],
-  }],
-]);
+const seedsDirectory = new URL('../seeds/', import.meta.url);
+// A lesson ID is its skill's prefix and a number. Clients route and validate by the same rule.
+const skillsByPrefix = { k: 'Kanji', v: 'Từ vựng', g: 'Ngữ pháp', r: 'Đọc hiểu' };
+const lessonIdFormat = /^([kvgr])[1-9]\d*$/;
 
 export function openDatabase(path = defaultDatabasePath) {
   if (path !== ':memory:') mkdirSync(dirname(resolve(path)), { recursive: true });
@@ -95,51 +60,50 @@ function text(value) {
 
 function validateSeed(seed) {
   const { lesson, questions } = seed ?? {};
-  const requirements = seedRequirements.get(lesson?.id);
-  if (!requirements) throw new Error('Seed must identify a supported lesson.');
+  const prefix = lessonIdFormat.exec(lesson?.id)?.[1];
+  if (!prefix) throw new Error('Seed must identify a lesson with a k, v, g or r ID such as k1.');
 
-  const lessonFields = ['id', 'title', 'skill', 'level', 'topic', 'japanese', 'reading', 'meaning', 'detail'];
+  const { id } = lesson;
+  const isReading = prefix === 'r';
+  const lessonFields = ['title', 'topic', 'japanese', 'reading', 'meaning', 'detail'];
   if (!lessonFields.every(field => text(lesson[field]))
-    || lesson.level !== 'N5' || lesson.skill !== requirements.skill
-    || (requirements.topic !== undefined && lesson.topic !== requirements.topic)
-    || (requirements.japanese !== undefined && lesson.japanese !== requirements.japanese)
-    || !Array.isArray(lesson.examples)
-    || (requirements.exampleCount === undefined ? lesson.examples.length === 0 : lesson.examples.length !== requirements.exampleCount)
+    || lesson.level !== 'N5' || lesson.skill !== skillsByPrefix[prefix]
+    || !Array.isArray(lesson.examples) || (!isReading && !lesson.examples.length)
     || !lesson.examples.every(example => example && ['jp', 'reading', 'vi'].every(field => text(example[field])))) {
-    throw new Error(`Seed must contain the complete N5 ${lesson.id} lesson and its examples.`);
+    throw new Error(`Seed must contain the complete N5 ${id} lesson and its examples.`);
   }
-  if ((requirements.requiresPassage || lesson.passage !== undefined) && !text(lesson.passage)) {
-    throw new Error(`Seed must contain a valid reading passage for ${lesson.id}.`);
+  if (isReading ? !text(lesson.passage) : lesson.passage !== undefined) {
+    throw new Error(`Only reading lessons have a passage, and it cannot be empty: ${id}.`);
   }
-  const { questionIds, optionCount, answers } = requirements;
-  if (!Array.isArray(questions) || questions.length !== questionIds.length) {
-    throw new Error(`Seed must contain exactly ${questionIds.length} ${lesson.id} questions.`);
+  if (!Array.isArray(questions) || questions.length < 3) {
+    throw new Error(`Seed must contain at least three ${id} questions.`);
   }
+  const questionIds = new Set();
   for (const [index, question] of questions.entries()) {
-    if (!question || question.id !== questionIds[index] || question.lessonId !== lesson.id
+    if (!text(question?.id) || !question.id.startsWith(`${id}-`) || questionIds.has(question.id)
+      || question.lessonId !== id || question.position !== index + 1
       || question.level !== lesson.level || question.skill !== lesson.skill || question.topic !== lesson.topic
       || !text(question.prompt) || !text(question.explanation)
-      || !Array.isArray(question.options) || question.options.length < 2
-      || (optionCount !== undefined && question.options.length !== optionCount)
+      || !Array.isArray(question.options) || question.options.length !== 4
       || !question.options.every(text) || new Set(question.options).size !== question.options.length
       || !Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.options.length) {
-      throw new Error(`Invalid question, order, options or answer in seed: ${questionIds[index]}.`);
+      throw new Error(`Invalid question, position, options or answer in seed: ${id} question ${index + 1}.`);
     }
-    if (answers && (question.position !== index + 1 || question.answer !== answers[index])) {
-      throw new Error(`Invalid position or answer in seed: ${question.id}. Expected position ${index + 1} and answer ${answers[index]}.`);
-    }
+    questionIds.add(question.id);
   }
 }
 
+// Every file in seeds/ is one lesson, so adding a lesson needs no code change.
+function readSeeds() {
+  return readdirSync(seedsDirectory).filter(name => name.endsWith('.json')).sort().map(name => {
+    const seed = JSON.parse(readFileSync(new URL(name, seedsDirectory), 'utf8'));
+    if (`${seed?.lesson?.id}.json` !== name) throw new Error(`Seed ${name} must contain lesson ${name.slice(0, -5)}.`);
+    return seed;
+  });
+}
+
 export function seedDatabase(db, seed) {
-  const seeds = seed === undefined
-    ? [...seedRequirements.keys()].map(id => {
-      const file = new URL(`../seeds/${id}.json`, import.meta.url);
-      const content = JSON.parse(readFileSync(file, 'utf8'));
-      if (content?.lesson?.id !== id) throw new Error(`Seed ${id}.json must contain lesson ${id}.`);
-      return content;
-    })
-    : [seed];
+  const seeds = seed === undefined ? readSeeds() : [seed];
   seeds.forEach(validateSeed);
   const saveLesson = db.prepare(`INSERT INTO lessons
     (id, title, skill, level, topic, japanese, reading, meaning, detail, examples_json, passage)
@@ -149,18 +113,18 @@ export function seedDatabase(db, seed) {
       topic = excluded.topic, japanese = excluded.japanese, reading = excluded.reading,
       meaning = excluded.meaning, detail = excluded.detail, examples_json = excluded.examples_json,
       passage = excluded.passage`);
+  const removeQuestions = db.prepare('DELETE FROM questions WHERE lesson_id = ?');
   const saveQuestion = db.prepare(`INSERT INTO questions
     (id, lesson_id, position, prompt, options_json, answer, explanation)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET
-      lesson_id = excluded.lesson_id, position = excluded.position, prompt = excluded.prompt,
-      options_json = excluded.options_json, answer = excluded.answer, explanation = excluded.explanation`);
+    VALUES (?, ?, ?, ?, ?, ?, ?)`);
   return transaction(db, () => seeds.map(({ lesson, questions }) => {
     saveLesson.run(lesson.id, lesson.title, lesson.skill, lesson.level, lesson.topic,
       lesson.japanese, lesson.reading, lesson.meaning, lesson.detail, JSON.stringify(lesson.examples),
       lesson.passage ?? null);
-    questions.forEach((question, index) => {
-      saveQuestion.run(question.id, question.lessonId, index + 1, question.prompt,
+    // Replace the whole set so renamed, reordered or removed questions leave nothing behind.
+    removeQuestions.run(lesson.id);
+    questions.forEach(question => {
+      saveQuestion.run(question.id, question.lessonId, question.position, question.prompt,
         JSON.stringify(question.options), question.answer, question.explanation);
     });
     return { lessonId: lesson.id, questionCount: questions.length };

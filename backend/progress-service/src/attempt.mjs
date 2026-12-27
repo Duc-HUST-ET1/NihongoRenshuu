@@ -2,12 +2,11 @@ import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 
 const contractsRoot = new URL('../../../shared/api-contracts/', import.meta.url);
-const lessonContracts = new Map();
-for (const name of ['learning-k1', 'learning-k2', 'learning-v1', 'learning-g1', 'learning-r1', 'listening-l1']) {
-  const lesson = JSON.parse(readFileSync(new URL(`${name}/lesson.json`, contractsRoot), 'utf8'));
-  const questions = JSON.parse(readFileSync(new URL(`${name}/questions.json`, contractsRoot), 'utf8'));
-  lessonContracts.set(lesson.id, questions.map(question => ({ id: question.id, lessonId: lesson.id, skill: lesson.skill })));
-}
+// Learning and Listening own the lessons. Progress only knows how an ID names its skill,
+// so a new lesson can be saved without changing or redeploying this service.
+const lessonSkills = { k: 'Kanji', v: 'Từ vựng', g: 'Ngữ pháp', r: 'Đọc hiểu', l: 'Nghe hiểu' };
+const lessonIdFormat = /^([kvgrl])[1-9]\d{0,5}$/;
+const maxLessonQuestions = 50;
 const mixedContract = JSON.parse(readFileSync(new URL('practice-n5-mixed/questions.json', contractsRoot), 'utf8'));
 const mixedSkills = new Map([['kanji', 'Kanji'], ['vocabulary', 'Từ vựng'], ['grammar', 'Ngữ pháp']]);
 const mockContract = JSON.parse(readFileSync(new URL('mock-n5/exam.json', contractsRoot), 'utf8'));
@@ -22,7 +21,7 @@ export function isAttemptId(value) {
 }
 
 export function isProgressLessonId(value) {
-  return lessonContracts.has(value);
+  return typeof value === 'string' && lessonIdFormat.test(value);
 }
 
 function isTimestamp(value) {
@@ -60,22 +59,20 @@ function readListening(value) {
   return { audioPath, transcript: transcript.map(({ speaker, text }) => ({ speaker, text })) };
 }
 
-function readGradedQuestions(value, expectedQuestions, allowSubset = false) {
+function readGradedQuestions(value, expectedQuestions) {
   const { questionIds, correctCount, totalCount } = value;
-  if (!Number.isInteger(totalCount) || totalCount < 1 || totalCount > expectedQuestions.length
-    || (!allowSubset && totalCount !== expectedQuestions.length)
+  if (totalCount !== expectedQuestions.length || totalCount < 1
     || !Number.isInteger(correctCount) || correctCount < 0 || correctCount > totalCount
     || ![questionIds, value.questions, value.answers].every(items => Array.isArray(items) && items.length === totalCount)) return null;
 
   const questions = [];
   const answers = [];
-  let previousPosition = -1;
   for (const [index, questionId] of questionIds.entries()) {
-    const position = expectedQuestions.findIndex(question => question.id === questionId);
-    if (position <= previousPosition) return null;
-    previousPosition = position;
+    // A repeated question would be counted twice.
+    const expected = expectedQuestions[index];
+    if (questionId !== expected.id || questionIds.indexOf(questionId) !== index) return null;
 
-    const question = readQuestion(value.questions[index], expectedQuestions[position]);
+    const question = readQuestion(value.questions[index], expected);
     const answer = value.answers[index];
     if (!question || !isRecord(answer) || answer.questionId !== questionId
       || (answer.selectedOption !== null && !isOptionIndex(answer.selectedOption, question.options))) return null;
@@ -88,15 +85,19 @@ function readGradedQuestions(value, expectedQuestions, allowSubset = false) {
 }
 
 function readLessonAttempt(value) {
-  const { lessonId, lessonTitle, passage, missedRetryOf } = value;
-  const expected = lessonContracts.get(lessonId);
-  if (!expected || (lessonTitle !== undefined && !isText(lessonTitle))) return null;
+  const { lessonId, lessonTitle, passage } = value;
+  if (!isProgressLessonId(lessonId) || (lessonTitle !== undefined && !isText(lessonTitle))) return null;
 
+  const skill = lessonSkills[lessonId[0]];
   const listening = readListening(value.listening);
-  if (lessonId === 'r1' ? !isText(passage) : passage !== undefined) return null;
-  if (lessonId === 'l1' ? !listening : value.listening !== undefined) return null;
+  if (skill === 'Đọc hiểu' ? !isText(passage) : passage !== undefined) return null;
+  if (skill === 'Nghe hiểu' ? !listening : value.listening !== undefined) return null;
 
-  const graded = readGradedQuestions(value, expected, missedRetryOf !== undefined);
+  // The snapshot is the only record of the lesson here: it has to agree with itself.
+  const { questionIds } = value;
+  if (!Array.isArray(questionIds) || !questionIds.length || questionIds.length > maxLessonQuestions
+    || !questionIds.every(id => isText(id) && id.startsWith(`${lessonId}-`))) return null;
+  const graded = readGradedQuestions(value, questionIds.map(id => ({ id, lessonId, skill })));
   return graded ? { lessonId, ...(lessonTitle !== undefined ? { lessonTitle } : {}),
     ...(passage !== undefined ? { passage } : {}), ...(listening ? { listening } : {}), ...graded } : null;
 }

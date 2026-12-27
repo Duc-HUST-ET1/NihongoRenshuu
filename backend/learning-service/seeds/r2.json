@@ -1,0 +1,85 @@
+{
+  "lesson": {
+    "id": "r2",
+    "title": "Một ngày của Lan",
+    "skill": "Đọc hiểu",
+    "level": "N5",
+    "topic": "Đời sống",
+    "japanese": "ランさんの一日",
+    "reading": "ランさんのいちにち",
+    "meaning": "Một ngày của Lan",
+    "detail": "Đọc đoạn văn để xác định giờ giấc, phương tiện và nơi làm từng việc trong ngày.",
+    "examples": [],
+    "passage": "ランさんは毎朝６時に起きます。７時に朝ご飯を食べて、８時にバスで大学へ行きます。午後は図書館で勉強します。夜は家族と晩ご飯を食べて、１１時に寝ます。"
+  },
+  "questions": [
+    {
+      "id": "r2-wake-up",
+      "lessonId": "r2",
+      "position": 1,
+      "prompt": "ランさんは毎朝何時に起きますか。",
+      "options": [
+        "７時",
+        "８時",
+        "６時",
+        "１１時"
+      ],
+      "answer": 2,
+      "explanation": "「毎朝６時に起きます」 nghĩa là thức dậy lúc 6 giờ mỗi sáng.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Đời sống"
+    },
+    {
+      "id": "r2-transport",
+      "lessonId": "r2",
+      "position": 2,
+      "prompt": "ランさんは何で大学へ行きますか。",
+      "options": [
+        "電車",
+        "自転車",
+        "車",
+        "バス"
+      ],
+      "answer": 3,
+      "explanation": "「バスで大学へ行きます」 nghĩa là đi đến trường đại học bằng xe buýt.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Đời sống"
+    },
+    {
+      "id": "r2-study-place",
+      "lessonId": "r2",
+      "position": 3,
+      "prompt": "ランさんは午後、どこで勉強しますか。",
+      "options": [
+        "図書館",
+        "うち",
+        "教室",
+        "喫茶店"
+      ],
+      "answer": 0,
+      "explanation": "「午後は図書館で勉強します」 nghĩa là buổi chiều học ở thư viện.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Đời sống"
+    },
+    {
+      "id": "r2-dinner",
+      "lessonId": "r2",
+      "position": 4,
+      "prompt": "ランさんはだれと晩ご飯を食べますか。",
+      "options": [
+        "友だち",
+        "家族",
+        "先生",
+        "大学の人"
+      ],
+      "answer": 1,
+      "explanation": "「家族と晩ご飯を食べて」 nghĩa là ăn tối cùng gia đình.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Đời sống"
+    }
+  ]
+}

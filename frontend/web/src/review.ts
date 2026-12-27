@@ -8,7 +8,7 @@ export function removeFromReview(review: string[], ids: string[]): string[] {
 }
 
 // The saved list keeps the order in which items were added, so the newest is last.
-export function sortReviewItems(items: Lesson[], review: string[], sort: ReviewSort): Lesson[] {
+export function sortReviewItems<T extends Pick<Lesson, 'id' | 'title' | 'level'>>(items: T[], review: string[], sort: ReviewSort): T[] {
   return [...items].sort((a, b) =>
     sort === 'A → Z' ? a.title.localeCompare(b.title, 'vi')
       : sort === 'Cấp độ' ? a.level.localeCompare(b.level)

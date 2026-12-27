@@ -1,0 +1,90 @@
+{
+  "lesson": {
+    "id": "k4",
+    "title": "人 — Người",
+    "skill": "Kanji",
+    "level": "N5",
+    "topic": "Con người",
+    "japanese": "人",
+    "reading": "じん・にん・ひと",
+    "meaning": "người",
+    "detail": "Đứng một mình đọc là ひと; sau tên nước đọc là じん; khi đếm từ ba người trở lên đọc là にん.",
+    "examples": [
+      {
+        "jp": "私はベトナム人です。",
+        "reading": "わたしはベトナムじんです。",
+        "vi": "Tôi là người Việt Nam."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "k4-meaning",
+      "lessonId": "k4",
+      "position": 1,
+      "prompt": "Chữ Kanji 「人」 trong bài mang nghĩa gì?",
+      "options": [
+        "Ngày, mặt trời",
+        "Ăn, thức ăn",
+        "Người",
+        "Nước"
+      ],
+      "answer": 2,
+      "explanation": "人 nghĩa là “người” và có trong nhiều từ nói về con người.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con người"
+    },
+    {
+      "id": "k4-reading",
+      "lessonId": "k4",
+      "position": 2,
+      "prompt": "「あの人は先生です。」の「人」の読み方はどれですか。",
+      "options": [
+        "ひと",
+        "ひ",
+        "じん",
+        "にん"
+      ],
+      "answer": 0,
+      "explanation": "人 đứng một mình đọc là ひと. あの人 nghĩa là “người kia”.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con người"
+    },
+    {
+      "id": "k4-nationality",
+      "lessonId": "k4",
+      "position": 3,
+      "prompt": "「ベトナム人」の読み方はどれですか。",
+      "options": [
+        "ベトナムにん",
+        "ベトナムひと",
+        "ベトナムしん",
+        "ベトナムじん"
+      ],
+      "answer": 3,
+      "explanation": "Khi đứng sau tên nước để chỉ quốc tịch, 人 đọc là じん.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con người"
+    },
+    {
+      "id": "k4-count",
+      "lessonId": "k4",
+      "position": 4,
+      "prompt": "Từ nào có nghĩa “ba người”?",
+      "options": [
+        "三本",
+        "三人",
+        "三枚",
+        "三冊"
+      ],
+      "answer": 1,
+      "explanation": "三人 đọc là さんにん. 本, 枚 và 冊 dùng để đếm vật dài, vật mỏng và sách.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con người"
+    }
+  ]
+}

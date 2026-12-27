@@ -1,0 +1,90 @@
+{
+  "lesson": {
+    "id": "g3",
+    "title": "〜たいです",
+    "skill": "Ngữ pháp",
+    "level": "N5",
+    "topic": "Mong muốn",
+    "japanese": "日本へ行きたいです。",
+    "reading": "にほんへいきたいです。",
+    "meaning": "Tôi muốn đi Nhật.",
+    "detail": "Bỏ ます ở thể ます rồi thêm たいです để nói việc mình muốn làm.",
+    "examples": [
+      {
+        "jp": "水を飲みたいです。",
+        "reading": "みずをのみたいです。",
+        "vi": "Tôi muốn uống nước."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "g3-meaning",
+      "lessonId": "g3",
+      "position": 1,
+      "prompt": "「水を飲みたいです。」の意味は？",
+      "options": [
+        "Tôi đang uống nước.",
+        "Tôi đã uống nước.",
+        "Xin hãy uống nước.",
+        "Tôi muốn uống nước."
+      ],
+      "answer": 3,
+      "explanation": "飲みます bỏ ます rồi thêm たいです thành 飲みたいです: muốn uống.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Mong muốn"
+    },
+    {
+      "id": "g3-form",
+      "lessonId": "g3",
+      "position": 2,
+      "prompt": "Cách nào tạo đúng mẫu câu 〜たいです trong bài?",
+      "options": [
+        "Thể ます bỏ ます + たいです",
+        "Thể て + たいです",
+        "Thể từ điển + たいです",
+        "Danh từ + たいです"
+      ],
+      "answer": 0,
+      "explanation": "Bỏ ます ở thể ます rồi thêm たいです, ví dụ 行きます → 行きたいです.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Mong muốn"
+    },
+    {
+      "id": "g3-conjugate",
+      "lessonId": "g3",
+      "position": 3,
+      "prompt": "Dạng đúng của 「食べます」 khi nói “muốn ăn” là gì?",
+      "options": [
+        "食べるたいです",
+        "食べてたいです",
+        "食べたいです",
+        "食べますたいです"
+      ],
+      "answer": 2,
+      "explanation": "食べます bỏ ます còn 食べ, thêm たいです thành 食べたいです.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Mong muốn"
+    },
+    {
+      "id": "g3-complete",
+      "lessonId": "g3",
+      "position": 4,
+      "prompt": "Chọn phần để câu 「日本語を（　）。」 có nghĩa “Tôi muốn học tiếng Nhật”.",
+      "options": [
+        "勉強しました",
+        "勉強したいです",
+        "勉強してください",
+        "勉強しません"
+      ],
+      "answer": 1,
+      "explanation": "勉強します bỏ ます rồi thêm たいです thành 勉強したいです.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Mong muốn"
+    }
+  ]
+}

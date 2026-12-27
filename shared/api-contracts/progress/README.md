@@ -9,7 +9,7 @@ An optional `X-Progress-Account` header carries the account that the client expe
 | `POST /api/progress/attempts` | `201` `{"attempt":{…}}` for a new attempt, `200` `{"attempt":{…}}` for an attempt already saved with the same ID and account |
 | `GET /api/progress/attempts` | `200` `{"attempts":[…]}` for the current account's lesson attempts, mixed attempts and skill retries, and mock exams, ordered by submission time and then ID, both descending |
 | `GET /api/progress/attempts?type=mixed` | Same list shape and order, limited to the requested `lesson`, `mixed`, or `mock` type. Mixed results include both original attempts and their skill retries. |
-| `GET /api/progress/attempts?type=lesson&lessonId=k1` | Same list shape and order, limited to `lesson` attempts for the requested supported lesson ID. `?lessonId=k1` is equivalent. |
+| `GET /api/progress/attempts?type=lesson&lessonId=k1` | Same list shape and order, limited to `lesson` attempts for the requested N5 lesson ID. `?lessonId=k1` is equivalent. |
 | `GET /api/progress/attempts/:id` | `200` `{"attempt":{…}}` for an attempt owned by the current account |
 
 The collection query accepts at most one `type` and one `lessonId`. Omit both to list all attempts. When both are present, `type` must be `lesson`. Empty values, unknown parameters or values, repeated parameters, and incompatible combinations return `400 INVALID_REQUEST`.
@@ -19,28 +19,21 @@ The POST body is the JSON attempt itself. The attempt returned by POST, list and
 | Field | Value |
 | --- | --- |
 | `id`, `type`, `level` | UUID, `lesson`, `mixed`, or `mock`, and `N5` |
-| `lessonId`, `lessonTitle` | For `lesson` only. A supported lesson ID and an optional saved display title. |
+| `lessonId`, `lessonTitle` | For `lesson` only. A [lesson ID](../lessons/README.md) and an optional saved display title. |
 | `startedAt`, `submittedAt` | UTC ISO dates with milliseconds in chronological order |
 | `questionIds`, `questions`, `answers` | Matching arrays in attempt order with a question snapshot and one `{ "questionId": "…", "selectedOption": 0 }` for each question. Choices are zero-based indexes or `null` for skipped questions. |
 | `correctCount`, `totalCount` | Integers consistent with the answers and the question snapshot |
 | `missedRetryOf` | UUID of the source attempt for a missed-question retry. Required for mixed skill retries. |
 | `retrySkill` | `kanji`, `vocabulary`, or `grammar`. Required for mixed skill retries. |
-| `passage` | Required for `r1`. The nonempty passage shown when the learner took the quiz. |
-| `listening` | Required for `l1`. Contains `audioPath` for a same-origin audio file under `/audio/` and a nonempty `transcript` ordered as `{ "speaker": "…", "text": "…" }` lines. |
+| `passage` | Required for Đọc hiểu lessons. The nonempty passage shown when the learner took the quiz. |
+| `listening` | Required for Nghe hiểu lessons. Contains `audioPath` for a same-origin audio file under `/audio/` and a nonempty `transcript` ordered as `{ "speaker": "…", "text": "…" }` lines. |
 | `exam`, `completionReason` | Required for `mock`. The saved exam scope and section snapshots, and `manual` or `timeout`. |
 
 ### Lesson attempts
 
-Full lesson attempts must match the ordered question IDs for the lesson. A lesson retry can contain any nonempty subset in that order, including the full set. Each question snapshot carries its lesson ID, `N5` level, skill, topic, prompt, options, correct answer index and explanation. The question contracts show the IDs and their order.
+`lessonId` is a skill prefix and a number, such as `k1` or `r3`. The prefix fixes the skill of every question. An attempt holds 1 to 50 questions with unique IDs starting with `<lessonId>-`. Each question snapshot carries its lesson ID, `N5` level, skill, topic, prompt, options, correct answer index and explanation. A well-formed ID that no lesson uses gives an empty list when filtering.
 
-| Lesson | Skill | Full set |
-| --- | --- | --- |
-| `k1` | Kanji | [4 questions](../learning-k1/questions.json) |
-| `k2` | Kanji | [4 questions](../learning-k2/questions.json) |
-| `v1` | Từ vựng | [4 questions](../learning-v1/questions.json) |
-| `g1` | Ngữ pháp | [4 questions](../learning-g1/questions.json) |
-| `r1` | Đọc hiểu | [3 questions](../learning-r1/questions.json) |
-| `l1` | Nghe hiểu | [3 questions](../listening-l1/questions.json) |
+Progress checks that a snapshot agrees with itself. It does not ask Learning or Listening whether the lesson exists or whether the attempt contains all of its questions.
 
 ### Mixed attempts and skill retries
 

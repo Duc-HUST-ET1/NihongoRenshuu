@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { lessons } from '../src/data.ts';
-import { isApiLessonId, LearningApiError, loadLesson, loadLessonList, loadListeningLessonList, loadN5MixedQuestions, loadQuestions, n5MixedPractice, parseLesson, parseLessonList, parseN5MixedQuestions, parseQuestions, requestLearning } from '../src/learningApi.ts';
+import { readdirSync } from 'node:fs';
+import { sampleLessons } from '../src/data.ts';
+import { isApiLessonId, isCourseLessonId, isListeningLessonId, LearningApiError, loadLesson, loadLessonList, loadListeningLessonList, loadN5MixedQuestions, loadQuestions, n5MixedPractice, parseLesson, parseLessonList, parseN5MixedQuestions, parseQuestions, requestLearning } from '../src/learningApi.ts';
 import { createQuizAttempt, gradeQuiz, quizReview, quizScore } from '../src/quiz.ts';
 
 const fixture = (name, id = 'k1') => JSON.parse(readFileSync(new URL(`../../../shared/api-contracts/${id === 'l1' ? 'listening' : 'learning'}-${id}/${name}.json`, import.meta.url), 'utf8'));
@@ -54,51 +55,62 @@ test('the published lesson and all four ordered questions map directly to existi
   }
 });
 
-test('v1 requires the published metadata, one complete example and the four answers in order', () => {
+test('v1 requires matching metadata, a complete example and consistent questions', () => {
   const lesson = fixture('lesson', 'v1');
-  for (const change of [{ id: 'k1' }, { topic: 'Thiên nhiên' }, { skill: 'Kanji' },
-    { japanese: '日' }, { examples: [] }, { examples: [...lesson.examples, ...lesson.examples] },
+  for (const change of [{ id: 'k1' }, { topic: ' ' }, { skill: 'Kanji' }, { japanese: '' }, { examples: [] },
     { examples: [{ ...lesson.examples[0], vi: '' }] }]) {
     assert.throws(() => parseLesson({ ...lesson, ...change }, 'v1'), isKind('contract'));
   }
   const questions = fixture('questions', 'v1');
-  for (const change of [{ lessonId: 'k1' }, { topic: 'Thiên nhiên' }, { level: 'N4' },
-    { skill: 'Kanji' }, { options: ['Nước', 'Nước'] }, { answer: 1 }]) {
+  for (const change of [{ id: 'k1-reading' }, { lessonId: 'k1' }, { topic: '' }, { level: 'N4' },
+    { skill: 'Kanji' }, { options: ['Nước', 'Nước'] }, { answer: 4 }]) {
     assert.throws(() => parseQuestions([{ ...questions[0], ...change }, ...questions.slice(1)], 'v1'), isKind('contract'));
   }
-  assert.throws(() => parseQuestions(questions.toReversed(), 'v1'), isKind('contract'));
 });
 
-test('g1 requires its metadata, one complete example and four ordered questions with all four options', () => {
+test('g1 requires matching metadata, a complete example and consistent questions', () => {
   const lesson = fixture('lesson', 'g1');
-  for (const change of [{ level: 'N4' }, { topic: 'Đồ ăn' }, { skill: 'Từ vựng' },
-    { japanese: '水' }, { examples: [] }, { examples: [{ ...lesson.examples[0], reading: '' }] }]) {
+  for (const change of [{ level: 'N4' }, { skill: 'Từ vựng' }, { examples: [] }, { examples: [{ ...lesson.examples[0], reading: '' }] }]) {
     assert.throws(() => parseLesson({ ...lesson, ...change }, 'g1'), isKind('contract'));
   }
   const questions = fixture('questions', 'g1');
-  for (const change of [{ lessonId: 'v1' }, { options: questions[1].options.slice(0, 3) },
-    { answer: 3 }, { explanation: '' }]) {
+  for (const change of [{ lessonId: 'v1' }, { options: questions[1].options.slice(0, 1) },
+    { answer: -1 }, { explanation: '' }]) {
     assert.throws(() => parseQuestions([questions[0], { ...questions[1], ...change }, ...questions.slice(2)], 'g1'), isKind('contract'));
   }
-  assert.throws(() => parseQuestions(questions.toReversed(), 'g1'), isKind('contract'));
 });
 
-test('k2 uses the existing lesson content and validates four questions with the reviewed answer key', () => {
-  const lesson = fixture('lesson', 'k2');
-  assert.equal(isApiLessonId('k2'), true);
-  assert.deepEqual(lesson, lessons.find(item => item.id === 'k2'));
-  for (const change of [{ japanese: '日' }, { topic: 'Thiên nhiên' }, { skill: 'Từ vựng' }, { examples: [] }]) {
-    assert.throws(() => parseLesson({ ...lesson, ...change }, 'k2'), isKind('contract'));
+test('lesson IDs name their skill and service without a list of lessons', () => {
+  for (const id of ['k1', 'k2', 'v3', 'g12', 'r1', 'l1', 'l7']) {
+    assert.equal(isApiLessonId(id), true, id);
+    assert.equal(isCourseLessonId(id), true, id);
+    assert.equal(isListeningLessonId(id), id.startsWith('l'), id);
   }
-  const questions = fixture('questions', 'k2');
-  for (const change of [{ lessonId: 'k1' }, { options: questions[0].options.slice(0, 3) }, { answer: 1 }]) {
-    assert.throws(() => parseQuestions([{ ...questions[0], ...change }, ...questions.slice(1)], 'k2'), isKind('contract'));
+  // The N4 samples have the same kind of ID but no service behind them.
+  for (const { id } of sampleLessons) {
+    assert.equal(isApiLessonId(id), false, id);
+    assert.equal(isCourseLessonId(id), false, id);
+    assert.equal(isListeningLessonId(id), false, id);
   }
-  assert.throws(() => parseQuestions(questions.slice(0, 3), 'k2'), isKind('contract'));
-  assert.throws(() => parseQuestions(questions.toReversed(), 'k2'), isKind('contract'));
+  for (const id of [undefined, '', 'k0', 'k', 'n5', 'K1', 'catalog-extra']) assert.equal(isCourseLessonId(id), false, String(id));
+  assert.equal(isApiLessonId('catalog-extra'), true);
+  assert.equal(isApiLessonId(undefined), false);
 });
 
-test('r1 requires a reading passage and validates its three ordered questions', () => {
+test('every service seed is valid for the web and avoids the sample lesson IDs', () => {
+  for (const service of ['learning', 'listening']) {
+    const directory = new URL(`../../../backend/${service}-service/seeds/`, import.meta.url);
+    for (const name of readdirSync(directory)) {
+      const { lesson, questions } = JSON.parse(readFileSync(new URL(name, directory), 'utf8'));
+      assert.equal(isCourseLessonId(lesson.id), true, name);
+      assert.equal(isListeningLessonId(lesson.id), service === 'listening', name);
+      assert.deepEqual(parseLesson(lesson, lesson.id), lesson);
+      assert.deepEqual(parseQuestions(questions, lesson.id), questions);
+    }
+  }
+});
+
+test('r1 requires a reading passage and validates its questions', () => {
   const lesson = fixture('lesson', 'r1');
   const questions = fixture('questions', 'r1');
   const { detail, examples, passage, ...fields } = lesson;
@@ -111,14 +123,14 @@ test('r1 requires a reading passage and validates its three ordered questions', 
   for (const change of [{ passage: undefined }, { passage: '  ' }, { passage: [passage] }, { skill: 'Nghe hiểu' }]) {
     assert.throws(() => parseLesson({ ...lesson, ...change }, 'r1'), isKind('contract'));
   }
-  for (const invalid of [questions.slice(0, 2), [...questions, questions[0]], questions.toReversed(),
-    ...[{ answer: 1 }, { skill: 'Nghe hiểu' }, { options: questions[0].options.slice(0, 3) }, { explanation: '' }]
+  for (const invalid of [[], [...questions, questions[0]],
+    ...[{ answer: 4 }, { skill: 'Nghe hiểu' }, { options: [] }, { explanation: '' }]
       .map(change => [{ ...questions[0], ...change }, ...questions.slice(1)])]) {
     assert.throws(() => parseQuestions(invalid, 'r1'), isKind('contract'));
   }
 });
 
-test('l1 requires a same-origin audio path and transcript and validates three ordered questions', () => {
+test('l1 requires a same-origin audio path and transcript and validates its questions', () => {
   const lesson = fixture('lesson', 'l1');
   const questions = fixture('questions', 'l1');
   assert.equal(isApiLessonId('l1'), true);
@@ -130,8 +142,7 @@ test('l1 requires a same-origin audio path and transcript and validates three or
       .map(audioPath => ({ ...lesson.listening, audioPath }))]) {
     assert.throws(() => parseLesson({ ...lesson, listening }, 'l1'), isKind('contract'));
   }
-  for (const badQuestions of [questions.toReversed(), questions.slice(1),
-    [{ ...questions[0], answer: 1 }, ...questions.slice(1)]]) {
+  for (const badQuestions of [[], [{ ...questions[0], answer: 4 }, ...questions.slice(1)]]) {
     assert.throws(() => parseQuestions(badQuestions, 'l1'), isKind('contract'));
   }
 });
@@ -204,16 +215,16 @@ test('N5 mixed scores and reopens from the attempt snapshot after server content
 test('incomplete lessons, wrong scope and missing/invalid examples are rejected', () => {
   const lesson = fixture('lesson');
   for (const value of [null, [], { data: lesson }, ...['title', 'reading', 'meaning', 'detail', 'topic'].map(field => ({ ...lesson, [field]: ' ' })),
-    { ...lesson, id: 'k2' }, { ...lesson, level: 'N4' }, { ...lesson, skill: 'Từ vựng' }, { ...lesson, japanese: '水' },
-    { ...lesson, examples: [] }, { ...lesson, examples: [lesson.examples[0]] },
+    { ...lesson, id: 'k2' }, { ...lesson, level: 'N4' }, { ...lesson, skill: 'Từ vựng' }, { ...lesson, japanese: '' },
+    { ...lesson, examples: [] },
     { ...lesson, examples: [{ ...lesson.examples[0], reading: null }, lesson.examples[1]] }]) {
     assert.throws(() => parseK1Lesson(value), isKind('contract'));
   }
 });
 
-test('question count, identities/order, scope, content, options and answer indexes are validated before a session', () => {
+test('question identities, scope, content, options and answer indexes are validated before a session', () => {
   const questions = fixture('questions');
-  for (const value of [null, {}, [], questions.slice(0, 3), [...questions, questions[0]], questions.toReversed(),
+  for (const value of [null, {}, [], [...questions, questions[0]],
     ...[{ id: questions[1].id }, { lessonId: 'k2' }, { level: 'N4' }, { skill: 'Từ vựng' }, { topic: '' },
       { prompt: '' }, { explanation: null }, { options: ['one'] }, { options: ['a', 'a'] }, { options: ['a', ''] },
       { options: 'a,b' }, { answer: -1 }, { answer: 4 }, { answer: 0.5 }, { answer: '0' }]

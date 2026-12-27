@@ -16,7 +16,7 @@ npm run db:seed
 npm start
 ```
 
-This service uses `backend/learning-service/data/learning.sqlite` and listens on `http://127.0.0.1:3001` by default. On an existing Sprint 10 database, run `db:migrate` and `start`. The migration removes the old `l1` lesson and its linked questions in place. Use `db:seed` for a fresh database or to reload the sample content. [Learning Service README](backend/learning-service/README.md)
+This service uses `backend/learning-service/data/learning.sqlite` and listens on `http://127.0.0.1:3001` by default. On an existing Sprint 10 database, run `db:migrate` and `start`. The migration removes the old `l1` lesson and its linked questions in place. Use `db:seed` for a fresh database, after pulling new lessons, or to reload the sample content. [Learning Service README](backend/learning-service/README.md)
 
 To start with a temporary database, run `export LEARNING_DB_PATH="$(mktemp -d)/learning.sqlite"` in this terminal before the migration.
 
@@ -29,7 +29,7 @@ npm run db:seed
 npm start
 ```
 
-This service uses `backend/listening-service/data/listening.sqlite` and listens on `http://127.0.0.1:3002` by default. Its seed loads **Ở quán cà phê** (`l1`) and the three listening questions. [Listening Service README](backend/listening-service/README.md)
+This service uses `backend/listening-service/data/listening.sqlite` and listens on `http://127.0.0.1:3002` by default. Its seed loads every lesson in `seeds/`, currently **Ở quán cà phê** (`l1`). [Listening Service README](backend/listening-service/README.md)
 
 To start with a temporary database, run `export LISTENING_DB_PATH="$(mktemp -d)/listening.sqlite"` in this terminal before the migration.
 
@@ -55,6 +55,8 @@ Progress uses `backend/progress-service/data/progress.sqlite` and listens on `ht
 
 To upgrade a Sprint 15 installation, stop Progress, keep `PROGRESS_DB_PATH` pointed at the existing file if you set it, and run `npm run db:migrate` before restarting. Migration `004` keeps the existing accounts, attempt IDs, submission times, and snapshots, including saved `r1` and `l1` material and mixed skill retry links.
 
+Migration `005` lets Progress store results for any N5 lesson ID and keeps every existing row. After updating to Sprint 19, run `db:migrate` in Progress and `db:seed` in Learning. Without the migration, results for the added lessons cannot be saved.
+
 ### 5. Start the API Gateway
 
 ```sh
@@ -78,7 +80,7 @@ Open `/auth` to register or sign in. Reload to check the session, then sign out 
 
 For a two-profile check, sign in and open **Thi thử JLPT → Toàn đề mẫu**. Choose **A, C, skip, D, A, skip, C, C, A** in the nine questions and confirm **Nộp bài**. Open the same web URL in another browser profile, sign in with the same account, and open the result from **Tiến độ → Kết quả trên tài khoản**. The example scores **4/9** overall, with **2/4**, **1/3**, and **1/2** in the three sections. **Làm lại** starts the same saved scope with blank choices and a fresh timer. A single section also syncs after manual submission or automatic submission at the deadline.
 
-Account history also includes the six N5 lesson quizzes and **Luyện tổng hợp N5** with skill retries grouped below their original attempt. Guest results and existing device history stay on the device.
+Account history also includes quizzes for every N5 lesson and **Luyện tổng hợp N5** with skill retries grouped below their original attempt. Guest results and existing device history stay on the device.
 
 In **Tiến độ → Kết quả trên tài khoản**, use **Loại lượt** to show all results, lesson practice, N5 mixed practice, or mock exams. For lesson practice, use **Bài N5** to select a lesson. For example, `/progress?type=lesson&lessonId=k1` keeps that selection on reload and when returning from a review. The matching Gateway request is `GET /api/progress/attempts?type=lesson&lessonId=k1`. [Gateway quick check](backend/progress-service/README.md#quick-check-through-gateway)
 
@@ -115,7 +117,7 @@ The frontend is separated from the backend. The backend contains an API Gateway 
 Each service is intended to build, test, and deploy independently. Services must not access another service's database directly. The frontend uses API contracts and does not import backend internals.
 
 ## Current development phase
-The web frontend is a React, TypeScript, and Vite prototype. Learning serves `k1`, `k2`, `v1`, `g1`, `r1` and the six-question N5 mixed practice set. Listening serves `l1`. Auth manages accounts and sessions. Progress stores signed-in results for those six lessons, N5 mixed practice and its skill retries, and the full or section-based N5 sample exam. Each service uses Node.js 24, `node:http` and its own SQLite database. The HTTP Gateway routes requests to all four services. The browser grades attempts and uses saved snapshots for review and retry, including for guests. [Local proxy settings](frontend/web/README.md#learning-api-for-k1)
+The web frontend is a React, TypeScript, and Vite prototype. Learning serves the N5 Kanji, vocabulary, grammar and reading lessons and the six-question N5 mixed practice set. Listening serves the listening lessons. Each lesson is one seed file, and [adding a lesson](shared/api-contracts/lessons/README.md) needs no code change. Auth manages accounts and sessions. Progress stores signed-in results for those lessons, N5 mixed practice and its skill retries, and the full or section-based N5 sample exam. Each service uses Node.js 24, `node:http` and its own SQLite database. The HTTP Gateway routes requests to all four services. The browser grades attempts and uses saved snapshots for review and retry, including for guests. [Local proxy settings](frontend/web/README.md#learning-api-for-k1)
 
 Other backend services and infrastructure remain at the skeleton stage. No deployment/container stack or executable CI/CD workflow is selected here.
 

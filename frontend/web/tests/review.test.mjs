@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { lessons } from '../src/data.ts';
+import { readFileSync } from 'node:fs';
+import { sampleLessons } from '../src/data.ts';
 import { removeFromReview, reviewCards, reviewSessionPath, reviewSessionPool, sortReviewItems } from '../src/review.ts';
 
 const saved = ['v1', 'k1', 'r1'];
+const contract = id => JSON.parse(readFileSync(new URL(`../../../shared/api-contracts/learning-${id}/lesson.json`, import.meta.url), 'utf8'));
+const lessons = [...['k1', 'k2', 'v1', 'r1'].map(contract), ...sampleLessons];
 const items = lessons.filter(lesson => saved.includes(lesson.id));
 const ids = list => list.map(lesson => lesson.id);
 

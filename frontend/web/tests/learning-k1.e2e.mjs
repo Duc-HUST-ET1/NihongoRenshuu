@@ -1,7 +1,7 @@
 // Requires the Learning and Listening APIs, Vite dev/preview, and a headless Chrome/Brave CDP port.
 // Run: node tests/learning-k1.e2e.mjs. Set LEGACY_LISTENING_RESULT_PATH to use a captured Sprint 10 result.
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 
 const base = process.env.WEB_TEST_URL || 'http://127.0.0.1:5176';
 const cdp = process.env.BROWSER_CDP_URL || 'http://127.0.0.1:9230';
@@ -81,9 +81,9 @@ class Connection {
           status: rule.status, headers: {'Content-Type': rule.contentType || 'application/json'}
         });
         const response = await original(input, rule.ignoreAbort ? {...init, signal: undefined} : init);
-        if (!rule.patch && !rule.truncate && !rule.append) return response;
+        if (!rule.patch && !rule.empty && !rule.append) return response;
         let body = await response.json();
-        if (rule.truncate) body = body.slice(0, 3);
+        if (rule.empty) body = [];
         if (rule.patch) Object.assign(rule.patchId ? body.find(item => item.id === rule.patchId)
           : Array.isArray(body) ? body[0] : body, rule.patch);
         if (rule.append) body.push(rule.append);
@@ -245,9 +245,9 @@ try {
     ['proxy 404 is HTTP error', { lesson: { status: 404, raw: '<html>Not found</html>', contentType: 'text/html' } }, /HTTP 404/],
     ['invalid JSON', { lesson: { status: 200, raw: '{broken' } }, /không hợp lệ/],
     ['missing lesson field', { lesson: { patch: { reading: '' } } }, /không hợp lệ/],
-    ['only three questions', { questions: { truncate: true } }, /đúng bốn câu/],
+    ['no questions', { questions: { empty: true } }, /chưa có câu luyện/],
     ['invalid answer index', { questions: { patch: { answer: 99 } } }, /không hợp lệ/],
-    ['metadata mismatch', { questions: { patch: { topic: 'Khác' } } }, /không khớp/],
+    ['metadata mismatch', { questions: { patch: { skill: 'Từ vựng' } } }, /không hợp lệ/],
   ]) {
     await page.go('/quiz?lessonId=k1', rules);
     await alert();
@@ -451,7 +451,7 @@ try {
       code: 'LESSON_NOT_FOUND', message: 'Không tìm thấy bài học.', lessonId: 'k1',
     } } } }, /HTTP 404/],
     ['v1 invalid example', { lesson: { patch: { examples: [] } } }, /không hợp lệ/],
-    ['v1 wrong answer key', { questions: { patch: { answer: 1 } } }, /không hợp lệ/],
+    ['v1 answer outside the options', { questions: { patch: { answer: 4 } } }, /không hợp lệ/],
     ['v1 questions from another lesson', { questions: { patch: { lessonId: 'k1' } } }, /không hợp lệ/],
   ]) {
     await page.go('/quiz?lessonId=v1', rules);
@@ -464,10 +464,17 @@ try {
 
   const readingFixture = async name => JSON.parse(await readFile(new URL(`../../../shared/api-contracts/learning-r1/${name}.json`, import.meta.url), 'utf8'));
   const readingLesson = await readingFixture('lesson');
+  // The catalog is whatever the services were seeded with, plus the four N4 samples.
+  const seededLessons = [];
+  for (const service of ['learning', 'listening']) {
+    const seeds = new URL(`../../../backend/${service}-service/seeds/`, import.meta.url);
+    for (const name of await readdir(seeds)) seededLessons.push(JSON.parse(await readFile(new URL(name, seeds), 'utf8')).lesson);
+  }
+  seededLessons.sort((a, b) => 'kvglr'.indexOf(a.id[0]) - 'kvglr'.indexOf(b.id[0]) || Number(a.id.slice(1)) - Number(b.id.slice(1)));
+  const n5PracticeTitles = seededLessons.map(lesson => lesson.title);
   const practiceByTitle = {
-    '日 — Mặt trời, ngày': true, '食 — Ăn': true, '新 — Mới': false,
-    '水（みず）': true, '約束（やくそく）': true, '〜てください': true, '〜たことがある': true,
-    'Ở quán cà phê': true, 'Hẹn gặp cuối tuần': false, [readingLesson.title]: true,
+    ...Object.fromEntries(n5PracticeTitles.map(title => [title, true])),
+    '新 — Mới': false, '約束（やくそく）': true, '〜たことがある': true, 'Hẹn gặp cuối tuần': false,
   };
   const catalogSize = Object.keys(practiceByTitle).length;
   const allLessonsUrl = '/library?level=' + encodeURIComponent('Tất cả');
@@ -577,7 +584,7 @@ try {
   assert.deepEqual(await calls(), { ...grammarFailed, questions: grammarFailed.questions + 1 });
   passed('g1 questions show an error and retry only the failed endpoint before starting');
 
-  await page.go('/quiz?lessonId=g1', { questions: { patch: { answer: 1 } } });
+  await page.go('/quiz?lessonId=g1', { questions: { patch: { answer: 4 } } });
   await alert();
   assert.match(await observe(`document.querySelector('[role=alert]').textContent`), /không hợp lệ/);
   assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
@@ -679,7 +686,9 @@ try {
   assert.deepEqual(await visibleReview(), grammarQuestions.map(question => question.prompt));
   passed('g1 missed retry opens two blank ordered questions and saves separate 2/2 and 2/4 rows that reopen after reload');
 
-  const learningOffline = { lesson: { network: true }, questions: { network: true }, list: { network: true } };
+  // Every page loads the lesson lists, so saved results have to work while both of them fail.
+  const learningOffline = { lesson: { network: true }, questions: { network: true },
+    list: { network: true }, listeningList: { network: true } };
   await page.go('/quiz?lessonId=g1', learningOffline);
   await alert();
   assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
@@ -689,7 +698,6 @@ try {
   await page.click(missedAction);
   await readyQuiz();
   assert.deepEqual(await calls(), {});
-  assert.equal(await observe('window.__learningTest.listCalls.length'), 0);
   assert.equal(await questionPrompt(), missedQuestions[0].prompt);
   assert.equal(await checkedChoices(), 0);
   passed('g1 missed retry opens from Progress while Learning API requests fail and frontend stays online');
@@ -880,7 +888,6 @@ try {
   assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 4);
   passed('direct /quiz?lessonId=k2 waits for the real API and retries only the failed questions request');
 
-  const n5PracticeTitles = ['日 — Mặt trời, ngày', '食 — Ăn', '水（みず）', '〜てください', 'Ở quán cà phê', readingLesson.title];
   await page.go('/library');
   await readyCatalog();
   await selectLibraryFilter('level', 'N5');
@@ -1134,8 +1141,6 @@ try {
     assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-explanation')].map(item=>item.textContent)`),
       result.questions.map(question => `Giải thích: ${question.explanation}`));
     assert.deepEqual(await calls(), {});
-    assert.equal(await observe('window.__learningTest.listCalls.length'), 0);
-    assert.equal(await observe('window.__learningTest.listeningListCalls.length'), 0);
   };
   await page.go(mixedPath, mixedOffline);
   await alert();
@@ -1165,7 +1170,6 @@ try {
   await checkAttemptTitle('Từ vựng');
   await checkBlankQuestion(vocabularyQuestion, 0, 1);
   assert.deepEqual(await calls(), {});
-  assert.equal(await observe('window.__learningTest.listCalls.length'), 0);
   passed('during an API network failure Progress reopens the original and starts only the blank v1-request with zero Learning API calls');
 
   await submitQuestions([vocabularyQuestion], [vocabularyQuestion.answer]);
@@ -1278,7 +1282,6 @@ try {
     await checkBlankQuestion(question, index, mixedQuestions.length);
   }
   assert.deepEqual(await calls(), {});
-  assert.equal(await observe('window.__learningTest.listCalls.length'), 0);
   assert.equal(await historyCount(), beforeMixed + 4);
   passed('Làm lại opens the same six blank snapshot questions with a new attempt and zero API requests');
 
@@ -1420,8 +1423,9 @@ try {
   await selectLibraryFilter('level', 'N5');
   await selectLibraryFilter('skill', 'Đọc hiểu');
   await togglePractice(true);
+  const readingTitles = seededLessons.filter(lesson => lesson.skill === readingLesson.skill).map(lesson => lesson.title);
   const readingLibraryUrl = await observe('location.pathname+location.search');
-  assert.deepEqual(await libraryTitles(), [readingLesson.title]);
+  assert.deepEqual(await libraryTitles(), readingTitles);
   assert.equal(await observe(`document.querySelector('.lesson-practice-label').textContent`), 'Có bài luyện');
   assert.deepEqual(await observe(`fetch('/api/lessons?level=N5').then(response=>response.json()).then(rows=>rows
     .filter(row=>row.id==='r1').map(({id,skill,questionCount})=>({id,skill,questionCount})))`),
@@ -1433,7 +1437,7 @@ try {
   await page.click('.back-link');
   await readyCatalog();
   assert.equal(await observe('location.pathname+location.search'), readingLibraryUrl);
-  assert.deepEqual(await libraryTitles(), [readingLesson.title]);
+  assert.deepEqual(await libraryTitles(), readingTitles);
   await openLesson(readingLesson.title);
   await page.wait(`!!document.querySelector('.practice-callout button')`);
   await page.click('.practice-callout button');
@@ -1526,7 +1530,6 @@ try {
       if (index < result.questions.length - 1) await page.click('.quiz-step-controls .primary');
     }
     assert.deepEqual(await calls(), {});
-    assert.equal(await observe('window.__learningTest.listCalls.length'), 0);
     await page.go('/progress', learningOffline);
   }
   assert.equal(await historyCount(), beforeReading + 2);
@@ -1800,7 +1803,6 @@ try {
       if (index < result.questions.length - 1) await page.click('.quiz-step-controls .primary');
     }
     assert.deepEqual(await calls(), {});
-    assert.equal(await observe('window.__learningTest.listCalls.length'), 0);
     await page.go('/progress', savedListeningOffline);
   }
   await page.click(historyDetailsLink(legacyListeningResult.id));

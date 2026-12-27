@@ -1,0 +1,90 @@
+{
+  "lesson": {
+    "id": "v4",
+    "title": "電車（でんしゃ）",
+    "skill": "Từ vựng",
+    "level": "N5",
+    "topic": "Giao thông",
+    "japanese": "電車",
+    "reading": "でんしゃ",
+    "meaning": "tàu điện",
+    "detail": "Danh từ chỉ tàu điện. Phương tiện đi lại dùng với trợ từ で: 電車で行きます.",
+    "examples": [
+      {
+        "jp": "電車で会社へ行きます。",
+        "reading": "でんしゃでかいしゃへいきます。",
+        "vi": "Tôi đi làm bằng tàu điện."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "v4-reading",
+      "lessonId": "v4",
+      "position": 1,
+      "prompt": "「電車」の読み方はどれですか。",
+      "options": [
+        "じてんしゃ",
+        "でんしゃ",
+        "でんわ",
+        "くるま"
+      ],
+      "answer": 1,
+      "explanation": "電車 đọc là でんしゃ. じてんしゃ là xe đạp, でんわ là điện thoại.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Giao thông"
+    },
+    {
+      "id": "v4-meaning",
+      "lessonId": "v4",
+      "position": 2,
+      "prompt": "「電車」 có nghĩa là gì?",
+      "options": [
+        "Xe đạp",
+        "Ô tô",
+        "Máy bay",
+        "Tàu điện"
+      ],
+      "answer": 3,
+      "explanation": "電車 nghĩa là tàu điện.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Giao thông"
+    },
+    {
+      "id": "v4-particle",
+      "lessonId": "v4",
+      "position": 3,
+      "prompt": "Chọn trợ từ để câu 「電車（　）会社へ行きます。」 có nghĩa “Tôi đi làm bằng tàu điện”.",
+      "options": [
+        "で",
+        "に",
+        "を",
+        "が"
+      ],
+      "answer": 0,
+      "explanation": "で chỉ phương tiện dùng để di chuyển.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Giao thông"
+    },
+    {
+      "id": "v4-ride",
+      "lessonId": "v4",
+      "position": 4,
+      "prompt": "「駅で電車に乗ります。」 có nghĩa là gì?",
+      "options": [
+        "Tôi xuống tàu điện ở nhà ga.",
+        "Tôi đi bộ đến nhà ga.",
+        "Tôi lên tàu điện ở nhà ga.",
+        "Tôi đợi bạn ở nhà ga."
+      ],
+      "answer": 2,
+      "explanation": "電車に乗ります nghĩa là lên tàu điện; 駅で là ở nhà ga.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Giao thông"
+    }
+  ]
+}

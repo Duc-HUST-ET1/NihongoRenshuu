@@ -1,6 +1,6 @@
 # Kotoba React Prototype
 
-This frontend is a React, TypeScript, and Vite prototype. Learning supplies `k1`, `k2`, `v1`, `g1`, `r1`, and N5 mixed practice. Listening supplies `l1`. The browser grades attempts, and Progress stores signed-in results for the six lessons, mixed practice and its skill retries, and the N5 sample exam. Preferences, review items, lesson completion, device history and the log of submitted quizzes use `localStorage`.
+This frontend is a React, TypeScript, and Vite prototype. Learning supplies the N5 Kanji, vocabulary, grammar and reading lessons and N5 mixed practice. Listening supplies the listening lessons. The browser grades attempts, and Progress stores signed-in results for those lessons, mixed practice and its skill retries, and the N5 sample exam. Preferences, review items, lesson completion, device history and the log of submitted quizzes use `localStorage`.
 
 ## Run locally
 
@@ -35,12 +35,12 @@ The client validates each direct JSON body, including the lesson metadata, examp
 
 New attempts snapshot the fetched question list when the quiz starts. Saved reviews and **Làm lại** use that snapshot. Account results load their snapshots from Progress, and device results read them from the browser. Library filters and the lesson return destination remain in the existing navigation state.
 
-The Library independently loads [Learning summaries](../../shared/api-contracts/learning-list/README.md) and the [Listening catalog](../../shared/api-contracts/listening-l1/README.md). It merges both responses with remaining local lessons by ID and uses the Listening row for `l1`. **Có bài luyện** uses `practice=1` in the URL and requires at least one question. When one catalog fails, the other catalog and the available local lessons remain visible. **Thử lại** reloads the failed catalog with the active filters intact.
+One catalog (`src/lessonCatalog.tsx`) loads [Learning summaries](../../shared/api-contracts/learning-list/README.md) and the [Listening catalog](../../shared/api-contracts/listening-l1/README.md) and feeds the dashboard, Library, reviews and progress filter. The bundle only holds the N4 samples, so [a new N5 lesson](../../shared/api-contracts/lessons/README.md) needs no change here. Custom quizzes still draw on the local question bank in `src/data.ts` and do not include added lessons. **Có bài luyện** uses `practice=1` in the URL and requires at least one question. When one catalog fails, the other catalog and the available local lessons remain visible. **Thử lại** reloads the failed catalog with the active filters intact.
 
 ## Prototype coverage
 
 - `/auth` uses the same-origin Auth API for registration, sign-in, session lookup and sign-out. Onboarding and lesson and quiz history remain available to guests. [Auth contract](../../shared/api-contracts/auth/README.md)
-- Signed-in lesson attempts for `k1`, `k2`, `v1`, `g1`, `r1`, and `l1` save their snapshots through `/api/progress`. Open them in **Tiến độ → Kết quả trên tài khoản** from any profile signed in to the same account. The review keeps the `r1` passage and the `l1` transcript and audio path. If saving fails, **Thử lại** resends the same attempt ID and snapshot. [Progress contract](../../shared/api-contracts/progress/README.md)
+- Signed-in attempts for every N5 lesson save their snapshots through `/api/progress`. Open them in **Tiến độ → Kết quả trên tài khoản** from any profile signed in to the same account. The review keeps a reading passage or a listening transcript and audio path. If saving fails, **Thử lại** resends the same attempt ID and snapshot. [Progress contract](../../shared/api-contracts/progress/README.md)
 - Responsive dashboard, content library, and N5/N4 sample content across Kanji, vocabulary, grammar, and listening.
 - Lesson details with interactive ruby furigana, review list, flashcards, and quiz review.
 - **Ôn tập** lists saved lessons with the newest first. **Ôn các mục đã chọn** opens `/review/session?ids=...` with only those items; without `ids` a session covers the whole list. Each session covers one skill. **Trắc nghiệm** asks every question of the chosen lessons, from Learning or Listening for API lessons, with the reading passage or audio. Lessons without questions are named and skipped. Review answers are not saved.
@@ -55,7 +55,7 @@ Guest submissions and quizzes outside the account sync scope are saved in `quizR
 
 Device results open at `/quiz/results/:resultId` and account results at `/progress/attempts/:resultId`, including after a page reload. Review filters separate incorrect answers from skipped questions. New snapshots preserve the original content. Older structured results can use question IDs when the available data verifies their score. Incomplete records show a summary. Results, quiz history, and Progress share the same percentage calculation (`Math.round(correct / total * 100)`). Missing or zero totals display the known correct count without a percentage.
 
-Account history in **Tiến độ** uses server-side filters for lesson practice, mixed practice, and mock exams. **Luyện theo bài** also offers the six N5 lessons. The selections travel in the URL, such as `/progress?type=lesson&lessonId=k1`, and carry through review links so **Về Tiến độ** restores them. **Luyện tổng hợp N5** keeps skill retries beneath their original result. Choose **Tất cả** for the combined account history. [Progress query examples](../../backend/progress-service/README.md#quick-check-through-gateway)
+Account history in **Tiến độ** uses server-side filters for lesson practice, mixed practice, and mock exams. **Luyện theo bài** also offers every N5 lesson. The selections travel in the URL, such as `/progress?type=lesson&lessonId=k1`, and carry through review links so **Về Tiến độ** restores them. **Luyện tổng hợp N5** keeps skill retries beneath their original result. Choose **Tất cả** for the combined account history. [Progress query examples](../../backend/progress-service/README.md#quick-check-through-gateway)
 
 Mock-exam results carry an `exam` snapshot with the scope, ordered sections and question IDs, and duration. A signed-in draft is bound to the account that started it. Guest and older device drafts resume in the same tab and save to device history. The manual submit button and deadline share one save. If saving fails, **Thử lại** sends the same ID, choices, submission time, and completion reason. In another browser profile, sign in with the same account and open **Tiến độ → Kết quả trên tài khoản** to see the total, scores by section and answer review. **Làm lại** uses the saved scope and questions with blank choices, a new ID, and a fresh timer. [Two-profile quick check](../../README.md#6-start-the-web-frontend)
 
@@ -82,9 +82,10 @@ node tests/learning-k1.e2e.mjs
 WEB_TEST_URL=http://127.0.0.1:5176 node tests/auth.e2e.mjs
 WEB_TEST_URL=http://127.0.0.1:5176 node tests/progress.e2e.mjs
 node --experimental-strip-types tests/review.e2e.mjs
+node --experimental-strip-types tests/lesson-catalog.e2e.mjs
 ```
 
-CI runs the frontend unit tests, the build and every backend service's tests on pull requests and on pushes to `master`. The browser suites are not part of CI yet. `review.e2e.mjs` covers the review list, review sessions, the daily goal and settings; it registers an account, so use temporary Auth and Progress databases.
+CI runs the frontend unit tests, the build and every backend service's tests on pull requests and on pushes to `master`. The browser suites are not part of CI yet. `review.e2e.mjs` covers the review list, review sessions, the daily goal and settings; `lesson-catalog.e2e.mjs` takes every seeded lesson through a quiz and the account history. Both register an account, so use temporary Auth and Progress databases.
 
 Use your Chrome/Chromium/Brave executable in the second command. `WEB_TEST_URL` and `BROWSER_CDP_URL` override the test defaults (`http://127.0.0.1:5176`, `http://127.0.0.1:9230`). Successful requests travel through Vite and the Gateway to the real APIs. Explicit fetch fault injection covers slow responses, errors, invalid payloads, and transports resolving after navigation. The suite checks quiz flows, audio playback, local results/history/retry, duplicate submit, library filters, independent request retry, and mobile loading/error layout. It blocks external Google Fonts requests to keep navigation checks independent of that service (screenshots use fallback fonts). Screenshots are written under `/tmp/learning-k1-*.png`.
 

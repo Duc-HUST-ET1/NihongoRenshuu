@@ -26,6 +26,7 @@
     {
       "id": "k1-meaning",
       "lessonId": "k1",
+      "position": 1,
       "prompt": "Chữ Kanji「日」có nghĩa nào sau đây?",
       "options": [
         "Ngày, mặt trời",
@@ -42,6 +43,7 @@
     {
       "id": "k1-reading",
       "lessonId": "k1",
+      "position": 2,
       "prompt": "Chọn cặp cách đọc của「日」đã học trong bài.",
       "options": [
         "みず・すい",
@@ -58,6 +60,7 @@
     {
       "id": "k1-sunday",
       "lessonId": "k1",
+      "position": 3,
       "prompt": "「日曜日に休みます。」có nghĩa là gì?",
       "options": [
         "Tôi học tiếng Nhật.",
@@ -74,6 +77,7 @@
     {
       "id": "k1-example",
       "lessonId": "k1",
+      "position": 4,
       "prompt": "Chọn câu có nghĩa “Tôi học tiếng Nhật.” trong ví dụ của bài.",
       "options": [
         "日曜日に休みます。",

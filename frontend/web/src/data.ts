@@ -3,17 +3,13 @@ import type { ListeningMaterial } from './listening';
 export const lessonSkills = ['Kanji', 'Từ vựng', 'Ngữ pháp', 'Nghe hiểu', 'Đọc hiểu'] as const;
 export type Skill = typeof lessonSkills[number];
 export type Lesson = { id:string; title:string; skill:Skill; level:'N5'|'N4'; topic:string; japanese:string; reading:string; meaning:string; detail:string; examples:{jp:string; reading:string; vi:string}[]; passage?:string; listening?:ListeningMaterial };
-export const lessons:Lesson[] = [
- {id:'k1',title:'日 — Mặt trời, ngày',skill:'Kanji',level:'N5',topic:'Thiên nhiên',japanese:'日',reading:'にち・ひ',meaning:'ngày, mặt trời',detail:'Bộ 日 thường xuất hiện trong từ chỉ thời gian và mặt trời.',examples:[{jp:'日本語を勉強します。',reading:'にほんごをべんきょうします。',vi:'Tôi học tiếng Nhật.'},{jp:'日曜日に休みます。',reading:'にちようびにやすみます。',vi:'Tôi nghỉ vào Chủ nhật.'}]},
- {id:'k2',title:'食 — Ăn',skill:'Kanji',level:'N5',topic:'Đời sống',japanese:'食',reading:'しょく・た',meaning:'ăn, thức ăn',detail:'Động từ 食べる là một trong những động từ cơ bản nhất.',examples:[{jp:'朝ご飯を食べます。',reading:'あさごはんをたべます。',vi:'Tôi ăn sáng.'}]},
+// N4 lessons that no service offers yet. N5 lessons come from Learning and Listening.
+// Their IDs are taken: do not reuse k3, v2, g2 or l2 for an N5 lesson.
+export const sampleLessons:Lesson[] = [
  {id:'k3',title:'新 — Mới',skill:'Kanji',level:'N4',topic:'Đời sống',japanese:'新',reading:'しん・あたら',meaning:'mới',detail:'Dùng để miêu tả điều mới hoặc vừa được tạo ra.',examples:[{jp:'新しい本を買いました。',reading:'あたらしいほんをかいました。',vi:'Tôi đã mua sách mới.'}]},
- {id:'v1',title:'水（みず）',skill:'Từ vựng',level:'N5',topic:'Đồ ăn',japanese:'水',reading:'みず',meaning:'nước',detail:'Danh từ chỉ nước, thường dùng khi gọi đồ uống.',examples:[{jp:'水を一杯ください。',reading:'みずをいっぱいください。',vi:'Cho tôi một cốc nước.'}]},
  {id:'v2',title:'約束（やくそく）',skill:'Từ vựng',level:'N4',topic:'Giao tiếp',japanese:'約束',reading:'やくそく',meaning:'lời hứa, cuộc hẹn',detail:'約束をする nghĩa là hẹn hoặc hứa với ai đó.',examples:[{jp:'友達と約束があります。',reading:'ともだちとやくそくがあります。',vi:'Tôi có hẹn với bạn.'}]},
- {id:'g1',title:'〜てください',skill:'Ngữ pháp',level:'N5',topic:'Yêu cầu',japanese:'ここに名前を書いてください。',reading:'ここになまえをかいてください。',meaning:'Xin hãy viết tên vào đây.',detail:'Dùng thể て + ください để yêu cầu hoặc nhờ ai làm việc gì một cách lịch sự.',examples:[{jp:'ゆっくり話してください。',reading:'ゆっくりはなしてください。',vi:'Xin hãy nói chậm.'}]},
  {id:'g2',title:'〜たことがある',skill:'Ngữ pháp',level:'N4',topic:'Trải nghiệm',japanese:'日本へ行ったことがあります。',reading:'にほんへいったことがあります。',meaning:'Tôi đã từng đến Nhật.',detail:'Vた + ことがあります diễn tả trải nghiệm đã từng có trong quá khứ.',examples:[{jp:'すしを食べたことがあります。',reading:'すしをたべたことがあります。',vi:'Tôi đã từng ăn sushi.'}]},
- {id:'l1',title:'Ở quán cà phê',skill:'Nghe hiểu',level:'N5',topic:'Đời sống',japanese:'コーヒーを一つお願いします。',reading:'こーひーをひとつおねがいします。',meaning:'Cho tôi một cà phê.',detail:'Nghe hội thoại gọi món để nhận biết món gọi, nơi uống và số tiền phải trả.',examples:[]},
  {id:'l2',title:'Hẹn gặp cuối tuần',skill:'Nghe hiểu',level:'N4',topic:'Giao tiếp',japanese:'土曜日に映画を見ませんか。',reading:'どようびにえいがをみませんか。',meaning:'Thứ Bảy đi xem phim nhé?',detail:'Nghe lời mời và xác định thời gian, địa điểm.',examples:[{jp:'土曜日に映画を見ませんか。',reading:'どようびにえいがをみませんか。',vi:'Thứ Bảy đi xem phim nhé?'}]},
- {id:'r1',title:'Thông báo thư viện',skill:'Đọc hiểu',level:'N5',topic:'Thông báo',japanese:'図書館のお知らせ',reading:'としょかんのおしらせ',meaning:'Thông báo của thư viện',detail:'Đọc thông báo để xác định ngày nghỉ, giờ mở cửa và giờ đóng cửa.',examples:[]}
 ];
 export type Question = { id:string; lessonId?:string; prompt:string; options:string[]; answer:number; explanation:string; level:'N5'|'N4'; skill:Skill; topic:string };
 export const questions:Question[] = [

@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { lessons, questions } from '../src/data.ts';
+import { questions, sampleLessons } from '../src/data.ts';
+import { isCourseLessonId } from '../src/learningApi.ts';
 import { answerState, createQuizAttempt, gradeQuiz, groupQuizHistory, missedQuizQuestions, mixedSkillScores, n5MixedQuizTitle, parseMixedSkillId, quizPercentage, quizReview, quizScore } from '../src/quiz.ts';
 
 const mixedQuestions = JSON.parse(readFileSync(new URL('../../../shared/api-contracts/practice-n5-mixed/questions.json', import.meta.url), 'utf8'));
 const mixedScope = { type: 'mixed', level: 'N5' };
+
+const contractLesson = id => JSON.parse(readFileSync(
+  new URL(`../../../shared/api-contracts/${id === 'l1' ? 'listening' : 'learning'}-${id}/lesson.json`, import.meta.url), 'utf8'));
 
 test('question IDs, lesson links, options and answer indices are valid', () => {
   assert.equal(new Set(questions.map(question => question.id)).size, questions.length);
@@ -15,8 +19,9 @@ test('question IDs, lesson links, options and answer indices are valid', () => {
     assert.ok(Number.isInteger(question.answer) && question.answer >= 0 && question.answer < 4, question.id);
     assert.ok(question.explanation.trim(), question.id);
     if (question.lessonId) {
-      const lesson = lessons.find(item => item.id === question.lessonId);
-      assert.ok(lesson, question.id);
+      const lesson = question.level === 'N4' ? sampleLessons.find(item => item.id === question.lessonId)
+        : contractLesson(question.lessonId);
+      assert.equal(isCourseLessonId(question.lessonId), question.level === 'N5', question.id);
       assert.equal(question.level, lesson.level, question.id);
       assert.equal(question.skill, lesson.skill, question.id);
     }

@@ -1,6 +1,6 @@
 # Listening Service
 
-Listening Service serves the N5 listening catalog, lesson content, and ordered practice questions for **Ở quán cà phê (`l1`)**. It uses Node.js 24, `node:http`, and `node:sqlite`.
+Listening Service serves the N5 listening catalog, lesson content, and ordered practice questions. Each file in `seeds/` is one lesson, currently **Ở quán cà phê (`l1`)**. [Adding a lesson](../../shared/api-contracts/lessons/README.md) It uses Node.js 24, `node:http`, and `node:sqlite`.
 
 ## Run locally
 
@@ -25,7 +25,7 @@ The service defaults to `127.0.0.1:3002`. `HOST` and `PORT` configure the addres
 The browser loads `/audio/n5/l1-cafe.wav` from Vite's public assets on the same origin. [Listening API contract](../../shared/api-contracts/listening-l1/README.md)
 
 ## Data ownership
-The versioned migration creates the listening schema. The seed upserts the `l1` lesson and its three question IDs in one transaction. A second seed run retains one lesson and three questions. [Migration](migrations/001_listening_content.sql) · [Seed](seeds/l1.json)
+The versioned migration creates the listening schema. Seeding upserts each lesson and replaces its questions in one transaction, so running it again adds no duplicates. [Migration](migrations/001_listening_content.sql) · [Seed](seeds/l1.json)
 
 ## Tests
 

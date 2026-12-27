@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { lessons, questionsForLesson } from './data';
+import { questionsForLesson } from './data';
 import { Heading } from './Heading';
-import { isApiLessonId, loadLesson, loadQuestions } from './learningApi';
+import { isApiLessonId, loadQuestions } from './learningApi';
+import { loadFullLesson } from './lessonCatalog';
 import { LearningResourceStatus, useLearningResource } from './LearningResource';
 import { ListeningPlayer } from './ListeningPlayer';
 import { ListeningTranscript } from './ListeningTranscript';
@@ -12,10 +13,8 @@ import { reviewCards, type ReviewSource } from './review';
 // Lessons served by an API take their questions from it, like their own quiz does.
 async function loadReview(lessonIds: string, signal: AbortSignal) {
   const sources = await Promise.all(lessonIds.split(',').map(async (id): Promise<ReviewSource> => {
-    if (!isApiLessonId(id)) {
-      return { lesson: lessons.find(lesson => lesson.id === id)!, questions: questionsForLesson(id) };
-    }
-    const [lesson, questions] = await Promise.all([loadLesson(id, signal), loadQuestions(id, signal)]);
+    const [lesson, questions] = await Promise.all([loadFullLesson(id, signal),
+      isApiLessonId(id) ? loadQuestions(id, signal) : questionsForLesson(id)]);
     return { lesson, questions };
   }));
   return reviewCards(sources);

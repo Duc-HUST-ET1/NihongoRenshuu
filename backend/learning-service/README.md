@@ -1,27 +1,21 @@
 # Learning Service
 
-Backend đọc nội dung cho năm bài N5 **日 — Mặt trời, ngày (`k1`)**, **食 — Ăn (`k2`)**, **水（みず） (`v1`)**, **〜てください (`g1`)** và **Thông báo thư viện (`r1`)**. Service dùng Node.js 24, JavaScript ES modules, `node:http` và SQLite qua `node:sqlite`. Có thể chạy trực tiếp bằng Node.js, không cần cài dependency npm.
+Backend đọc nội dung các bài N5 Kanji, Từ vựng, Ngữ pháp và Đọc hiểu. Mỗi tệp trong `seeds/` là một bài. Service dùng Node.js 24, JavaScript ES modules, `node:http` và SQLite qua `node:sqlite`. Có thể chạy trực tiếp bằng Node.js, không cần cài dependency npm.
 
 ## Phạm vi
 
 | API | Phản hồi thành công |
 | --- | --- |
 | `GET /api/lessons?level=N5` | `200`, mảng thẻ bài N5 với `questionCount` từ SQLite |
-| `GET /api/lessons/k1` | `200`, object bài học trực tiếp |
-| `GET /api/lessons/k1/questions` | `200`, mảng bốn câu trực tiếp |
-| `GET /api/lessons/k2` | `200`, object bài học trực tiếp |
-| `GET /api/lessons/k2/questions` | `200`, mảng bốn câu trực tiếp |
-| `GET /api/lessons/v1` | `200`, object bài học trực tiếp |
-| `GET /api/lessons/v1/questions` | `200`, mảng bốn câu trực tiếp |
-| `GET /api/lessons/g1` | `200`, object bài học trực tiếp |
-| `GET /api/lessons/g1/questions` | `200`, mảng bốn câu trực tiếp |
-| `GET /api/lessons/r1` | `200`, object bài học có đoạn đọc `passage` |
-| `GET /api/lessons/r1/questions` | `200`, mảng ba câu trực tiếp |
+| `GET /api/lessons/:id` | `200`, object bài học trực tiếp. Bài Đọc hiểu có thêm `passage` |
+| `GET /api/lessons/:id/questions` | `200`, mảng câu theo `position` |
 | `GET /api/practice/n5-mixed` | `200`, mảng sáu câu N5 theo thứ tự cố định |
 
-Contract và JSON mẫu cho [danh sách N5](../../shared/api-contracts/learning-list/README.md), [`k1`](../../shared/api-contracts/learning-k1/README.md), [`k2`](../../shared/api-contracts/learning-k2/README.md), [`v1`](../../shared/api-contracts/learning-v1/README.md), [`g1`](../../shared/api-contracts/learning-g1/README.md) và [`r1`](../../shared/api-contracts/learning-r1/README.md). Bài [`l1`](../../shared/api-contracts/listening-l1/README.md) do [Listening Service](../listening-service/README.md) cung cấp.
+[Quy ước ID và cách thêm bài](../../shared/api-contracts/lessons/README.md). Contract và JSON mẫu cho [danh sách N5](../../shared/api-contracts/learning-list/README.md), [`k1`](../../shared/api-contracts/learning-k1/README.md), [`k2`](../../shared/api-contracts/learning-k2/README.md), [`v1`](../../shared/api-contracts/learning-v1/README.md), [`g1`](../../shared/api-contracts/learning-g1/README.md) và [`r1`](../../shared/api-contracts/learning-r1/README.md). Bài [`l1`](../../shared/api-contracts/listening-l1/README.md) do [Listening Service](../listening-service/README.md) cung cấp.
 
 Seed nạp bài học và câu luyện từ các tệp JSON trong `seeds/`. Màn bài học và lượt luyện mới đọc API. Tạo lượt luyện, chấm điểm, bản chụp, làm lại kết quả đã lưu và lịch sử tiếp tục ở trình duyệt. Cấu hình proxy local và kiểm thử nằm trong [README frontend](../../frontend/web/README.md).
+
+> **Nội dung cần rà soát:** bảy bài `k4`, `v3`, `v4`, `g3`, `g4`, `r2` và `r3` do AI soạn và chưa được người biết tiếng Nhật kiểm tra.
 
 Learning Service sở hữu DB riêng và cung cấp API đọc nội dung đã seed.
 
@@ -44,14 +38,7 @@ API mặc định chạy tại `http://127.0.0.1:3001`. Startup chỉ mở API, 
 curl -i 'http://127.0.0.1:3001/api/lessons?level=N5'
 curl -i http://127.0.0.1:3001/api/lessons/k1
 curl -i http://127.0.0.1:3001/api/lessons/k1/questions
-curl -i http://127.0.0.1:3001/api/lessons/k2
-curl -i http://127.0.0.1:3001/api/lessons/k2/questions
-curl -i http://127.0.0.1:3001/api/lessons/v1
-curl -i http://127.0.0.1:3001/api/lessons/v1/questions
-curl -i http://127.0.0.1:3001/api/lessons/g1
-curl -i http://127.0.0.1:3001/api/lessons/g1/questions
 curl -i http://127.0.0.1:3001/api/lessons/r1
-curl -i http://127.0.0.1:3001/api/lessons/r1/questions
 curl -i http://127.0.0.1:3001/api/practice/n5-mixed
 curl -i http://127.0.0.1:3001/api/lessons/unknown
 curl -i http://127.0.0.1:3001/api/lessons/unknown/questions
@@ -81,7 +68,7 @@ Schema được tạo bởi migration `001`. Migration `002` thêm cột `passag
 - `position` là số nguyên dương. Truy vấn câu luôn dùng `ORDER BY position ASC`.
 - `examples_json` và `options_json` giữ nguyên thứ tự mảng. Lựa chọn phải là các chuỗi không rỗng; `answer` là số nguyên bắt đầu từ 0 và nhỏ hơn số lựa chọn. SQLite kiểm tra cả khi ghi trực tiếp vào bảng.
 - Metadata `level`, `skill`, `topic` của câu được join từ `lessons`; API trả `lesson_id` dưới tên `lessonId` và không trả `position` hay chuỗi JSON nội bộ.
-- Migration có version và chạy trong transaction. Seed xác thực dữ liệu trước khi upsert theo ID trong cùng một transaction. Với DB cũ, chạy `npm run db:migrate` rồi `npm run db:seed` để nạp các bài và câu luyện hiện có trong thư mục `seeds/`. Mỗi ID bài và ID câu có một bản ghi sau khi chạy lại seed.
+- Migration có version và chạy trong transaction. Seed xác thực dữ liệu, upsert bài theo ID và thay toàn bộ câu của bài trong cùng một transaction. Với DB cũ, chạy `npm run db:migrate` rồi `npm run db:seed` để nạp các bài và câu luyện hiện có trong thư mục `seeds/`. Mỗi ID bài và ID câu có một bản ghi sau khi chạy lại seed.
 
 | Thứ tự | ID câu | `answer` | Đáp án đúng |
 | --- | --- | --- | --- |

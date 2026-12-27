@@ -1,20 +1,24 @@
-import { lessons, lessonSkills, questionsForLesson } from './data.ts';
-import { isApiLessonId, isListeningLessonId, type LessonSummary } from './learningApi.ts';
+import { lessonSkills, questionsForLesson, sampleLessons } from './data.ts';
+import { isListeningLessonId, type LessonSummary } from './learningApi.ts';
 
 export const libraryFilterKeys = ['q', 'level', 'skill', 'topic', 'status', 'practice'] as const;
 type FilterKey = typeof libraryFilterKeys[number];
-type LibraryLesson = LessonSummary & { source: 'api' | 'sample' };
+export type LibraryLesson = LessonSummary & { source: 'api' | 'sample' };
 const levels = ['N5', 'N4', 'N3', 'N2', 'N1'];
 const all = 'Tất cả';
-const sampleTopics = [...new Set(lessons.map(lesson => lesson.topic))];
+const sampleTopics = [...new Set(sampleLessons.map(lesson => lesson.topic))];
 const validValue = (value: string | null, options: string[], fallback: string) =>
   value !== null && options.includes(value) ? value : fallback;
 
+// Skill order first, then k2 before k10, so new lessons follow the existing ones.
+const byCourseOrder = (a: LibraryLesson, b: LibraryLesson) =>
+  lessonSkills.indexOf(a.skill) - lessonSkills.indexOf(b.skill) || a.id.localeCompare(b.id, 'en', { numeric: true });
+
 export function mergeLibraryLessons(learningLessons: LessonSummary[], listeningLessons: LessonSummary[] = []): LibraryLesson[] {
-  const byId = new Map<string, LibraryLesson | null>();
-  for (const lesson of lessons) {
-    byId.set(lesson.id, isApiLessonId(lesson.id) ? null
-      : { ...lesson, source: 'sample', questionCount: questionsForLesson(lesson.id).length });
+  const byId = new Map<string, LibraryLesson>();
+  for (const { id, title, skill, level, topic, japanese, reading, meaning } of sampleLessons) {
+    byId.set(id, { id, title, skill, level, topic, japanese, reading, meaning,
+      source: 'sample', questionCount: questionsForLesson(id).length });
   }
   for (const lesson of learningLessons) {
     if (!isListeningLessonId(lesson.id)) byId.set(lesson.id, { ...lesson, source: 'api' });
@@ -22,7 +26,7 @@ export function mergeLibraryLessons(learningLessons: LessonSummary[], listeningL
   for (const lesson of listeningLessons) {
     if (isListeningLessonId(lesson.id)) byId.set(lesson.id, { ...lesson, source: 'api' });
   }
-  return [...byId.values()].filter(lesson => lesson !== null);
+  return [...byId.values()].sort(byCourseOrder);
 }
 
 export function readLibraryFilters(params: URLSearchParams, targetLevel: string, topics = sampleTopics) {

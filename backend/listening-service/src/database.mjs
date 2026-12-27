@@ -5,9 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 export const defaultDatabasePath = fileURLToPath(new URL('../data/listening.sqlite', import.meta.url));
 const migrationsDirectory = new URL('../migrations/', import.meta.url);
-const seedFile = new URL('../seeds/l1.json', import.meta.url);
-const questionIds = ['l1-audio-order', 'l1-audio-place', 'l1-audio-price'];
-const answers = [0, 1, 2];
+const seedsDirectory = new URL('../seeds/', import.meta.url);
 
 export function openDatabase(path = defaultDatabasePath) {
   if (path !== ':memory:') mkdirSync(dirname(resolve(path)), { recursive: true });
@@ -55,37 +53,51 @@ export function migrateDatabase(db) {
 
 const text = value => typeof value === 'string' && value.trim().length > 0;
 
-function validateSeed({ lesson, questions }) {
+function validateSeed(seed) {
+  const { lesson, questions } = seed ?? {};
   const lessonFields = ['title', 'topic', 'japanese', 'reading', 'meaning', 'detail'];
-  if (lesson?.id !== 'l1' || lesson.level !== 'N5' || lesson.skill !== 'Nghe hiểu'
+  if (!/^l[1-9]\d*$/.test(lesson?.id) || lesson.level !== 'N5' || lesson.skill !== 'Nghe hiểu'
     || !lessonFields.every(field => text(lesson[field]))
     || !Array.isArray(lesson.examples) || lesson.examples.length !== 0) {
-    throw new Error('Seed must contain the complete l1 listening lesson.');
+    throw new Error('Seed must contain a complete N5 listening lesson with an ID such as l1.');
   }
+  const { id } = lesson;
   const { audioPath, transcript } = lesson.listening ?? {};
   if (typeof audioPath !== 'string' || !/^\/audio\/(?:[a-z\d_-]+\/)*[a-z\d_-]+\.(?:wav|mp3|ogg|m4a|webm)$/i.test(audioPath)
     || !Array.isArray(transcript) || !transcript.length
     || !transcript.every(line => line && text(line.speaker) && text(line.text))) {
-    throw new Error('Seed must contain a valid audio path and transcript for l1.');
+    throw new Error(`Seed must contain a valid audio path and transcript for ${id}.`);
   }
-  if (!Array.isArray(questions) || questions.length !== questionIds.length) {
-    throw new Error('Seed must contain exactly three l1 questions.');
+  if (!Array.isArray(questions) || questions.length < 3) {
+    throw new Error(`Seed must contain at least three ${id} questions.`);
   }
+  const questionIds = new Set();
   for (const [index, question] of questions.entries()) {
-    if (!question || question.id !== questionIds[index] || question.lessonId !== lesson.id
-      || question.position !== index + 1 || question.answer !== answers[index]
+    if (!text(question?.id) || !question.id.startsWith(`${id}-`) || questionIds.has(question.id)
+      || question.lessonId !== id || question.position !== index + 1
       || question.level !== lesson.level || question.skill !== lesson.skill || question.topic !== lesson.topic
       || !text(question.prompt) || !text(question.explanation)
       || !Array.isArray(question.options) || question.options.length !== 4
-      || !question.options.every(text) || new Set(question.options).size !== question.options.length) {
-      throw new Error(`Invalid question, order, options or answer in seed: ${questionIds[index]}.`);
+      || !question.options.every(text) || new Set(question.options).size !== question.options.length
+      || !Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.options.length) {
+      throw new Error(`Invalid question, position, options or answer in seed: ${id} question ${index + 1}.`);
     }
+    questionIds.add(question.id);
   }
 }
 
-export function seedDatabase(db, seed = JSON.parse(readFileSync(seedFile, 'utf8'))) {
-  validateSeed(seed);
-  const { lesson, questions } = seed;
+// Every file in seeds/ is one lesson, so adding a lesson needs no code change.
+function readSeeds() {
+  return readdirSync(seedsDirectory).filter(name => name.endsWith('.json')).sort().map(name => {
+    const seed = JSON.parse(readFileSync(new URL(name, seedsDirectory), 'utf8'));
+    if (`${seed?.lesson?.id}.json` !== name) throw new Error(`Seed ${name} must contain lesson ${name.slice(0, -5)}.`);
+    return seed;
+  });
+}
+
+export function seedDatabase(db, seed) {
+  const seeds = seed === undefined ? readSeeds() : [seed];
+  seeds.forEach(validateSeed);
   const saveLesson = db.prepare(`INSERT INTO lessons
     (id, title, skill, level, topic, japanese, reading, meaning, detail, examples_json, listening_json)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -93,20 +105,20 @@ export function seedDatabase(db, seed = JSON.parse(readFileSync(seedFile, 'utf8'
       title = excluded.title, skill = excluded.skill, level = excluded.level, topic = excluded.topic,
       japanese = excluded.japanese, reading = excluded.reading, meaning = excluded.meaning,
       detail = excluded.detail, examples_json = excluded.examples_json, listening_json = excluded.listening_json`);
+  const removeQuestions = db.prepare('DELETE FROM questions WHERE lesson_id = ?');
   const saveQuestion = db.prepare(`INSERT INTO questions
     (id, lesson_id, position, prompt, options_json, answer, explanation)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET
-      lesson_id = excluded.lesson_id, position = excluded.position, prompt = excluded.prompt,
-      options_json = excluded.options_json, answer = excluded.answer, explanation = excluded.explanation`);
-  return transaction(db, () => {
+    VALUES (?, ?, ?, ?, ?, ?, ?)`);
+  return transaction(db, () => seeds.map(({ lesson, questions }) => {
     saveLesson.run(lesson.id, lesson.title, lesson.skill, lesson.level, lesson.topic,
       lesson.japanese, lesson.reading, lesson.meaning, lesson.detail,
       JSON.stringify(lesson.examples), JSON.stringify(lesson.listening));
+    // Replace the whole set so renamed, reordered or removed questions leave nothing behind.
+    removeQuestions.run(lesson.id);
     for (const question of questions) {
       saveQuestion.run(question.id, question.lessonId, question.position, question.prompt,
         JSON.stringify(question.options), question.answer, question.explanation);
     }
     return { lessonId: lesson.id, questionCount: questions.length };
-  });
+  }));
 }

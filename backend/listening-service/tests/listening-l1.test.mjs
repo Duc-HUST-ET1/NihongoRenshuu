@@ -39,7 +39,7 @@ test('migration and reseeding preserve one SQLite lesson and three questions acr
   const db = openDatabase(path);
   try {
     assert.deepEqual(migrateDatabase(db), ['001_listening_content.sql']);
-    assert.deepEqual(seedDatabase(db), { lessonId: 'l1', questionCount: 3 });
+    assert.deepEqual(seedDatabase(db), [{ lessonId: 'l1', questionCount: 3 }]);
   } finally {
     db.close();
   }
@@ -47,7 +47,7 @@ test('migration and reseeding preserve one SQLite lesson and three questions acr
   const reopened = openDatabase(path);
   try {
     assert.deepEqual(migrateDatabase(reopened), []);
-    assert.deepEqual(seedDatabase(reopened), { lessonId: 'l1', questionCount: 3 });
+    assert.deepEqual(seedDatabase(reopened), [{ lessonId: 'l1', questionCount: 3 }]);
     assert.equal(reopened.prepare('SELECT COUNT(*) AS n FROM lessons').get().n, 1);
     assert.equal(reopened.prepare('SELECT COUNT(*) AS n FROM questions').get().n, 3);
     assert.deepEqual(reopened.prepare('SELECT id, position, answer FROM questions ORDER BY position').all()
@@ -114,12 +114,14 @@ test('invalid listening metadata or question order is rejected before any rows c
       data => { data.lesson.listening.transcript[0].text = ''; },
       data => { data.questions.pop(); },
       data => { data.questions.reverse(); },
-      data => { data.questions[0].answer = 3; },
+      data => { data.questions[0].answer = 4; },
+      data => { data.lesson.id = 'k1'; },
+      data => { data.questions[1].id = data.questions[0].id; },
     ]) {
       const invalid = structuredClone(seed);
       invalid.lesson.title = 'Không lưu thay đổi';
       change(invalid);
-      assert.throws(() => seedDatabase(db, invalid), /valid audio path|exactly three l1 questions|Invalid question/);
+      assert.throws(() => seedDatabase(db, invalid), /valid audio path|at least three l1 questions|Invalid question|ID such as l1/);
     }
     assert.equal(db.prepare('SELECT title FROM lessons WHERE id = ?').get('l1').title, seed.lesson.title);
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM questions').get().n, 3);

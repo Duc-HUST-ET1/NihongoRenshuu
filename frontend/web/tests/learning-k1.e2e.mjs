@@ -1,7 +1,7 @@
 // Requires the Learning and Listening APIs, Vite dev/preview, and a headless Chrome/Brave CDP port.
 // Run: node tests/learning-k1.e2e.mjs. Set LEGACY_LISTENING_RESULT_PATH to use a captured Sprint 10 result.
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 
 const base = process.env.WEB_TEST_URL || 'http://127.0.0.1:5176';
 const cdp = process.env.BROWSER_CDP_URL || 'http://127.0.0.1:9230';
@@ -464,10 +464,17 @@ try {
 
   const readingFixture = async name => JSON.parse(await readFile(new URL(`../../../shared/api-contracts/learning-r1/${name}.json`, import.meta.url), 'utf8'));
   const readingLesson = await readingFixture('lesson');
+  // The catalog is whatever the services were seeded with, plus the four N4 samples.
+  const seededLessons = [];
+  for (const service of ['learning', 'listening']) {
+    const seeds = new URL(`../../../backend/${service}-service/seeds/`, import.meta.url);
+    for (const name of await readdir(seeds)) seededLessons.push(JSON.parse(await readFile(new URL(name, seeds), 'utf8')).lesson);
+  }
+  seededLessons.sort((a, b) => 'kvglr'.indexOf(a.id[0]) - 'kvglr'.indexOf(b.id[0]) || Number(a.id.slice(1)) - Number(b.id.slice(1)));
+  const n5PracticeTitles = seededLessons.map(lesson => lesson.title);
   const practiceByTitle = {
-    '日 — Mặt trời, ngày': true, '食 — Ăn': true, '新 — Mới': false,
-    '水（みず）': true, '約束（やくそく）': true, '〜てください': true, '〜たことがある': true,
-    'Ở quán cà phê': true, 'Hẹn gặp cuối tuần': false, [readingLesson.title]: true,
+    ...Object.fromEntries(n5PracticeTitles.map(title => [title, true])),
+    '新 — Mới': false, '約束（やくそく）': true, '〜たことがある': true, 'Hẹn gặp cuối tuần': false,
   };
   const catalogSize = Object.keys(practiceByTitle).length;
   const allLessonsUrl = '/library?level=' + encodeURIComponent('Tất cả');
@@ -881,7 +888,6 @@ try {
   assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 4);
   passed('direct /quiz?lessonId=k2 waits for the real API and retries only the failed questions request');
 
-  const n5PracticeTitles = ['日 — Mặt trời, ngày', '食 — Ăn', '水（みず）', '〜てください', 'Ở quán cà phê', readingLesson.title];
   await page.go('/library');
   await readyCatalog();
   await selectLibraryFilter('level', 'N5');
@@ -1417,8 +1423,9 @@ try {
   await selectLibraryFilter('level', 'N5');
   await selectLibraryFilter('skill', 'Đọc hiểu');
   await togglePractice(true);
+  const readingTitles = seededLessons.filter(lesson => lesson.skill === readingLesson.skill).map(lesson => lesson.title);
   const readingLibraryUrl = await observe('location.pathname+location.search');
-  assert.deepEqual(await libraryTitles(), [readingLesson.title]);
+  assert.deepEqual(await libraryTitles(), readingTitles);
   assert.equal(await observe(`document.querySelector('.lesson-practice-label').textContent`), 'Có bài luyện');
   assert.deepEqual(await observe(`fetch('/api/lessons?level=N5').then(response=>response.json()).then(rows=>rows
     .filter(row=>row.id==='r1').map(({id,skill,questionCount})=>({id,skill,questionCount})))`),
@@ -1430,7 +1437,7 @@ try {
   await page.click('.back-link');
   await readyCatalog();
   assert.equal(await observe('location.pathname+location.search'), readingLibraryUrl);
-  assert.deepEqual(await libraryTitles(), [readingLesson.title]);
+  assert.deepEqual(await libraryTitles(), readingTitles);
   await openLesson(readingLesson.title);
   await page.wait(`!!document.querySelector('.practice-callout button')`);
   await page.click('.practice-callout button');

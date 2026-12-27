@@ -66,7 +66,10 @@ export class CdpConnection {
   }
 
   async wait(expression, description) {
-    return waitFor(() => this.evaluate(expression), description);
+    // A poll can land while the page is being replaced; the next one reads the new page.
+    return waitFor(() => this.evaluate(expression).catch(error => {
+      if (!/target navigated or closed|context was destroyed|Cannot find context/.test(error.message)) throw error;
+    }), description);
   }
 }
 

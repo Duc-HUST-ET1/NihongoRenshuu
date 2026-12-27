@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams, type NavigateFunction } from 'react-router-dom';
-import { BookOpen, Bookmark, ChartNoAxesColumn, ChevronRight, CircleHelp, Headphones, Home, Languages, Library, Menu, Search, Settings, Sparkles, Target, X, GraduationCap, Clock3, Check, FileText, Play, Pause, RotateCcw, Flag } from 'lucide-react';
+import { BookOpen, Bookmark, ChartNoAxesColumn, ChevronRight, CircleHelp, Headphones, Home, Languages, Library, Menu, Search, Settings, Sparkles, Target, X, GraduationCap, Check, FileText, Play, Pause, RotateCcw, Flag } from 'lucide-react';
 import { lessons, lessonSkills, questions, questionsForLesson, type Lesson, type Question } from './data';
 import { createQuizAttempt, gradeQuiz, missedQuizQuestions, mixedSkillScores, n5MixedQuizTitle, n5MixedTitle, parseMixedSkillId, quizReview, type QuizAttempt, type QuizResult, type QuizScope } from './quiz';
 import { QuizHistory, QuizResultPage } from './QuizResults';
@@ -20,15 +20,16 @@ import { AuthAccount, AuthPage } from './AuthPage';
 import { useAuthSession, type AuthSession } from './useAuthSession';
 import { AccountAttempt, AccountProgress, AccountResultPage, RequireProgressAccount } from './AccountProgress';
 import { accountAttemptPath, isAccountQuizAttempt, ProgressSessionError, saveProgressAttempt, type PrepareQuizSubmission, type QuizSubmission } from './progressApi';
+import { ACTIVITY_KEY, countQuizzesOn, DAILY_QUIZ_OPTIONS, readActivity, recordSubmission } from './activity';
 import { removeFromReview, reviewSessionPath, reviewSessionPool, sortReviewItems, type ReviewSort } from './review';
 import { Heading } from './Heading';
 import { ReviewQuiz } from './ReviewQuiz';
 import './styles/dashboard.css';
 
-type Prefs={level:string;goal:number;furigana:boolean;name:string;onboarded:boolean;review:string[];learned:string[];history:number[];quizResults:QuizResult[];language:string;notifyDaily:boolean;notifyResults:boolean};
+type Prefs={level:string;dailyQuizzes:number;furigana:boolean;name:string;onboarded:boolean;review:string[];learned:string[];history:number[];quizResults:QuizResult[];language:string;notifyDaily:boolean;notifyResults:boolean};
 const KEY=QUIZ_PREFS_KEY;
 class QuizSessionUnavailable extends Error {}
-function getPrefs():Prefs{try{return {...{level:'N5',goal:20,furigana:false,name:'Minh Anh',onboarded:false,review:[],learned:[],history:[],quizResults:[],language:'Tiếng Việt',notifyDaily:true,notifyResults:false},...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return {level:'N5',goal:20,furigana:false,name:'Minh Anh',onboarded:false,review:[],learned:[],history:[],quizResults:[],language:'Tiếng Việt',notifyDaily:true,notifyResults:false}}}
+function getPrefs():Prefs{try{return {...{level:'N5',dailyQuizzes:2,furigana:false,name:'Minh Anh',onboarded:false,review:[],learned:[],history:[],quizResults:[],language:'Tiếng Việt',notifyDaily:true,notifyResults:false},...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return {level:'N5',dailyQuizzes:2,furigana:false,name:'Minh Anh',onboarded:false,review:[],learned:[],history:[],quizResults:[],language:'Tiếng Việt',notifyDaily:true,notifyResults:false}}}
 export default function App(){const [prefs,setPrefs]=useState<Prefs>(getPrefs);const [collapsed,setCollapsed]=useState(()=>window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches);const [more,setMore]=useState(false);const navigate=useNavigate();const location=useLocation();
  const auth=useAuthSession();
  const currentAuth=useRef(auth);
@@ -70,11 +71,16 @@ export default function App(){const [prefs,setPrefs]=useState<Prefs>(getPrefs);c
      if(pinnedAccountId&&error instanceof ProgressSessionError)currentAuth.current.retrySession();
      throw error;
     });
+    recordSubmission(localStorage,result);
     requireSameAccount();
     return accountAttemptPath(saved.id);
    }};
   }
-  return {account:false,save:()=>`/quiz/results/${encodeURIComponent(saveQuizResult(result).id)}`};
+  return {account:false,save:()=>{
+   const {id}=saveQuizResult(result);
+   recordSubmission(localStorage,result);
+   return `/quiz/results/${encodeURIComponent(id)}`;
+  }};
  };
  return <div className="app-shell"><a className="skip-link" href="#main-content">Bỏ qua điều hướng</a><aside className={`sidebar ${collapsed?'collapsed':''}`}><button className="brand" onClick={()=>navigate('/')} aria-label="Kotoba — về tổng quan"><span className="brand-mark" aria-hidden="true">言</span>{!collapsed&&<span>KOTOBA<small>日本語を学ぼう</small></span>}</button><div className="side-caption">HỌC TẬP</div><nav aria-label="Điều hướng chính">{[[Home,'Tổng quan','/'],[Library,'Thư viện','/library'],[Bookmark,'Ôn tập','/review'],[Target,'Kiểm tra','/quiz'],[GraduationCap,'Thi thử JLPT','/mock'],[ChartNoAxesColumn,'Tiến độ','/progress']].map(([Icon,label,path])=><NavLink key={String(path)} to={String(path)} end={path==='/'} className={({isActive})=>`nav-link ${isActive?'selected':''}`} title={String(label)} aria-label={collapsed?String(label):undefined}><Icon size={18} aria-hidden="true"/>{!collapsed&&<span>{String(label)}</span>}</NavLink>)}</nav><div className="side-bottom"><NavLink to="/settings" className="nav-link"><Settings size={18} aria-hidden="true"/>{!collapsed&&<span>Cài đặt</span>}{collapsed&&<span className="sr-only">Cài đặt</span>}</NavLink>{!collapsed&&<div className="sidebar-note"><Sparkles size={15} aria-hidden="true"/><b>Học một chút mỗi ngày</b><p>Kiên trì sẽ tạo nên khác biệt.</p></div>}<button className="profile" onClick={()=>navigate('/settings')} aria-label={`Hồ sơ ${prefs.name}, cấp độ ${prefs.level}`}><span className="avatar" aria-hidden="true">{prefs.name.slice(0,1)}</span>{!collapsed&&<span><b>{prefs.name}</b><small>Mục tiêu {prefs.level}</small></span>}</button></div><button className="collapse-btn" onClick={()=>setCollapsed(!collapsed)} aria-label={collapsed?'Mở rộng điều hướng':'Thu gọn điều hướng'} aria-expanded={!collapsed}><Menu size={17}/></button></aside>
  <main className="main-area"><header className="topbar"><button className="mobile-brand" onClick={()=>navigate('/')} aria-label="Kotoba — về tổng quan"><span className="brand-mark" aria-hidden="true">言</span>KOTOBA</button><div className="crumb"><span>Không gian học tập</span><ChevronRight size={14} aria-hidden="true"/><b>{currentRoute}</b></div><div className="top-actions"><button className="icon-button" aria-label="Tìm bài học" onClick={()=>navigate('/library')}><Search size={18} aria-hidden="true"/></button><label className="target-level-control">Mục tiêu JLPT<select value={prefs.level} onChange={e=>update({level:e.target.value})}>{['N5','N4','N3','N2','N1'].map(x=><option key={x}>{x}</option>)}</select></label><button className="avatar" aria-label={`Cài đặt hồ sơ, ${prefs.name}`} onClick={()=>navigate('/settings')}>{prefs.name.slice(0,1)}</button></div></header><div className="page-container" id="main-content" tabIndex={-1}><Routes>
@@ -103,8 +109,9 @@ function Dashboard({prefs,navigate,toggleReview}:{prefs:Prefs;navigate:NavigateF
  const featured=unlearnedLessons[0];
  const nextLessons=unlearnedLessons.slice(1,3);
  const allLearned=currentLessons.length>0&&!unlearnedLessons.length;
- const doneToday=Math.min(prefs.learned.length*4,prefs.goal);
- const goalProgress=prefs.goal>0?Math.min(100,Math.round(doneToday/prefs.goal*100)):0;
+ const goal=prefs.dailyQuizzes;
+ const doneToday=countQuizzesOn(new Date(),prefs.quizResults,readActivity(localStorage));
+ const goalProgress=goal>0?Math.min(100,Math.round(doneToday/goal*100)):0;
  const skillItems=[
   {label:lessonSkills[0],icon:Languages,description:'Kanji và cách đọc'},
   {label:lessonSkills[1],icon:BookOpen,description:'Từ vựng theo chủ đề'},
@@ -128,8 +135,8 @@ function Dashboard({prefs,navigate,toggleReview}:{prefs:Prefs;navigate:NavigateF
     </>:allLearned?<div className="study-empty"><span className="eyebrow">{prefs.level} · ĐÃ HOÀN THÀNH BÀI MẪU</span><h2 id="today-lesson-title">Bạn đã học hết bài mẫu ở cấp độ này!</h2><p>Ôn lại những điều đã học để ghi nhớ lâu hơn.</p><button className="button outline" onClick={()=>navigate('/review')}>Đến góc ôn tập <ChevronRight size={16} aria-hidden="true"/></button></div>:<div className="study-empty"><span className="eyebrow">{prefs.level} · NỘI DUNG ĐANG ĐƯỢC CHUẨN BỊ</span><h2 id="today-lesson-title">Bài học mẫu sẽ sớm có mặt.</h2><p>Thư viện hiện có nội dung minh họa ở N5 và N4.</p><button className="button outline" onClick={()=>navigate('/library')}>Mở thư viện <ChevronRight size={16} aria-hidden="true"/></button></div>}
    </section>
    <aside className="study-ledger" aria-label="Tổng quan học hôm nay">
-    <section className="goal-entry"><span className="eyebrow">MỤC TIÊU HÔM NAY</span><p className="goal-total"><strong>{doneToday}</strong><span> / {prefs.goal} phút</span></p><div className="goal-track" role="progressbar" aria-label="Tiến độ mục tiêu hôm nay" aria-valuemin={0} aria-valuemax={100} aria-valuenow={goalProgress}><span style={{width:`${goalProgress}%`}}/></div><p className="goal-caption">{doneToday>=prefs.goal?'Bạn đã hoàn thành mục tiêu hôm nay.':`Còn ${prefs.goal-doneToday} phút để đạt mục tiêu.`}</p></section>
-    <dl className="ledger-facts"><div><dt>Thời gian tuần này</dt><dd>{prefs.learned.length*8}<small> phút</small></dd></div><div><dt>Đang chờ ôn tập</dt><dd>{prefs.review.length}<small> mục</small></dd></div></dl>
+    <section className="goal-entry"><span className="eyebrow">MỤC TIÊU HÔM NAY</span><p className="goal-total"><strong>{doneToday}</strong><span> / {goal} lượt quiz</span></p><div className="goal-track" role="progressbar" aria-label="Tiến độ mục tiêu hôm nay" aria-valuemin={0} aria-valuemax={100} aria-valuenow={goalProgress}><span style={{width:`${goalProgress}%`}}/></div><p className="goal-caption">{doneToday>=goal?'Bạn đã hoàn thành mục tiêu hôm nay.':`Còn ${goal-doneToday} lượt quiz để đạt mục tiêu.`}</p></section>
+    <dl className="ledger-facts"><div><dt>Bài đã học</dt><dd>{prefs.learned.length}<small> bài</small></dd></div><div><dt>Đang chờ ôn tập</dt><dd>{prefs.review.length}<small> mục</small></dd></div></dl>
     <button className="ledger-link" onClick={()=>navigate('/review')}>Mở danh sách ôn tập <ChevronRight size={15} aria-hidden="true"/></button>
    </aside>
   </div>
@@ -602,15 +609,14 @@ function ProgressPage({prefs,auth}:{prefs:Prefs;auth:AuthSession}) {
  return <>
   <Heading eyebrow="HÀNH TRÌNH CỦA BẠN" title="Tiến độ học tập" sub={`Mục tiêu JLPT hiện tại: ${prefs.level}. Cứ tiếp tục đều đặn nhé!`}/>
   <div className="stats-grid">
-   <div className="stat-card"><span className="stat-icon lilac"><BookOpen/></span><div className="stat-label">Tổng phiên học</div><strong>{prefs.learned.length}</strong></div>
-   <div className="stat-card"><span className="stat-icon peach"><Clock3/></span><div className="stat-label">Thời gian học</div><strong>{prefs.learned.length*8}<small> phút</small></strong></div>
-   <div className="stat-card"><span className="stat-icon green"><Check/></span><div className="stat-label">Hoạt động hoàn tất</div><strong>{prefs.learned.length}</strong></div>
+   <div className="stat-card"><span className="stat-icon lilac"><BookOpen/></span><div className="stat-label">Bài đã học</div><strong>{prefs.learned.length}</strong></div>
    <div className="stat-card"><span className="stat-icon blue"><Target/></span><div className="stat-label">{signedIn?'Bài đánh giá trên thiết bị':'Bài đánh giá'}</div><strong>{total}</strong></div>
+   <div className="stat-card"><span className="stat-icon peach"><Bookmark/></span><div className="stat-label">Mục chờ ôn</div><strong>{prefs.review.length}</strong></div>
   </div>
   <div className="section-title"><div><span className="eyebrow">LỊCH SỬ GẦN ĐÂY</span><h2>Hoạt động của bạn</h2></div></div>
   {prefs.learned.length?<div className="history-list">{prefs.learned.slice().reverse().map(id=>{
    const lesson=lessons.find(item=>item.id===id);
-   return lesson?<div className="review-row" key={id}><span className="review-glyph">{lesson.japanese.slice(0,2)}</span><div className="review-content"><b>{lesson.title}</b><small>{lesson.skill} · Hoàn thành gần đây</small></div><span className="completed-tag">Đã học</span></div>:null;
+   return lesson?<div className="review-row" key={id}><span className="review-glyph">{lesson.japanese.slice(0,2)}</span><div className="review-content"><b>{lesson.title}</b><small>{lesson.skill} · {lesson.level}</small></div><span className="completed-tag">Đã học</span></div>:null;
   })}</div>:<div className="empty-state">Hoạt động học tập của bạn sẽ xuất hiện ở đây.</div>}
   <AccountProgress auth={auth}/>
   <div className="section-title"><div><span className="eyebrow">KẾT QUẢ ĐÁNH GIÁ</span><h2>{signedIn?'Kết quả luyện tập trên thiết bị':'Kết quả luyện tập'}</h2></div></div>
@@ -634,7 +640,7 @@ function SettingsPage({prefs,update,auth}:{prefs:Prefs;update:(p:Partial<Prefs>)
     <section className="settings-panel" id="learning">
      <h2>Mục tiêu học tập</h2><p>Thiết lập lộ trình học tiếng Nhật của bạn.</p>
      <label>Trình độ JLPT mục tiêu<select value={prefs.level} onChange={e=>update({level:e.target.value})}>{['N5','N4','N3','N2','N1'].map(x=><option key={x}>{x}</option>)}</select></label>
-     <label>Mục tiêu hằng ngày<select value={prefs.goal} onChange={e=>update({goal:Number(e.target.value)})}>{[10,15,20,30,45,60].map(x=><option key={x} value={x}>{x} phút mỗi ngày</option>)}</select></label>
+     <label>Mục tiêu hằng ngày<select value={prefs.dailyQuizzes} onChange={e=>update({dailyQuizzes:Number(e.target.value)})}>{DAILY_QUIZ_OPTIONS.map(x=><option key={x} value={x}>{x} lượt quiz mỗi ngày</option>)}</select></label>
     </section>
     <section className="settings-panel" id="preferences">
      <h2>Tùy chọn</h2><p>Cá nhân hóa cách học và thông báo.</p>
@@ -645,7 +651,7 @@ function SettingsPage({prefs,update,auth}:{prefs:Prefs;update:(p:Partial<Prefs>)
     <section className="settings-panel" id="account">
      <h2>Tài khoản</h2>
      <AuthAccount auth={auth}/>
-     <button className="text-link" onClick={()=>{localStorage.removeItem(KEY);location.reload()}}>Xóa dữ liệu học trên thiết bị</button>
+     <button className="text-link" onClick={()=>{localStorage.removeItem(KEY);localStorage.removeItem(ACTIVITY_KEY);location.reload()}}>Xóa dữ liệu học trên thiết bị</button>
     </section>
    </div>
   </div>
@@ -654,5 +660,5 @@ function SettingsPage({prefs,update,auth}:{prefs:Prefs;update:(p:Partial<Prefs>)
 function Toggle({label,checked,onChange}:{label:string;checked:boolean;onChange:(v:boolean)=>void}){return <label className="toggle-row"><span>{label}</span><button role="switch" aria-checked={checked} className={`toggle ${checked?'on':''}`} onClick={()=>onChange(!checked)}><i/></button></label>}
 function WelcomePage({navigate}:{navigate:(p:string)=>void}){return <div className="onboarding-card"><span className="brand-mark">言</span><span className="eyebrow">BẮT ĐẦU HÀNH TRÌNH</span><h1>Rất vui được học cùng bạn!</h1><p>Hãy cá nhân hóa lộ trình để Kotoba gợi ý nội dung phù hợp với mục tiêu tiếng Nhật của bạn.</p><button className="button primary" onClick={()=>navigate('/onboarding/level')}>Thiết lập lộ trình <ChevronRight size={16}/></button><button className="text-link" onClick={()=>navigate('/')}>Để sau</button></div>}
 function LevelPage({prefs,update,navigate}:{prefs:Prefs;update:(p:Partial<Prefs>)=>void;navigate:(p:string)=>void}){return <div className="onboarding-card"><span className="eyebrow">BƯỚC 1 / 2</span><h1>Bạn đang hướng tới cấp độ nào?</h1><p>Chọn mục tiêu JLPT để cá nhân hóa nội dung học.</p><div className="level-options">{['N5','N4','N3','N2','N1'].map(x=><button key={x} className={prefs.level===x?'active':''} onClick={()=>update({level:x})}><b>{x}</b><small>{x==='N5'?'Mới bắt đầu':x==='N4'?'Sơ cấp':x==='N3'?'Trung cấp':x==='N2'?'Trên trung cấp':'Nâng cao'}</small></button>)}</div><div className="onboard-actions"><button className="button outline" onClick={()=>navigate('/welcome')}>Quay lại</button><button className="button primary" onClick={()=>navigate('/onboarding/goal')}>Tiếp tục <ChevronRight size={16}/></button></div></div>}
-function GoalPage({prefs,update,navigate}:{prefs:Prefs;update:(p:Partial<Prefs>)=>void;navigate:(p:string)=>void}){return <div className="onboarding-card"><span className="eyebrow">BƯỚC 2 / 2</span><h1>Mỗi ngày bạn muốn học bao lâu?</h1><p>Mục tiêu nhỏ và đều đặn sẽ giúp bạn tiến bộ bền vững.</p><div className="goal-options">{[10,15,20,30,45,60].map(x=><button className={prefs.goal===x?'active':''} key={x} onClick={()=>update({goal:x})}><b>{x} phút</b><small>{x<=15?'Nhẹ nhàng':x<=30?'Cân bằng':'Tập trung'}</small></button>)}</div><div className="onboard-actions"><button className="button outline" onClick={()=>navigate('/onboarding/level')}>Quay lại</button><button className="button primary" onClick={()=>navigate('/onboarding/done')}>Hoàn tất <Check size={16}/></button></div></div>}
-function DonePage({prefs,update,navigate}:{prefs:Prefs;update:(p:Partial<Prefs>)=>void;navigate:(p:string)=>void}){return <div className="onboarding-card done-card"><span className="done-mark"><Check size={28}/></span><span className="eyebrow">LỘ TRÌNH ĐÃ SẴN SÀNG</span><h1>Bắt đầu thật nhẹ nhàng nhé!</h1><p>Mục tiêu của bạn: <b>{prefs.level}</b> · <b>{prefs.goal} phút mỗi ngày</b></p><button className="button primary" onClick={()=>{update({onboarded:true});navigate('/')}}>Đến trang tổng quan <ChevronRight size={16}/></button></div>}
+function GoalPage({prefs,update,navigate}:{prefs:Prefs;update:(p:Partial<Prefs>)=>void;navigate:(p:string)=>void}){return <div className="onboarding-card"><span className="eyebrow">BƯỚC 2 / 2</span><h1>Mỗi ngày bạn muốn làm mấy lượt quiz?</h1><p>Mục tiêu nhỏ và đều đặn sẽ giúp bạn tiến bộ bền vững.</p><div className="goal-options">{DAILY_QUIZ_OPTIONS.map(x=><button className={prefs.dailyQuizzes===x?'active':''} key={x} onClick={()=>update({dailyQuizzes:x})}><b>{x} lượt</b><small>{x<=1?'Nhẹ nhàng':x<=3?'Cân bằng':'Tập trung'}</small></button>)}</div><div className="onboard-actions"><button className="button outline" onClick={()=>navigate('/onboarding/level')}>Quay lại</button><button className="button primary" onClick={()=>navigate('/onboarding/done')}>Hoàn tất <Check size={16}/></button></div></div>}
+function DonePage({prefs,update,navigate}:{prefs:Prefs;update:(p:Partial<Prefs>)=>void;navigate:(p:string)=>void}){return <div className="onboarding-card done-card"><span className="done-mark"><Check size={28}/></span><span className="eyebrow">LỘ TRÌNH ĐÃ SẴN SÀNG</span><h1>Bắt đầu thật nhẹ nhàng nhé!</h1><p>Mục tiêu của bạn: <b>{prefs.level}</b> · <b>{prefs.dailyQuizzes} lượt quiz mỗi ngày</b></p><button className="button primary" onClick={()=>{update({onboarded:true});navigate('/')}}>Đến trang tổng quan <ChevronRight size={16}/></button></div>}

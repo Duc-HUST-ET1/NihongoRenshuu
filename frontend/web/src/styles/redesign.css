@@ -446,7 +446,7 @@ textarea:focus-visible {
 }
 
 .stats-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 15px;
   margin: 20px 0 30px;
 }
@@ -3145,7 +3145,7 @@ html:has(.mock-exam-page.quiz-active) {
 
 @media (max-width: 1100px) {
   .stats-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .sidebar {
@@ -3285,11 +3285,6 @@ html:has(.mock-exam-page.quiz-active) {
 
   .stat-card:first-child:nth-last-child(3) {
     grid-column: 1 / -1;
-  }
-
-  /* global.css stretches the first card, which leaves an orphan when there are four. */
-  .stats-grid .stat-card:first-child:not(:nth-last-child(3)) {
-    grid-column: auto;
   }
 
   .hero-card {

@@ -788,6 +788,10 @@ textarea:focus-visible {
   border-left: 1px solid var(--color-border);
 }
 
+.skill-index > button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .skill-index > button:hover {
   transform: translateY(-2px);
   border-color: #c9b9f1;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFile, spawn } from 'node:child_process';
@@ -62,14 +62,14 @@ function questionCounts(db) {
   return Object.fromEntries(rows.map(({ id, count }) => [id, count]));
 }
 
-const seededCounts = { g1: 4, k1: 4, k2: 4, r1: 3, v1: 4 };
+// Read from seeds/ so that adding a lesson needs no test change either.
+const seeds = await Promise.all((await readdir(new URL('../seeds/', import.meta.url))).sort().map(name => seedFixture(name.slice(0, -5))));
+const seededCounts = Object.fromEntries(seeds.map(({ lesson, questions }) => [lesson.id, questions.length]));
 
 test('N5 lesson list matches all seeded lesson summaries and question counts', async t => {
   const { base } = await context(t, { serve: true });
-  const expected = await Promise.all(Object.keys(seededCounts).map(async id => {
-    const { detail, examples, passage, ...summary } = await fixture('lesson.json', id);
-    return { ...summary, questionCount: seededCounts[id] };
-  }));
+  const expected = seeds.map(({ lesson: { detail, examples, passage, ...summary }, questions }) =>
+    ({ ...summary, questionCount: questions.length }));
   assert.deepEqual(await jsonResponse(base, '/api/lessons?level=N5'), expected);
 });
 
@@ -84,9 +84,9 @@ test('N5 lesson list reflects SQLite updates, includes lessons with no questions
   db.prepare("UPDATE lessons SET title = ? WHERE id = 'v1'").run('Tiêu đề đã sửa trong SQLite');
   db.prepare("DELETE FROM questions WHERE id = 'v1-reading'").run();
   const rows = await jsonResponse(base, '/api/lessons?level=N5');
-  assert.deepEqual(rows.map(({ id, questionCount }) => [id, questionCount]),
-    [['empty-n5', 0], ['g1', 4], ['k1', 4], ['k2', 4], ['r1', 3], ['v1', 3]]);
-  assert.equal(rows.at(-1).title, 'Tiêu đề đã sửa trong SQLite');
+  assert.deepEqual(Object.fromEntries(rows.map(({ id, questionCount }) => [id, questionCount])),
+    { ...seededCounts, 'empty-n5': 0, v1: seededCounts.v1 - 1 });
+  assert.equal(rows.find(({ id }) => id === 'v1').title, 'Tiêu đề đã sửa trong SQLite');
 });
 
 test('lesson list returns an empty array or existing JSON errors as appropriate', async t => {
@@ -338,7 +338,7 @@ test('a Sprint 10 Learning database drops l1 in place and keeps every other row'
   assert.deepEqual(snapshots(), otherRows);
   assert.deepEqual(questionCounts(app.db), seededCounts);
   assert.equal(app.db.prepare('SELECT id FROM questions WHERE lesson_id = ?').all('l1').length, 0);
-  assert.throws(() => seedDatabase(app.db, { lesson, questions }), /supported lesson/);
+  assert.throws(() => seedDatabase(app.db, { lesson, questions }), /k, v, g or r ID/);
 
   const base = await app.start();
   const rows = await jsonResponse(base, '/api/lessons?level=N5');
@@ -355,7 +355,7 @@ test('a Sprint 10 Learning database drops l1 in place and keeps every other row'
 
 test('repeated seeding in a database that already has only k1 adds the missing lessons without duplicates', async t => {
   const app = await context(t, { seed: false });
-  seedDatabase(app.db, { lesson: await fixture('lesson.json'), questions: await fixture('questions.json') });
+  seedDatabase(app.db, await seedFixture('k1'));
   assert.deepEqual(questionCounts(app.db), { k1: 4 });
   app.reopen();
   for (let i = 0; i < 2; i += 1) {
@@ -401,7 +401,7 @@ test('seeding twice upgrades a database with k1, v1 and g1 and keeps one k2 with
     seedDatabase(db);
     assert.deepEqual(questionCounts(db), seededCounts);
     const list = await jsonResponse(base, '/api/lessons?level=N5');
-    assert.deepEqual(list.filter(lesson => !['k2', 'r1'].includes(lesson.id)), before);
+    assert.deepEqual(list.filter(lesson => ['g1', 'k1', 'v1'].includes(lesson.id)), before);
     assert.deepEqual(list.filter(lesson => lesson.id === 'k2').map(lesson => lesson.questionCount), [4]);
     assert.deepEqual(await jsonResponse(base, '/api/lessons/k2/questions'), await fixture('questions.json', 'k2'));
   }
@@ -458,7 +458,7 @@ test('HTTP reads changed SQLite content and question position rather than return
 
 test('invalid seeds are rejected before existing lesson and question data can change', async t => {
   const { db } = await context(t);
-  const source = { lesson: await fixture('lesson.json'), questions: await fixture('questions.json') };
+  const source = await seedFixture('k1');
   const snapshot = () => ({
     lessons: db.prepare('SELECT * FROM lessons ORDER BY id').all(),
     questions: db.prepare('SELECT * FROM questions ORDER BY id').all(),
@@ -491,26 +491,26 @@ for (const id of ['v1', 'g1', 'k2']) {
       seed => { seed.lesson.skill = 'Nghe hiểu'; },
       seed => { seed.lesson.topic = 'Khác'; },
       seed => { seed.questions[0].topic = 'Khác'; },
-      seed => { seed.lesson.examples.push(seed.lesson.examples[0]); },
+      seed => { seed.lesson.examples = []; },
+      seed => { seed.lesson.passage = 'Đoạn đọc'; },
+      seed => { seed.questions[1].id = seed.questions[0].id; },
+      seed => { seed.questions[0].id = 'k9-other'; },
+      seed => { seed.questions[0].options.pop(); },
       seed => { delete seed.questions[0].position; },
       seed => { seed.questions[0].position = 2; },
       seed => { seed.questions.reverse(); },
-      seed => { seed.questions[0].answer = 1; },
+      seed => { seed.questions[0].answer = 4; },
     ];
-    if (id === 'k2') alterations.push(
-      seed => { seed.lesson.japanese = '日'; },
-      seed => { seed.questions[0].options.pop(); },
-    );
     for (const alter of alterations) {
       const invalid = structuredClone(source);
       alter(invalid);
-      assert.throws(() => seedDatabase(db, invalid), new RegExp(`complete N5 ${id} lesson|in seed: ${id}-`));
+      assert.throws(() => seedDatabase(db, invalid), new RegExp(`complete N5 ${id} lesson|passage.*: ${id}\\.|in seed: ${id} question`));
       assert.deepEqual(questionCounts(db), {});
     }
   });
 }
 
-test('r1 requires a passage, three questions and the reviewed order and answers', async t => {
+test('r1 requires a passage, three questions and consistent positions', async t => {
   const { db } = await context(t, { seed: false });
   const source = await seedFixture('r1');
   for (const alter of [
@@ -518,20 +518,40 @@ test('r1 requires a passage, three questions and the reviewed order and answers'
     seed => { seed.lesson.passage = '   '; },
     seed => { seed.questions.pop(); },
     seed => { seed.questions.reverse(); },
-    seed => { seed.questions[1].answer = 0; },
     seed => { seed.questions[1].position = 3; },
     seed => { seed.questions[2].options[0] = seed.questions[2].options[1]; },
   ]) {
     const invalid = structuredClone(source);
     alter(invalid);
-    assert.throws(() => seedDatabase(db, invalid), /reading passage|exactly 3 r1 questions|in seed: r1-/);
+    assert.throws(() => seedDatabase(db, invalid), /have a passage|at least three r1 questions|in seed: r1 question/);
     assert.deepEqual(questionCounts(db), {});
+  }
+});
+
+test('reseeding a lesson replaces renamed, reordered and removed questions', async t => {
+  const { db } = await context(t);
+  const seed = await seedFixture('k2');
+  const [first, second, third] = seed.questions;
+  seed.questions = [third, { ...first, id: 'k2-renamed' }, second].map((question, index) => ({ ...question, position: index + 1 }));
+  seedDatabase(db, seed);
+  assert.deepEqual(db.prepare("SELECT id FROM questions WHERE lesson_id = 'k2' ORDER BY position").all().map(row => row.id),
+    [third.id, 'k2-renamed', second.id]);
+  assert.equal(questionCounts(db).k1, 4);
+});
+
+test('a new lesson is accepted by its ID prefix without a code change', async t => {
+  const { db, base } = await context(t, { serve: true });
+  const seed = JSON.parse(JSON.stringify(await seedFixture('v1')).replaceAll('"v1', '"v99'));
+  assert.deepEqual(seedDatabase(db, seed), [{ lessonId: 'v99', questionCount: 4 }]);
+  assert.equal((await jsonResponse(base, '/api/lessons/v99')).id, 'v99');
+  for (const id of ['l9', 'x1', 'k0', 'v', 'V1', undefined]) {
+    assert.throws(() => seedDatabase(db, { ...seed, lesson: { ...seed.lesson, id } }), /k, v, g or r ID/);
   }
 });
 
 test('a database failure while writing k2 rolls back lesson and question upserts for the entire batch', async t => {
   const { db } = await context(t, { seed: false });
-  const source = { lesson: await fixture('lesson.json'), questions: await fixture('questions.json') };
+  const source = await seedFixture('k1');
   seedDatabase(db, source);
   db.prepare('UPDATE lessons SET title = ? WHERE id = ?').run('Tiêu đề trước khi seed lại', 'k1');
   db.prepare('UPDATE questions SET prompt = ? WHERE id = ?').run('Câu hỏi trước khi seed lại', 'k1-meaning');

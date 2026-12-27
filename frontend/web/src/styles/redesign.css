@@ -146,8 +146,13 @@ textarea:focus-visible {
   letter-spacing: 0.12em;
 }
 
+.sidebar.collapsed .side-caption {
+  display: none;
+}
+
 .sidebar nav {
   display: grid;
+  align-content: start;
   gap: 5px;
 }
 
@@ -441,6 +446,7 @@ textarea:focus-visible {
 }
 
 .stats-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 15px;
   margin: 20px 0 30px;
 }
@@ -617,6 +623,15 @@ textarea:focus-visible {
 
 .study-character small {
   color: #5f5871;
+}
+
+.study-character > span.is-sentence {
+  padding: 0 16px;
+  font-size: clamp(22px, 2.4vw, 32px);
+  line-height: 1.7;
+  line-break: strict;
+  word-break: auto-phrase;
+  text-wrap: balance;
 }
 
 .study-feature-copy .eyebrow {
@@ -825,7 +840,7 @@ textarea:focus-visible {
 
 .next-lesson {
   min-height: 83px;
-  grid-template-columns: 30px 64px minmax(0, 1fr) auto;
+  grid-template-columns: 30px clamp(96px, 17vw, 220px) minmax(0, 1fr) auto;
   gap: 15px;
   padding: 12px 16px;
   border: 1px solid var(--color-border);
@@ -841,8 +856,19 @@ textarea:focus-visible {
 }
 
 .next-lesson-japanese {
+  min-width: 0;
   color: var(--color-primary);
   font-size: 32px;
+  overflow-wrap: anywhere;
+}
+
+/* Full sentences need a smaller size than single kanji or words. */
+.next-lesson-japanese.is-sentence {
+  font-size: 20px;
+  line-height: 1.6;
+  line-break: strict;
+  word-break: auto-phrase;
+  text-wrap: balance;
 }
 
 .next-lesson-copy .eyebrow {
@@ -1494,6 +1520,30 @@ textarea:focus-visible {
   gap: 11px;
 }
 
+/* Each row is already a card, so the list itself has no frame. */
+.review-list,
+.history-list:not(.quiz-history-list) {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.review-row:last-child {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.filter-panel + .review-list,
+.filter-panel + .bulkbar,
+.filter-panel + .empty-state,
+.bulkbar + .review-list {
+  margin-top: 16px;
+}
+
+.learning-workspace .question-progress {
+  margin: 0 0 23px;
+}
+
 .review-row {
   min-height: 74px;
   gap: 14px;
@@ -1541,11 +1591,13 @@ textarea:focus-visible {
   border: 1px solid #ddd5f1;
   border-radius: 14px;
   background: #f0ecfb;
+  font-size: 14px;
 }
 
 .bulkbar button {
-  min-height: 40px;
+  min-height: 44px;
   color: var(--color-primary);
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -3088,6 +3140,10 @@ html:has(.mock-exam-page.quiz-active) {
 }
 
 @media (max-width: 1100px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .sidebar {
     width: 224px;
   }
@@ -3227,6 +3283,11 @@ html:has(.mock-exam-page.quiz-active) {
     grid-column: 1 / -1;
   }
 
+  /* global.css stretches the first card, which leaves an orphan when there are four. */
+  .stats-grid .stat-card:first-child:not(:nth-last-child(3)) {
+    grid-column: auto;
+  }
+
   .hero-card {
     min-height: 240px;
     padding: 24px 20px;
@@ -3344,12 +3405,17 @@ html:has(.mock-exam-page.quiz-active) {
   }
 
   .next-lesson {
-    grid-template-columns: 22px 48px minmax(0, 1fr);
+    grid-template-columns: 22px minmax(0, 1fr);
     gap: 10px;
   }
 
+  .next-lesson-japanese,
+  .next-lesson-copy {
+    grid-column: 2;
+  }
+
   .next-lesson-actions {
-    grid-column: 3;
+    grid-column: 2;
     justify-content: flex-start;
     margin-top: -3px;
   }
@@ -3554,7 +3620,7 @@ html:has(.mock-exam-page.quiz-active) {
   }
 
   .next-lesson {
-    grid-template-columns: 19px 42px minmax(0, 1fr);
+    grid-template-columns: 19px minmax(0, 1fr);
     gap: 8px;
     padding: 12px;
   }

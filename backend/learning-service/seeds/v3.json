@@ -1,0 +1,90 @@
+{
+  "lesson": {
+    "id": "v3",
+    "title": "学校（がっこう）",
+    "skill": "Từ vựng",
+    "level": "N5",
+    "topic": "Trường học",
+    "japanese": "学校",
+    "reading": "がっこう",
+    "meaning": "trường học",
+    "detail": "Danh từ chỉ trường học. Đi đến trường là 学校へ行きます.",
+    "examples": [
+      {
+        "jp": "毎日学校へ行きます。",
+        "reading": "まいにちがっこうへいきます。",
+        "vi": "Tôi đến trường mỗi ngày."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "v3-reading",
+      "lessonId": "v3",
+      "position": 1,
+      "prompt": "「学校」の読み方はどれですか。",
+      "options": [
+        "がくこう",
+        "がっこ",
+        "がっこう",
+        "かっこう"
+      ],
+      "answer": 2,
+      "explanation": "学校 đọc là がっこう, có âm ngắt っ và trường âm こう.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Trường học"
+    },
+    {
+      "id": "v3-meaning",
+      "lessonId": "v3",
+      "position": 2,
+      "prompt": "「学校」 có nghĩa là gì?",
+      "options": [
+        "Bệnh viện",
+        "Trường học",
+        "Nhà ga",
+        "Ngân hàng"
+      ],
+      "answer": 1,
+      "explanation": "学校 nghĩa là trường học.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Trường học"
+    },
+    {
+      "id": "v3-particle",
+      "lessonId": "v3",
+      "position": 3,
+      "prompt": "Chọn trợ từ để câu 「毎日学校（　）行きます。」 có nghĩa “Tôi đến trường mỗi ngày”.",
+      "options": [
+        "を",
+        "で",
+        "が",
+        "へ"
+      ],
+      "answer": 3,
+      "explanation": "へ chỉ hướng di chuyển và đi với 行きます. Trợ từ này đọc là え.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Trường học"
+    },
+    {
+      "id": "v3-study",
+      "lessonId": "v3",
+      "position": 4,
+      "prompt": "「学校で日本語を勉強します。」 có nghĩa là gì?",
+      "options": [
+        "Tôi học tiếng Nhật ở trường.",
+        "Tôi dạy tiếng Nhật ở trường.",
+        "Tôi học tiếng Nhật ở nhà.",
+        "Tôi đến trường bằng xe buýt."
+      ],
+      "answer": 0,
+      "explanation": "学校で chỉ nơi diễn ra hành động; 勉強します nghĩa là học.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Trường học"
+    }
+  ]
+}

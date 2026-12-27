@@ -1,0 +1,90 @@
+{
+  "lesson": {
+    "id": "g4",
+    "title": "〜ませんか",
+    "skill": "Ngữ pháp",
+    "level": "N5",
+    "topic": "Lời mời",
+    "japanese": "いっしょに映画を見ませんか。",
+    "reading": "いっしょにえいがをみませんか。",
+    "meaning": "Bạn cùng xem phim với tôi nhé?",
+    "detail": "Đổi ます thành ませんか để mời người nghe cùng làm một việc một cách lịch sự.",
+    "examples": [
+      {
+        "jp": "いっしょに昼ご飯を食べませんか。",
+        "reading": "いっしょにひるごはんをたべませんか。",
+        "vi": "Bạn cùng ăn trưa với tôi nhé?"
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "g4-meaning",
+      "lessonId": "g4",
+      "position": 1,
+      "prompt": "「いっしょに昼ご飯を食べませんか。」の意味は？",
+      "options": [
+        "Tôi không ăn trưa.",
+        "Bạn cùng ăn trưa với tôi nhé?",
+        "Bạn đã ăn trưa chưa?",
+        "Xin đừng ăn trưa."
+      ],
+      "answer": 1,
+      "explanation": "いっしょに là cùng nhau; 食べませんか ở đây là lời mời, không phải câu phủ định.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Lời mời"
+    },
+    {
+      "id": "g4-use",
+      "lessonId": "g4",
+      "position": 2,
+      "prompt": "Trong bài, mẫu câu 〜ませんか dùng để làm gì?",
+      "options": [
+        "Cấm người nghe làm một việc",
+        "Kể một việc đã làm",
+        "Mời người nghe cùng làm một việc",
+        "Xin phép làm một việc"
+      ],
+      "answer": 2,
+      "explanation": "いっしょに〜ませんか là cách mời lịch sự.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Lời mời"
+    },
+    {
+      "id": "g4-complete",
+      "lessonId": "g4",
+      "position": 3,
+      "prompt": "Chọn phần để câu 「いっしょに公園へ（　）。」 có nghĩa “Bạn cùng đi công viên với tôi nhé?”.",
+      "options": [
+        "行きませんか",
+        "行きました",
+        "行きません",
+        "行ってください"
+      ],
+      "answer": 0,
+      "explanation": "行きます đổi ます thành ませんか để thành lời mời 行きませんか.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Lời mời"
+    },
+    {
+      "id": "g4-reply",
+      "lessonId": "g4",
+      "position": 4,
+      "prompt": "Bạn muốn nhận lời mời 「いっしょにお茶を飲みませんか。」. Câu trả lời nào phù hợp?",
+      "options": [
+        "すみません、ちょっと…。",
+        "いいえ、飲みません。",
+        "さようなら。",
+        "ええ、飲みましょう。"
+      ],
+      "answer": 3,
+      "explanation": "ええ、〜ましょう là cách nhận lời. すみません、ちょっと… là cách từ chối khéo.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Lời mời"
+    }
+  ]
+}

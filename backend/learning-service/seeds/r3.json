@@ -1,0 +1,85 @@
+{
+  "lesson": {
+    "id": "r3",
+    "title": "Tin nhắn rủ đi biển",
+    "skill": "Đọc hiểu",
+    "level": "N5",
+    "topic": "Tin nhắn",
+    "japanese": "田中さんのメッセージ",
+    "reading": "たなかさんのメッセージ",
+    "meaning": "Tin nhắn của Tanaka",
+    "detail": "Đọc tin nhắn để tìm nơi đi, giờ hẹn, chỗ gặp và đồ cần mang theo.",
+    "examples": [],
+    "passage": "ミンさん、こんにちは。土曜日、いっしょに海へ行きませんか。午前９時に駅の前で会いましょう。お昼ご飯は海の近くの店で食べます。飲み物を持ってきてください。田中"
+  },
+  "questions": [
+    {
+      "id": "r3-destination",
+      "lessonId": "r3",
+      "position": 1,
+      "prompt": "田中さんはミンさんとどこへ行きたいですか。",
+      "options": [
+        "山",
+        "海",
+        "公園",
+        "図書館"
+      ],
+      "answer": 1,
+      "explanation": "「いっしょに海へ行きませんか」 là lời rủ cùng đi biển.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Tin nhắn"
+    },
+    {
+      "id": "r3-meeting-place",
+      "lessonId": "r3",
+      "position": 2,
+      "prompt": "二人はどこで会いますか。",
+      "options": [
+        "駅の前",
+        "店の前",
+        "海の近く",
+        "ミンさんの家"
+      ],
+      "answer": 0,
+      "explanation": "「駅の前で会いましょう」 nghĩa là hẹn gặp trước nhà ga.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Tin nhắn"
+    },
+    {
+      "id": "r3-meeting-time",
+      "lessonId": "r3",
+      "position": 3,
+      "prompt": "二人は何時に会いますか。",
+      "options": [
+        "午前８時",
+        "午後９時",
+        "午前９時",
+        "午後８時"
+      ],
+      "answer": 2,
+      "explanation": "「午前９時に」 nghĩa là lúc 9 giờ sáng.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Tin nhắn"
+    },
+    {
+      "id": "r3-bring",
+      "lessonId": "r3",
+      "position": 4,
+      "prompt": "ミンさんは何を持っていきますか。",
+      "options": [
+        "お昼ご飯",
+        "カメラ",
+        "かさ",
+        "飲み物"
+      ],
+      "answer": 3,
+      "explanation": "「飲み物を持ってきてください」 là lời nhờ mang đồ uống đến. Bữa trưa thì ăn ở quán gần biển.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Tin nhắn"
+    }
+  ]
+}

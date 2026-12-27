@@ -1,6 +1,6 @@
 # Kotoba React Prototype
 
-This frontend is a React, TypeScript, and Vite prototype. Learning supplies `k1`, `k2`, `v1`, `g1`, `r1`, and N5 mixed practice. Listening supplies `l1`. The browser grades attempts, and Progress stores signed-in results for the six lessons, mixed practice and its skill retries, and the N5 sample exam. Preferences, review items, lesson completion and device history use `localStorage`.
+This frontend is a React, TypeScript, and Vite prototype. Learning supplies `k1`, `k2`, `v1`, `g1`, `r1`, and N5 mixed practice. Listening supplies `l1`. The browser grades attempts, and Progress stores signed-in results for the six lessons, mixed practice and its skill retries, and the N5 sample exam. Preferences, review items, lesson completion, device history and the log of submitted quizzes use `localStorage`.
 
 ## Run locally
 
@@ -43,6 +43,8 @@ The Library independently loads [Learning summaries](../../shared/api-contracts/
 - Signed-in lesson attempts for `k1`, `k2`, `v1`, `g1`, `r1`, and `l1` save their snapshots through `/api/progress`. Open them in **Tiến độ → Kết quả trên tài khoản** from any profile signed in to the same account. The review keeps the `r1` passage and the `l1` transcript and audio path. If saving fails, **Thử lại** resends the same attempt ID and snapshot. [Progress contract](../../shared/api-contracts/progress/README.md)
 - Responsive dashboard, content library, and N5/N4 sample content across Kanji, vocabulary, grammar, and listening.
 - Lesson details with interactive ruby furigana, review list, flashcards, and quiz review.
+- **Ôn tập** lists saved lessons with the newest first. **Ôn các mục đã chọn** opens `/review/session?ids=...` with only those items; without `ids` a session covers the whole list. Each session covers one skill. **Trắc nghiệm** asks every question of the chosen lessons, from Learning or Listening for API lessons, with the reading passage or audio. Lessons without questions are named and skipped. Review answers are not saved.
+- The daily goal is a number of quizzes (lesson, mixed, custom or mock exam) submitted on this device on the learner's local calendar day. Account results are counted too: `kotoba-activity-v1` keeps the ID and submission time of the last 200 submissions. It is not synced between devices.
 - Custom quizzes, section-based and full mock-test flows, results, progress, and preferences.
 - Lesson practice at `/quiz?lessonId=...`, with four questions each for N5 日, 食, 水, and 〜てください. A practice attempt fixes its questions and order when it starts.
 - **Ở quán cà phê** (`l1`) loads its lesson and three questions from the Listening API. Vite serves the Japanese audio from `/audio/n5/l1-cafe.wav` on the same origin. The lesson lets learners reveal the transcript. The quiz reveals it in the review after submission. Snapshots saved both before and after the service move retain the transcript and audio path for review and retry. [Listening API contract](../../shared/api-contracts/listening-l1/README.md) · [Audio credits](public/audio/n5/l1-cafe-credits.txt)
@@ -57,7 +59,7 @@ Account history in **Tiến độ** uses server-side filters for lesson practice
 
 Mock-exam results carry an `exam` snapshot with the scope, ordered sections and question IDs, and duration. A signed-in draft is bound to the account that started it. Guest and older device drafts resume in the same tab and save to device history. The manual submit button and deadline share one save. If saving fails, **Thử lại** sends the same ID, choices, submission time, and completion reason. In another browser profile, sign in with the same account and open **Tiến độ → Kết quả trên tài khoản** to see the total, scores by section and answer review. **Làm lại** uses the saved scope and questions with blank choices, a new ID, and a fresh timer. [Two-profile quick check](../../README.md#6-start-the-web-frontend)
 
-The N4 listening sample uses a mock player. N3–N1 remain selectable for future content; sample learning data currently covers N5 and N4. The client data types and mock-data layer are isolated so API services can replace them later.
+The N4 listening sample has no audio. N3–N1 remain selectable for future content; sample learning data currently covers N5 and N4. The client data types and mock-data layer are isolated so API services can replace them later.
 
 ## Verify quiz data and scoring
 
@@ -79,7 +81,10 @@ brave --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --remote-deb
 node tests/learning-k1.e2e.mjs
 WEB_TEST_URL=http://127.0.0.1:5176 node tests/auth.e2e.mjs
 WEB_TEST_URL=http://127.0.0.1:5176 node tests/progress.e2e.mjs
+node --experimental-strip-types tests/review.e2e.mjs
 ```
+
+CI runs the frontend unit tests, the build and every backend service's tests on pull requests and on pushes to `master`. The browser suites are not part of CI yet. `review.e2e.mjs` covers the review list, review sessions, the daily goal and settings; it registers an account, so use temporary Auth and Progress databases.
 
 Use your Chrome/Chromium/Brave executable in the second command. `WEB_TEST_URL` and `BROWSER_CDP_URL` override the test defaults (`http://127.0.0.1:5176`, `http://127.0.0.1:9230`). Successful requests travel through Vite and the Gateway to the real APIs. Explicit fetch fault injection covers slow responses, errors, invalid payloads, and transports resolving after navigation. The suite checks quiz flows, audio playback, local results/history/retry, duplicate submit, library filters, independent request retry, and mobile loading/error layout. It blocks external Google Fonts requests to keep navigation checks independent of that service (screenshots use fallback fonts). Screenshots are written under `/tmp/learning-k1-*.png`.
 

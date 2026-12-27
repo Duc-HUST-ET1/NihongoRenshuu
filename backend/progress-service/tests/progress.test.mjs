@@ -19,7 +19,8 @@ const initialMigration = '001_attempts.sql';
 const n5Migration = '002_n5_lesson_attempts.sql';
 const mixedMigration = '003_n5_mixed_attempts.sql';
 const mockMigration = '004_n5_mock_attempts.sql';
-const migrationVersions = [initialMigration, n5Migration, mixedMigration, mockMigration];
+const anyLessonMigration = '005_any_lesson_attempts.sql';
+const migrationVersions = [initialMigration, n5Migration, mixedMigration, mockMigration, anyLessonMigration];
 const mixedQuestions = JSON.parse(await readFile(new URL(
   '../../../shared/api-contracts/practice-n5-mixed/questions.json', import.meta.url,
 ), 'utf8'));
@@ -517,7 +518,7 @@ test('concurrent retries keep the first snapshot for one account and the same ID
   assert.equal(db.prepare('SELECT count(*) AS count FROM attempts WHERE id = ?').get(original.id).count, 2);
 });
 
-test('only consistent and ordered k1 snapshots can be stored, including valid missed-question subsets', async t => {
+test('only self-consistent k1 snapshots can be stored, including valid missed-question subsets', async t => {
   const { request } = await startStack(t);
   const attempt = makeAttempt();
   const send = (body) => request(attemptsPath, { method: 'POST', body, cookie: alice });
@@ -528,6 +529,11 @@ test('only consistent and ordered k1 snapshots can be stored, including valid mi
     { ...attempt, submittedAt: '2026-12-24T07:00:00.000Z' },
     { ...attempt, correctCount: 4 },
     { ...attempt, questionIds: [...attempt.questionIds].reverse() },
+    { ...attempt, questionIds: [], questions: [], answers: [], correctCount: 0, totalCount: 0 },
+    Object.fromEntries(Object.entries(attempt).map(([key, value]) =>
+      [key, ['questionIds', 'questions', 'answers'].includes(key) ? value.map(() => value[0]) : value])),
+    JSON.parse(JSON.stringify(attempt).replaceAll('"k1-', '"k2-')),
+    ...['k0', 'k', 'n5', 'K1', 'k1x', ['k1'], 'k1234567'].map(lessonId => ({ ...attempt, lessonId })),
     { ...attempt, questions: [...attempt.questions.slice(0, 3), { ...attempt.questions[3], explanation: '' }] },
     { ...attempt, answers: [...attempt.answers.slice(0, 3), { questionId: attempt.questionIds[3], selectedOption: 4 }] },
     { ...attempt, answers: [...attempt.answers.slice(0, 3), { questionId: attempt.questionIds[3] }] },
@@ -544,7 +550,6 @@ test('only consistent and ordered k1 snapshots can be stored, including valid mi
   partial.answers = partial.answers.slice(2);
   partial.correctCount = 2;
   partial.totalCount = 2;
-  assert.equal((await send(partial)).status, 400);
   partial.missedRetryOf = attempt.id;
   assert.deepEqual(await send(partial), { status: 201, body: { attempt: partial } });
 });
@@ -583,6 +588,29 @@ test('reading and listening require valid saved media and keep it on missed-ques
     };
     assert.equal((await send({ ...missed, questionIds: missed.questionIds.toReversed() })).status, 400);
     assert.deepEqual(await send(missed), { status: 201, body: { attempt: missed } });
+  }
+});
+
+test('a lesson Progress has never seen is saved and filtered by its ID', async t => {
+  const { request, db } = await startStack(t, { viaGateway: true });
+  const send = body => request(attemptsPath, { method: 'POST', body, cookie: alice });
+  const attempts = [['k1', 'k42'], ['r1', 'r7'], ['l1', 'l12']].map(([source, id]) =>
+    JSON.parse(JSON.stringify(makeAttempt({ lessonId: source })).replaceAll(`"${source}`, `"${id}`)));
+  for (const attempt of attempts) {
+    assert.deepEqual(await send(attempt), { status: 201, body: { attempt } }, attempt.lessonId);
+    assert.deepEqual(await request(`${attemptsPath}?type=lesson&lessonId=${attempt.lessonId}`, { cookie: alice }),
+      { status: 200, body: { attempts: [attempt] } });
+  }
+  assert.deepEqual(await request(`${attemptsPath}?lessonId=v99`, { cookie: alice }), { status: 200, body: { attempts: [] } });
+  // Skill, passage and audio still have to match what the ID stands for.
+  const { passage, ...withoutPassage } = attempts[1];
+  assert.equal((await send({ ...withoutPassage, id: randomUUID() })).status, 400);
+  assert.equal((await send(JSON.parse(JSON.stringify({ ...attempts[0], id: randomUUID() }).replaceAll('"k42', '"v42')))).status, 400);
+
+  const insert = db.prepare(`INSERT INTO attempts (user_id, id, attempt_type, lesson_id, submitted_at, attempt_json)
+    VALUES ('account-a', ?, 'lesson', ?, 0, '{}')`);
+  for (const lessonId of ['k0', 'k', 'k1x', 'n5', '', null]) {
+    assert.throws(() => insert.run(randomUUID(), lessonId), /CHECK constraint failed/, String(lessonId));
   }
 });
 
@@ -764,4 +792,32 @@ test('Auth timeout, malformed response and outage are recoverable errors and do 
   const list = await request(listPath, { cookie: alice });
   assert.equal(list.status, 503);
   assert.equal(list.body.error.code, 'AUTH_UNAVAILABLE');
+});
+
+test('migrating a Sprint 18 SQLite copy preserves every row before storing a new lesson', async t => {
+  const olderAttempts = [
+    makeAttempt(),
+    makeAttempt({ lessonId: 'l1', submittedAt: '2026-12-24T09:30:00.000Z' }),
+    makeMixedAttempt({ choices: [0, 1, 0, 3, 1, null] }),
+    makeMockResult('all'),
+  ];
+  const otherOwner = makeAttempt({ id: olderAttempts[0].id, choices: [0, 1, 2, 3] });
+  const versions = migrationVersions.slice(0, -1);
+  const { databaseSource, expectedRows, expectedMigrations } = await createLegacyDatabase(t, versions, [
+    ...olderAttempts.map(attempt => ['account-a', attempt]), ['account-b', otherOwner],
+  ]);
+  const { db, request } = await startStack(t, { databaseSource, appliedMigrations: versions, viaGateway: true });
+
+  assert.equal(expectedRows.length, 5);
+  assert.deepEqual(storedRows(db, true), expectedRows);
+  assert.deepEqual(appliedMigrations(db).slice(0, versions.length), expectedMigrations);
+  assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+  assert.deepEqual(db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'attempts_%' ORDER BY name").all()
+    .map(row => row.name), ['attempts_account_history', 'attempts_history']);
+  assert.deepEqual(await request(attemptsPath, { cookie: alice }), { status: 200, body: { attempts: olderAttempts.toReversed() } });
+  assert.deepEqual(await request(attemptsPath, { cookie: bob }), { status: 200, body: { attempts: [otherOwner] } });
+
+  const added = JSON.parse(JSON.stringify(makeAttempt({ submittedAt: '2026-12-28T09:00:00.000Z' })).replaceAll('"k1', '"k4'));
+  assert.equal((await request(attemptsPath, { method: 'POST', cookie: alice, body: added })).status, 201);
+  assert.deepEqual(storedRows(db, true).filter(row => row.lesson_id !== 'k4'), expectedRows);
 });

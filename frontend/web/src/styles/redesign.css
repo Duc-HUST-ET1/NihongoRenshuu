@@ -1318,6 +1318,30 @@ textarea:focus-visible {
   background: #fff8ed;
 }
 
+.sync-notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px clamp(20px, 3.2vw, 46px);
+  border-bottom: 1px solid #f0dfc7;
+  background: #fff8ed;
+}
+
+.sync-notice p {
+  flex: 1 1 260px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.sync-status {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
 .lesson-detail-layout {
   grid-template-columns: minmax(0, 1fr) minmax(230px, 0.34fr);
   gap: 20px;

@@ -1,8 +1,10 @@
 import { createServer } from 'node:http';
 import { isAttemptId, isProgressLessonId, readAttempt } from './attempt.mjs';
-import { createProgressRepository } from './database.mjs';
+import { createProgressRepository, createStudyRepository } from './database.mjs';
+import { readStudyChanges } from './study.mjs';
 
 const attemptsPath = '/api/progress/attempts';
+const studyPath = '/api/progress/study';
 const maxBodyBytes = 32 * 1024;
 const attemptTypes = new Set(['lesson', 'mixed', 'mock']);
 
@@ -16,6 +18,10 @@ class RequestError extends Error {
 
 function invalidAttempt(message = 'Kết quả luyện tập N5 không hợp lệ.') {
   return new RequestError(400, 'INVALID_ATTEMPT', message);
+}
+
+function invalidStudy(message = 'Thay đổi dữ liệu học không hợp lệ.') {
+  return new RequestError(400, 'INVALID_STUDY', message);
 }
 
 function readAttemptFilters(searchParams) {
@@ -48,10 +54,10 @@ function sendError(response, status, code, message, headers) {
   sendJson(response, status, { error: { code, message } }, headers);
 }
 
-async function readJson(request) {
+async function readJson(request, invalid) {
   const contentType = request.headers['content-type']?.split(';')[0].trim().toLowerCase();
-  if (contentType !== 'application/json') throw invalidAttempt('Yêu cầu phải có định dạng JSON.');
-  const tooLarge = () => invalidAttempt('Dữ liệu gửi lên quá lớn.');
+  if (contentType !== 'application/json') throw invalid('Yêu cầu phải có định dạng JSON.');
+  const tooLarge = () => invalid('Dữ liệu gửi lên quá lớn.');
   if (Number(request.headers['content-length']) > maxBodyBytes) throw tooLarge();
   const chunks = [];
   let length = 0;
@@ -63,7 +69,7 @@ async function readJson(request) {
   try {
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
   } catch {
-    throw invalidAttempt('Dữ liệu JSON không hợp lệ.');
+    throw invalid('Dữ liệu JSON không hợp lệ.');
   }
 }
 
@@ -97,18 +103,21 @@ export function createProgressServer(db, { authTarget = 'http://127.0.0.1:3003',
   }
   const sessionUrl = new URL('/api/auth/session', authOrigin);
   const repository = createProgressRepository(db);
+  const study = createStudyRepository(db);
 
   return createServer(async (request, response) => {
     try {
       const { pathname, searchParams } = new URL(request.url, 'http://localhost');
       const isCollection = pathname === attemptsPath;
       const detail = /^\/api\/progress\/attempts\/([^/]+)$/.exec(pathname);
-      if (!isCollection && !detail) {
+      const isStudy = pathname === studyPath;
+      if (!isCollection && !detail && !isStudy) {
         sendError(response, 404, 'NOT_FOUND', 'Không tìm thấy đường dẫn.');
         return;
       }
-      if (request.method !== 'GET' && !(isCollection && request.method === 'POST')) {
-        sendError(response, 405, 'METHOD_NOT_ALLOWED', 'Phương thức không được hỗ trợ.', { Allow: isCollection ? 'GET, POST' : 'GET' });
+      const methods = isCollection ? ['GET', 'POST'] : isStudy ? ['GET', 'PATCH'] : ['GET'];
+      if (!methods.includes(request.method)) {
+        sendError(response, 405, 'METHOD_NOT_ALLOWED', 'Phương thức không được hỗ trợ.', { Allow: methods.join(', ') });
         return;
       }
 
@@ -116,13 +125,21 @@ export function createProgressServer(db, { authTarget = 'http://127.0.0.1:3003',
       response.once('close', () => controller.abort());
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(authTimeoutMs)]);
       const userId = await getUserId(request.headers.cookie, sessionUrl, signal);
-      if (!userId) throw new RequestError(401, 'AUTH_REQUIRED', 'Vui lòng đăng nhập để dùng lịch sử tài khoản.');
+      if (!userId) throw new RequestError(401, 'AUTH_REQUIRED', 'Vui lòng đăng nhập để dùng dữ liệu tài khoản.');
       const expectedAccount = request.headers['x-progress-account'];
       if (expectedAccount !== undefined && expectedAccount !== userId) {
         throw new RequestError(409, 'SESSION_CHANGED', 'Phiên đăng nhập đã đổi. Vui lòng kiểm tra tài khoản rồi thử lại.');
       }
 
-      if (detail) {
+      if (isStudy) {
+        if (request.method === 'GET') {
+          sendJson(response, 200, { study: study.getStudy(userId) });
+          return;
+        }
+        const changes = readStudyChanges(await readJson(request, invalidStudy));
+        if (!changes) throw invalidStudy();
+        sendJson(response, 200, { study: study.changeStudy(userId, changes) });
+      } else if (detail) {
         const attempt = isAttemptId(detail[1]) ? repository.getAttempt(userId, detail[1]) : null;
         if (!attempt) throw new RequestError(404, 'ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt luyện.');
         sendJson(response, 200, { attempt });
@@ -130,7 +147,7 @@ export function createProgressServer(db, { authTarget = 'http://127.0.0.1:3003',
         const { type, lessonId } = readAttemptFilters(searchParams);
         sendJson(response, 200, { attempts: repository.listAttempts(userId, lessonId, type) });
       } else {
-        const body = await readJson(request);
+        const body = await readJson(request, invalidAttempt);
         const existing = isAttemptId(body?.id) ? repository.getAttempt(userId, body.id) : null;
         if (existing) {
           sendJson(response, 200, { attempt: existing });
@@ -147,7 +164,7 @@ export function createProgressServer(db, { authTarget = 'http://127.0.0.1:3003',
       if (error instanceof RequestError) sendError(response, error.status, error.code, error.message);
       else {
         console.error('Progress API request failed:', error);
-        sendError(response, 500, 'INTERNAL_ERROR', 'Không thể xử lý kết quả luyện tập. Vui lòng thử lại.');
+        sendError(response, 500, 'INTERNAL_ERROR', 'Không thể xử lý dữ liệu tiến độ. Vui lòng thử lại.');
       }
     }
   });

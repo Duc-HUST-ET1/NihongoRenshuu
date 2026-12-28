@@ -13,6 +13,7 @@ import { migrateDatabase, openDatabase } from '../src/database.mjs';
 import { createProgressServer } from '../src/server.mjs';
 
 const attemptsPath = '/api/progress/attempts';
+const studyPath = '/api/progress/study';
 const listPath = `${attemptsPath}?lessonId=k1`;
 const lessonIds = ['k1', 'k2', 'v1', 'g1', 'r1', 'l1'];
 const initialMigration = '001_attempts.sql';
@@ -20,7 +21,8 @@ const n5Migration = '002_n5_lesson_attempts.sql';
 const mixedMigration = '003_n5_mixed_attempts.sql';
 const mockMigration = '004_n5_mock_attempts.sql';
 const anyLessonMigration = '005_any_lesson_attempts.sql';
-const migrationVersions = [initialMigration, n5Migration, mixedMigration, mockMigration, anyLessonMigration];
+const studyMigration = '006_study_state.sql';
+const migrationVersions = [initialMigration, n5Migration, mixedMigration, mockMigration, anyLessonMigration, studyMigration];
 const mixedQuestions = JSON.parse(await readFile(new URL(
   '../../../shared/api-contracts/practice-n5-mixed/questions.json', import.meta.url,
 ), 'utf8'));
@@ -802,7 +804,7 @@ test('migrating a Sprint 18 SQLite copy preserves every row before storing a new
     makeMockResult('all'),
   ];
   const otherOwner = makeAttempt({ id: olderAttempts[0].id, choices: [0, 1, 2, 3] });
-  const versions = migrationVersions.slice(0, -1);
+  const versions = migrationVersions.slice(0, migrationVersions.indexOf(anyLessonMigration));
   const { databaseSource, expectedRows, expectedMigrations } = await createLegacyDatabase(t, versions, [
     ...olderAttempts.map(attempt => ['account-a', attempt]), ['account-b', otherOwner],
   ]);
@@ -820,4 +822,69 @@ test('migrating a Sprint 18 SQLite copy preserves every row before storing a new
   const added = JSON.parse(JSON.stringify(makeAttempt({ submittedAt: '2026-12-28T09:00:00.000Z' })).replaceAll('"k1', '"k4'));
   assert.equal((await request(attemptsPath, { method: 'POST', cookie: alice, body: added })).status, 201);
   assert.deepEqual(storedRows(db, true).filter(row => row.lesson_id !== 'k4'), expectedRows);
+});
+
+const emptyStudy = { learned: [], review: [], settings: {} };
+
+test('study lists and settings round trip through Gateway and stay with their account', async t => {
+  const { request } = await startStack(t, { viaGateway: true });
+  const change = (body, cookie = alice) => request(studyPath, { method: 'PATCH', cookie, body });
+  assert.deepEqual(await request(studyPath, { cookie: alice }), { status: 200, body: { study: emptyStudy } });
+
+  const settings = { level: 'N4', dailyQuizzes: 3, furigana: true, name: 'Lan', onboarded: true };
+  assert.deepEqual(await change({ learned: { add: ['k1'] }, review: { add: ['v1', 'k3', 'r1'] }, settings }), {
+    status: 200, body: { study: { learned: ['k1'], review: ['v1', 'k3', 'r1'], settings } },
+  });
+  const changed = await change({ review: { add: ['l1'], remove: ['k3'] }, settings: { level: 'N5' } });
+  const expected = { learned: ['k1'], review: ['v1', 'r1', 'l1'], settings: { ...settings, level: 'N5' } };
+  assert.deepEqual(changed, { status: 200, body: { study: expected } });
+  assert.deepEqual(await request(studyPath, { cookie: alice }), changed);
+  assert.deepEqual(await request(studyPath, { cookie: bob }), { status: 200, body: { study: emptyStudy } });
+});
+
+test('repeated and concurrent study changes from two devices keep both', async t => {
+  const { request } = await startStack(t);
+  const change = body => request(studyPath, { method: 'PATCH', cookie: alice, body });
+  await change({ review: { add: ['k1', 'k2'] } });
+  await Promise.all([
+    change({ review: { add: ['v1'] }, settings: { furigana: true } }),
+    change({ review: { remove: ['k1'] }, settings: { dailyQuizzes: 5 } }),
+    change({ review: { remove: ['k1'] } }),
+  ]);
+  // A resend after a lost response, and a removal of a lesson that is not in the list.
+  const repeated = await change({ review: { add: ['v1', 'v1'], remove: ['g1'] } });
+  assert.deepEqual(repeated.body.study, { learned: [], review: ['k2', 'v1'], settings: { furigana: true, dailyQuizzes: 5 } });
+  // Adding a lesson again after removing it makes it the newest.
+  assert.deepEqual((await change({ review: { remove: ['k2'] } })).body.study.review, ['v1']);
+  assert.deepEqual((await change({ review: { add: ['k2'] } })).body.study.review, ['v1', 'k2']);
+});
+
+test('study changes need a session and an invalid request changes nothing', async t => {
+  const { request, db } = await startStack(t);
+  const change = (body, options = { cookie: alice }) => request(studyPath, { method: 'PATCH', body, ...options });
+  for (const response of [await request(studyPath), await change({ learned: { add: ['k1'] } }, {})]) {
+    assert.deepEqual([response.status, response.body.error.code], [401, 'AUTH_REQUIRED']);
+  }
+  const stale = await change({ learned: { add: ['k1'] } }, { cookie: bob, expectedAccount: 'account-a' });
+  assert.deepEqual([stale.status, stale.body.error.code], [409, 'SESSION_CHANGED']);
+
+  const valid = { learned: { add: ['k1'] } };
+  for (const body of [
+    [], null, 'k1', { ...valid, quizResults: [] }, { ...valid, review: ['k1'] }, { ...valid, review: { add: 'k1' } },
+    { ...valid, review: { set: ['k1'] } }, { ...valid, review: { add: ['x1'] } }, { ...valid, review: { remove: [1] } },
+    { ...valid, review: { add: ['k2'], remove: ['k2'] } }, { ...valid, review: { add: Array(501).fill('k1') } },
+    { ...valid, settings: null }, { ...valid, settings: { level: 'N6' } }, { ...valid, settings: { dailyQuizzes: 0 } },
+    { ...valid, settings: { dailyQuizzes: '2' } }, { ...valid, settings: { furigana: 1 } },
+    { ...valid, settings: { name: 'a'.repeat(81) } }, { ...valid, settings: { theme: 'dark' } },
+    { ...valid, settings: { toString: true } },
+  ]) {
+    const response = await change(body);
+    assert.deepEqual([response.status, response.body.error?.code], [400, 'INVALID_STUDY'], JSON.stringify(body)?.slice(0, 80));
+  }
+  assert.deepEqual((await request(studyPath, { cookie: alice })).body.study, emptyStudy);
+  assert.equal(db.prepare('SELECT count(*) AS count FROM study_lessons').get().count, 0);
+
+  for (const [path, method] of [[studyPath, 'POST'], [studyPath, 'DELETE'], [attemptsPath, 'PATCH']]) {
+    assert.equal((await request(path, { method, cookie: alice })).status, 405, `${method} ${path}`);
+  }
 });

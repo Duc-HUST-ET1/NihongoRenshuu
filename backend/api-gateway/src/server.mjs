@@ -45,6 +45,12 @@ export function createGateway({ learningTarget = 'http://127.0.0.1:3001', listen
 
   return createServer((request, response) => {
     const [path] = request.url.split('?', 1);
+    // Only about the Gateway itself: a stopped service must not get it restarted.
+    if (path === '/health') {
+      response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      response.end(JSON.stringify({ status: 'ok' }));
+      return;
+    }
     const route = routes.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`));
     if (!route) {
       sendError(response, 404, 'NOT_FOUND', 'Không tìm thấy đường dẫn.');

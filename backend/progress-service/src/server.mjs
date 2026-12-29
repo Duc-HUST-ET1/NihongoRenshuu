@@ -104,10 +104,17 @@ export function createProgressServer(db, { authTarget = 'http://127.0.0.1:3003',
   const sessionUrl = new URL('/api/auth/session', authOrigin);
   const repository = createProgressRepository(db);
   const study = createStudyRepository(db);
+  // Reads a migrated table, so a missing or broken database is not reported as healthy.
+  const checkDatabase = db.prepare('SELECT version FROM schema_migrations LIMIT 1');
 
   return createServer(async (request, response) => {
     try {
       const { pathname, searchParams } = new URL(request.url, 'http://localhost');
+      if (pathname === '/health') {
+        checkDatabase.get();
+        sendJson(response, 200, { status: 'ok' });
+        return;
+      }
       const isCollection = pathname === attemptsPath;
       const detail = /^\/api\/progress\/attempts\/([^/]+)$/.exec(pathname);
       const isStudy = pathname === studyPath;

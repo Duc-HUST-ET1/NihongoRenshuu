@@ -163,3 +163,11 @@ test('invalid requests, methods, and paths leave an empty account table', async 
   assert.equal((await request('unknown', { expectedStatus: 404 })).payload.error.code, 'NOT_FOUND');
   assert.equal(db.prepare('SELECT count(*) AS n FROM users').get().n, 0);
 });
+
+test('health needs no session and fails when the database cannot be read', async t => {
+  const { db, request } = await fixture(t);
+  assert.deepEqual((await request('../../health')).payload, { status: 'ok' });
+  db.exec('DROP TABLE schema_migrations');
+  t.mock.method(console, 'error', () => {});
+  await request('../../health', { expectedStatus: 500 });
+});

@@ -8,9 +8,16 @@ function sendJson(response, status, body, headers = {}) {
 
 export function createLearningServer(db) {
   const repository = createLessonRepository(db);
+  // Reads a migrated table, so a missing or broken database is not reported as healthy.
+  const checkDatabase = db.prepare('SELECT version FROM schema_migrations LIMIT 1');
   return createServer((request, response) => {
     try {
       const { pathname: path, searchParams } = new URL(request.url, 'http://localhost');
+      if (path === '/health') {
+        checkDatabase.get();
+        sendJson(response, 200, { status: 'ok' });
+        return;
+      }
       const isList = path === '/api/lessons';
       const isN5Mixed = path === '/api/practice/n5-mixed';
       const route = /^\/api\/lessons\/([^/]+)(\/questions)?$/.exec(path);

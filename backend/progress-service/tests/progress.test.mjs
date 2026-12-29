@@ -888,3 +888,13 @@ test('study changes need a session and an invalid request changes nothing', asyn
     assert.equal((await request(path, { method, cookie: alice })).status, 405, `${method} ${path}`);
   }
 });
+
+test('health does not depend on Auth and fails when the database cannot be read', async t => {
+  const { request, auth, authRequests, db } = await startStack(t);
+  await close(auth);
+  assert.deepEqual(await request('/health'), { status: 200, body: { status: 'ok' } });
+  assert.deepEqual(authRequests, []);
+  db.exec('DROP TABLE schema_migrations');
+  t.mock.method(console, 'error', () => {});
+  assert.equal((await request('/health')).status, 500);
+});

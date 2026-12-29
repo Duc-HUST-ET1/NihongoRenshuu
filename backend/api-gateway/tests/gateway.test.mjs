@@ -234,3 +234,14 @@ test('checks upstream origins and timeout at startup', () => {
     assert.throws(() => createGateway({ upstreamTimeoutMs: timeout }), /UPSTREAM_TIMEOUT_MS/);
   }
 });
+
+test('health answers for the Gateway alone while services are down', async t => {
+  const learning = echo('Learning');
+  const listening = echo('Listening');
+  const { base } = await testStack(t, learning, listening);
+  await Promise.all([stop(learning), stop(listening)]);
+  const health = await fetch(`${base}/health`);
+  assert.deepEqual([health.status, await health.json()], [200, { status: 'ok' }]);
+  assert.equal((await fetch(`${base}/api/lessons`)).status, 502);
+  assert.equal((await fetch(`${base}/health/learning`)).status, 404);
+});

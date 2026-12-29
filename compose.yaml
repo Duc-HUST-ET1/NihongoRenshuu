@@ -1,0 +1,84 @@
+# The whole application: docker compose up --build --wait, then open http://localhost:8080
+name: kotoba
+
+x-container: &container
+  restart: unless-stopped
+  # Nothing here needs root or a writable image. Data goes to the volumes only.
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  web:
+    <<: *container
+    build: { context: ., dockerfile: frontend/web/Dockerfile }
+    # nginx writes its generated configuration and temporary files as user 101.
+    tmpfs: ["/tmp:uid=101,gid=101", "/etc/nginx/conf.d:uid=101,gid=101"]
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:8080"]
+    networks: [public]
+    depends_on: [gateway]
+
+  gateway:
+    <<: *container
+    build: { context: ., dockerfile: backend/api-gateway/Dockerfile }
+    environment:
+      LEARNING_API_TARGET: http://learning:3001
+      LISTENING_API_TARGET: http://listening:3002
+      AUTH_API_TARGET: http://auth:3003
+      PROGRESS_API_TARGET: http://progress:3004
+    networks: [public, services]
+    depends_on: [learning, listening, auth, progress]
+
+  # Each service migrates its own database before it starts, so a new image brings its schema.
+  # `exec` lets the service receive the stop signal and close the database.
+  learning:
+    <<: *container
+    build: { context: ., dockerfile: backend/learning-service/Dockerfile }
+    command: sh -c "node src/cli.mjs migrate && node src/cli.mjs seed && exec node src/cli.mjs serve"
+    tmpfs: [/tmp]
+    volumes: ["learning-data:/data"]
+    networks: [services]
+
+  listening:
+    <<: *container
+    build: { context: ., dockerfile: backend/listening-service/Dockerfile }
+    command: sh -c "node src/cli.mjs migrate && node src/cli.mjs seed && exec node src/cli.mjs serve"
+    tmpfs: [/tmp]
+    volumes: ["listening-data:/data"]
+    networks: [services]
+
+  auth:
+    <<: *container
+    build: { context: ., dockerfile: backend/auth-service/Dockerfile }
+    command: sh -c "node src/cli.mjs migrate && exec node src/cli.mjs serve"
+    environment:
+      # Set to 1 once the site is served over HTTPS. Browsers drop Secure cookies on plain HTTP.
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-0}
+    tmpfs: [/tmp]
+    volumes: ["auth-data:/data"]
+    networks: [services]
+
+  progress:
+    <<: *container
+    build: { context: ., dockerfile: backend/progress-service/Dockerfile }
+    command: sh -c "node src/cli.mjs migrate && exec node src/cli.mjs serve"
+    environment:
+      AUTH_API_TARGET: http://auth:3003
+    tmpfs: [/tmp]
+    volumes: ["progress-data:/data"]
+    networks: [services]
+
+networks:
+  public:
+  # Only the Gateway bridges the two: nginx cannot reach a service, and services have no internet.
+  services:
+    internal: true
+
+volumes:
+  learning-data:
+  listening-data:
+  auth-data:
+  progress-data:

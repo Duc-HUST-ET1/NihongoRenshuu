@@ -1,0 +1,55 @@
+# Serves the built web app and sends /api to the Gateway, as the Vite dev server does locally.
+server {
+  listen 8080;
+  server_tokens off;
+  root /usr/share/nginx/html;
+
+  add_header X-Content-Type-Options nosniff always;
+  add_header X-Frame-Options DENY always;
+  add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+  gzip on;
+  gzip_types text/css application/javascript application/json;
+
+  # About nginx alone: a stopped Gateway must not get the web server restarted.
+  location = /health {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  # A variable makes nginx look the name up again, so it finds a Gateway that was recreated
+  # with a new address. Without a path here, the original path and query are sent unchanged.
+  location ~ ^/api(/|$) {
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=5s;
+    set $gateway ${GATEWAY_API_TARGET};
+    proxy_pass $gateway;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+  }
+
+  # Vite puts a content hash in these names, so a file never changes under the same URL.
+  location /assets/ {
+    expires 1y;
+    try_files $uri =404;
+  }
+
+  # A missing recording is a 404, not the app's HTML. nginx has no built-in type for wav.
+  location /audio/ {
+    types {
+      audio/wav wav;
+      audio/mpeg mp3;
+      audio/ogg ogg;
+      audio/mp4 m4a;
+      audio/webm webm;
+      "text/plain; charset=utf-8" txt;
+    }
+    try_files $uri =404;
+  }
+
+  # The browser asks for index.html again each time, so it always finds the current assets.
+  location / {
+    expires -1;
+    try_files $uri /index.html;
+  }
+}

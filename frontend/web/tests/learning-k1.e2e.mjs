@@ -1661,7 +1661,10 @@ try {
   await openLesson(k2Lesson.title);
   await page.wait(`location.pathname==='/learn/k2' && !!document.querySelector('.detail-panel')`);
   assert.deepEqual(await attemptedApiPaths(), ['/api/lessons/k2']);
+  const callsBeforeReturn = await observe('window.__learningTest.listeningListCalls.length');
   await page.click('.back-link');
+  // The page retries a failed list when it opens; until then it still shows the old error.
+  await page.wait(`window.__learningTest.listeningListCalls.length>${callsBeforeReturn}`);
   await readyLearningWhileListeningFails();
   const failedListeningListCalls = await observe('window.__learningTest.listeningListCalls.length');
   const successfulLearningListCalls = await observe('window.__learningTest.listCalls.length');

@@ -126,10 +126,17 @@ export function createAuthServer(db, { cookieSecure = false, sessionTtlSeconds =
     throw new Error('AUTH_SESSION_TTL_SECONDS must be an integer between 1 and 2147483647.');
   }
   const repository = createAuthRepository(db);
+  // Reads a migrated table, so a missing or broken database is not reported as healthy.
+  const checkDatabase = db.prepare('SELECT version FROM schema_migrations LIMIT 1');
 
   return createServer(async (request, response) => {
     try {
       const { pathname } = new URL(request.url, 'http://localhost');
+      if (pathname === '/health') {
+        checkDatabase.get();
+        sendJson(response, 200, { status: 'ok' });
+        return;
+      }
       const method = methods.get(pathname);
       if (!method) {
         errorResponse(response, 404, 'NOT_FOUND', 'Không tìm thấy đường dẫn.');

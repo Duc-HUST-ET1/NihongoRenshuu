@@ -649,3 +649,11 @@ test('documented CLI commands migrate, seed twice, serve HTTP and stop cleanly',
     reopened.close();
   }
 });
+
+test('health fails when the database cannot be read', async t => {
+  const { base, db } = await context(t, { serve: true });
+  assert.deepEqual(await jsonResponse(base, '/health'), { status: 'ok' });
+  db.exec('DROP TABLE schema_migrations');
+  t.mock.method(console, 'error', () => {});
+  await jsonResponse(base, '/health', 500);
+});

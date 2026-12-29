@@ -129,3 +129,13 @@ test('invalid listening metadata or question order is rejected before any rows c
     db.close();
   }
 });
+
+test('health fails when the database cannot be read', async t => {
+  const db = openDatabase(':memory:');
+  migrateDatabase(db);
+  const base = await start(t, db);
+  assert.deepEqual(await jsonResponse(base, '/health'), { status: 'ok' });
+  db.exec('DROP TABLE schema_migrations');
+  t.mock.method(console, 'error', () => {});
+  await jsonResponse(base, '/health', 500);
+});

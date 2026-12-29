@@ -8,9 +8,16 @@ function sendJson(response, status, body, headers = {}) {
 
 export function createListeningServer(db) {
   const repository = createLessonRepository(db);
+  // Reads a migrated table, so a missing or broken database is not reported as healthy.
+  const checkDatabase = db.prepare('SELECT version FROM schema_migrations LIMIT 1');
   return createServer((request, response) => {
     try {
       const { pathname, searchParams } = new URL(request.url, 'http://localhost');
+      if (pathname === '/health') {
+        checkDatabase.get();
+        sendJson(response, 200, { status: 'ok' });
+        return;
+      }
       const isList = pathname === '/api/listening/lessons';
       const route = /^\/api\/listening\/lessons\/([^/]+)(\/questions)?$/.exec(pathname);
       if (!isList && !route) {

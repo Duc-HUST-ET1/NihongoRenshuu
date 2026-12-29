@@ -79,3 +79,43 @@ export function createProgressRepository(db) {
     },
   };
 }
+
+export function createStudyRepository(db) {
+  const list = db.prepare('SELECT lesson_id FROM study_lessons WHERE user_id = ? AND list = ? ORDER BY sequence');
+  const add = db.prepare(`INSERT INTO study_lessons (user_id, list, lesson_id) VALUES (?, ?, ?)
+    ON CONFLICT (user_id, list, lesson_id) DO NOTHING`);
+  const remove = db.prepare('DELETE FROM study_lessons WHERE user_id = ? AND list = ? AND lesson_id = ?');
+  const findSettings = db.prepare('SELECT settings_json FROM study_settings WHERE user_id = ?');
+  const saveSettings = db.prepare(`INSERT INTO study_settings (user_id, settings_json) VALUES (?, ?)
+    ON CONFLICT (user_id) DO UPDATE SET settings_json = excluded.settings_json`);
+
+  function getStudy(userId) {
+    const readList = name => list.all(userId, name).map(row => row.lesson_id);
+    const row = findSettings.get(userId);
+    return { learned: readList('learned'), review: readList('review'), settings: row ? JSON.parse(row.settings_json) : {} };
+  }
+
+  return {
+    getStudy,
+    // Changes instead of whole lists: two devices can edit the same account, and a repeated
+    // request leaves the same result.
+    changeStudy(userId, { learned, review, settings }) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        for (const [name, changes] of [['learned', learned], ['review', review]]) {
+          for (const id of changes.remove) remove.run(userId, name, id);
+          for (const id of changes.add) add.run(userId, name, id);
+        }
+        if (Object.keys(settings).length) {
+          saveSettings.run(userId, JSON.stringify({ ...getStudy(userId).settings, ...settings }));
+        }
+        const study = getStudy(userId);
+        db.exec('COMMIT');
+        return study;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
+  };
+}

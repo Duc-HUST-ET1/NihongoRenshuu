@@ -2,8 +2,10 @@ import { isCourseLessonId, LearningApiError, parseN5MixedQuestions } from './lea
 import { isListeningMaterial } from './listening.ts';
 import { hasN5MockSnapshot } from './mock.ts';
 import { parseMixedSkillId, quizReview, type QuizResult } from './quiz.ts';
+import { readStudy, studyRequest, type PendingStudy } from './study.ts';
 
 const attemptsPath = '/api/progress/attempts';
+const studyPath = '/api/progress/study';
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -82,16 +84,17 @@ function readAttempt(value: unknown, expectedId?: string): QuizResult {
   return value as QuizResult;
 }
 
-async function requestProgress(path: string, accountId: string, signal: AbortSignal, attempt?: QuizResult) {
+async function requestProgress(path: string, accountId: string, signal: AbortSignal,
+  send?: { method: 'POST' | 'PATCH'; body: unknown }) {
   const timeout = AbortSignal.timeout(15000);
   const headers: Record<string, string> = { Accept: 'application/json', 'X-Progress-Account': accountId };
-  if (attempt) headers['Content-Type'] = 'application/json';
+  if (send) headers['Content-Type'] = 'application/json';
   let response: Response;
   let body: unknown;
   try {
     response = await fetch(path, {
-      method: attempt ? 'POST' : 'GET', headers, credentials: 'same-origin', cache: 'no-store',
-      signal: AbortSignal.any([signal, timeout]), body: attempt ? JSON.stringify(attempt) : undefined,
+      method: send?.method ?? 'GET', headers, credentials: 'same-origin', cache: 'no-store',
+      signal: AbortSignal.any([signal, timeout]), body: send ? JSON.stringify(send.body) : undefined,
     });
     body = await response.json().catch((error: unknown) => {
       if (error instanceof SyntaxError) return undefined;
@@ -127,6 +130,18 @@ export async function loadProgressAttempt(id: string, accountId: string, signal:
 }
 
 export async function saveProgressAttempt(result: QuizResult, accountId: string, signal: AbortSignal) {
-  const { attempt } = await requestProgress(attemptsPath, accountId, signal, result);
+  const { attempt } = await requestProgress(attemptsPath, accountId, signal, { method: 'POST', body: result });
   return readAttempt(attempt, result.id);
+}
+
+function readStudyResponse({ study }: Record<string, unknown>) {
+  return readStudy(study) ?? invalidResponse();
+}
+
+export async function loadStudy(accountId: string, signal: AbortSignal) {
+  return readStudyResponse(await requestProgress(studyPath, accountId, signal));
+}
+
+export async function saveStudy(accountId: string, changes: PendingStudy, signal: AbortSignal) {
+  return readStudyResponse(await requestProgress(studyPath, accountId, signal, { method: 'PATCH', body: studyRequest(changes) }));
 }

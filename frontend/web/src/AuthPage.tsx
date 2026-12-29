@@ -5,14 +5,20 @@ import type { AuthSession } from './useAuthSession';
 
 export function AuthAccount({ auth }: { auth: AuthSession }) {
   const [logoutError, setLogoutError] = useState('');
-  const { session, pending, retrySession, logout } = auth;
+  const [leaving, setLeaving] = useState(false);
+  const { session, retrySession, logout } = auth;
+  // Unsent study changes go out before the sign-out request itself.
+  const pending = auth.pending || leaving;
 
   async function handleLogout() {
     setLogoutError('');
+    setLeaving(true);
     try {
       await logout();
     } catch (error) {
       setLogoutError(error instanceof Error ? error.message : 'Không thể đăng xuất. Vui lòng thử lại.');
+    } finally {
+      setLeaving(false);
     }
   }
 

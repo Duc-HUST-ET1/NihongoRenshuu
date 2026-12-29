@@ -18,6 +18,9 @@ import { isApiLessonId, LearningApiError, loadLesson, loadN5MixedQuestions, load
 import { LearningResourceStatus, useLearningResource } from './LearningResource';
 import { AuthAccount, AuthPage } from './AuthPage';
 import { useAuthSession, type AuthSession } from './useAuthSession';
+import { useAccountStudy, type AccountStudy } from './useAccountStudy';
+import { STUDY_KEY, type StudySettings, type StudyView } from './study';
+import { StudySyncNotice, StudySyncStatus } from './StudySync';
 import { AccountAttempt, AccountProgress, AccountResultPage, RequireProgressAccount } from './AccountProgress';
 import { accountAttemptPath, isAccountQuizAttempt, ProgressSessionError, saveProgressAttempt, type PrepareQuizSubmission, type QuizSubmission } from './progressApi';
 import { ACTIVITY_KEY, countQuizzesOn, DAILY_QUIZ_OPTIONS, readActivity, recordSubmission } from './activity';
@@ -27,26 +30,34 @@ import { CatalogStatus, loadFullLesson, useCatalogLessons, useLessonCatalog } fr
 import { ReviewQuiz } from './ReviewQuiz';
 import './styles/dashboard.css';
 
-type Prefs={level:string;dailyQuizzes:number;furigana:boolean;name:string;onboarded:boolean;review:string[];learned:string[];history:number[];quizResults:QuizResult[]};
+type Prefs=StudyView&{history:number[];quizResults:QuizResult[]};
 const KEY=QUIZ_PREFS_KEY;
 class QuizSessionUnavailable extends Error {}
 const defaultPrefs:Prefs={level:'N5',dailyQuizzes:2,furigana:false,name:'Minh Anh',onboarded:false,review:[],learned:[],history:[],quizResults:[]};
 function getPrefs():Prefs{try{return {...defaultPrefs,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return {...defaultPrefs}}}
-export default function App(){const [prefs,setPrefs]=useState<Prefs>(getPrefs);const [collapsed,setCollapsed]=useState(()=>window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches);const [more,setMore]=useState(false);const navigate=useNavigate();const location=useLocation();
- const auth=useAuthSession();
+export default function App(){const [device,setDevice]=useState<Prefs>(getPrefs);const [collapsed,setCollapsed]=useState(()=>window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches);const [more,setMore]=useState(false);const navigate=useNavigate();const location=useLocation();
+ const session=useAuthSession();
+ const updateDevice=(next:Partial<Prefs>|((p:Prefs)=>Partial<Prefs>))=>setDevice(p=>{const n={...p,...(typeof next==='function'?next(p):next)};localStorage.setItem(KEY,JSON.stringify(n));return n});
+ const study=useAccountStudy(session,device,defaultPrefs.name,()=>updateDevice({learned:[],review:[]}));
+ const auth:AuthSession={...session,logout:async()=>{await study.flush();await session.logout()}};
+ // Signed in, learned lessons, reviews and settings are the account's. Results saved on this device stay the device's.
+ const prefs:Prefs=study.view?{...device,...study.view}:device;
+ // Another tab may have moved the guest lists to an account; writing this tab's old copy would bring them back.
+ useEffect(()=>{const onStorage=(event:StorageEvent)=>{if(event.key===KEY||event.key===null)setDevice(getPrefs())};window.addEventListener('storage',onStorage);return()=>window.removeEventListener('storage',onStorage)},[]);
  const currentAuth=useRef(auth);
  useLayoutEffect(()=>{currentAuth.current=auth},[auth]);
  const routeNames:Record<string,string>={'/':'Tổng quan','/library':'Thư viện học tập','/review':'Danh sách ôn tập','/review/session':'Phiên ôn tập','/quiz':'Kiểm tra','/mock':'Thi thử JLPT','/progress':'Tiến độ học tập','/settings':'Cài đặt','/auth':'Tài khoản','/welcome':'Bắt đầu hành trình','/onboarding/level':'Chọn cấp độ','/onboarding/goal':'Mục tiêu học tập','/onboarding/done':'Lộ trình sẵn sàng'};
  const currentRoute=location.pathname.startsWith('/quiz/results/')||location.pathname.startsWith('/progress/attempts/')?'Kết quả luyện tập':location.pathname.startsWith('/learn/')?'Bài học':routeNames[location.pathname]??'Không gian học tập';
  useEffect(()=>{const main=document.getElementById('main-content');main?.focus({preventScroll:true});setMore(false)},[location.pathname]);
  useEffect(()=>{if(!more)return;const onKeyDown=(event:KeyboardEvent)=>{if(event.key==='Escape')setMore(false)};window.addEventListener('keydown',onKeyDown);return()=>window.removeEventListener('keydown',onKeyDown)},[more]);
- const update=(next:Partial<Prefs>|((p:Prefs)=>Partial<Prefs>))=>setPrefs(p=>{const n={...p,...(typeof next==='function'?next(p):next)};localStorage.setItem(KEY,JSON.stringify(n));return n});
- const markLearned=(id:string)=>update(p=>({learned:[...new Set([...p.learned,id])]}));
- const toggleReview=(id:string)=>update(p=>({review:p.review.includes(id)?p.review.filter(x=>x!==id):[...p.review,id]}));
- const removeReview=(ids:string[])=>update(p=>({review:removeFromReview(p.review,ids)}));
+ const {accountId}=study;
+ const update=(settings:Partial<StudySettings>)=>accountId?study.change(accountId,()=>({settings})):updateDevice(settings);
+ const markLearned=(id:string)=>accountId?study.change(accountId,view=>view.learned.includes(id)?{}:{learned:{[id]:true}}):updateDevice(p=>({learned:[...new Set([...p.learned,id])]}));
+ const toggleReview=(id:string)=>accountId?study.change(accountId,view=>({review:{[id]:!view.review.includes(id)}})):updateDevice(p=>({review:p.review.includes(id)?p.review.filter(x=>x!==id):[...p.review,id]}));
+ const removeReview=(ids:string[])=>accountId?study.change(accountId,()=>({review:Object.fromEntries(ids.map(id=>[id,false]))})):updateDevice(p=>({review:removeFromReview(p.review,ids)}));
  const saveQuizResult=(result:QuizResult)=>{
-  const saved=persistQuizResult(localStorage,prefs,result);
-  setPrefs(saved.prefs);
+  const saved=persistQuizResult(localStorage,device,result);
+  setDevice(saved.prefs);
   return saved.result;
  };
  const prepareQuizSubmission:PrepareQuizSubmission=(result,options)=>{
@@ -85,7 +96,7 @@ export default function App(){const [prefs,setPrefs]=useState<Prefs>(getPrefs);c
   }};
  };
  return <div className="app-shell"><a className="skip-link" href="#main-content">Bỏ qua điều hướng</a><aside className={`sidebar ${collapsed?'collapsed':''}`}><button className="brand" onClick={()=>navigate('/')} aria-label="Kotoba — về tổng quan"><span className="brand-mark" aria-hidden="true">言</span>{!collapsed&&<span>KOTOBA<small>日本語を学ぼう</small></span>}</button><div className="side-caption">HỌC TẬP</div><nav aria-label="Điều hướng chính">{[[Home,'Tổng quan','/'],[Library,'Thư viện','/library'],[Bookmark,'Ôn tập','/review'],[Target,'Kiểm tra','/quiz'],[GraduationCap,'Thi thử JLPT','/mock'],[ChartNoAxesColumn,'Tiến độ','/progress']].map(([Icon,label,path])=><NavLink key={String(path)} to={String(path)} end={path==='/'} className={({isActive})=>`nav-link ${isActive?'selected':''}`} title={String(label)} aria-label={collapsed?String(label):undefined}><Icon size={18} aria-hidden="true"/>{!collapsed&&<span>{String(label)}</span>}</NavLink>)}</nav><div className="side-bottom"><NavLink to="/settings" className="nav-link"><Settings size={18} aria-hidden="true"/>{!collapsed&&<span>Cài đặt</span>}{collapsed&&<span className="sr-only">Cài đặt</span>}</NavLink>{!collapsed&&<div className="sidebar-note"><Sparkles size={15} aria-hidden="true"/><b>Học một chút mỗi ngày</b><p>Kiên trì sẽ tạo nên khác biệt.</p></div>}<button className="profile" onClick={()=>navigate('/settings')} aria-label={`Hồ sơ ${prefs.name}, cấp độ ${prefs.level}`}><span className="avatar" aria-hidden="true">{prefs.name.slice(0,1)}</span>{!collapsed&&<span><b>{prefs.name}</b><small>Mục tiêu {prefs.level}</small></span>}</button></div><button className="collapse-btn" onClick={()=>setCollapsed(!collapsed)} aria-label={collapsed?'Mở rộng điều hướng':'Thu gọn điều hướng'} aria-expanded={!collapsed}><Menu size={17}/></button></aside>
- <main className="main-area"><header className="topbar"><button className="mobile-brand" onClick={()=>navigate('/')} aria-label="Kotoba — về tổng quan"><span className="brand-mark" aria-hidden="true">言</span>KOTOBA</button><div className="crumb"><span>Không gian học tập</span><ChevronRight size={14} aria-hidden="true"/><b>{currentRoute}</b></div><div className="top-actions"><button className="icon-button" aria-label="Tìm bài học" onClick={()=>navigate('/library')}><Search size={18} aria-hidden="true"/></button><label className="target-level-control">Mục tiêu JLPT<select value={prefs.level} onChange={e=>update({level:e.target.value})}>{['N5','N4','N3','N2','N1'].map(x=><option key={x}>{x}</option>)}</select></label><button className="avatar" aria-label={`Cài đặt hồ sơ, ${prefs.name}`} onClick={()=>navigate('/settings')}>{prefs.name.slice(0,1)}</button></div></header><div className="page-container" id="main-content" tabIndex={-1}><Routes>
+ <main className="main-area"><header className="topbar"><button className="mobile-brand" onClick={()=>navigate('/')} aria-label="Kotoba — về tổng quan"><span className="brand-mark" aria-hidden="true">言</span>KOTOBA</button><div className="crumb"><span>Không gian học tập</span><ChevronRight size={14} aria-hidden="true"/><b>{currentRoute}</b></div><div className="top-actions"><button className="icon-button" aria-label="Tìm bài học" onClick={()=>navigate('/library')}><Search size={18} aria-hidden="true"/></button><label className="target-level-control">Mục tiêu JLPT<select value={prefs.level} onChange={e=>update({level:e.target.value})}>{['N5','N4','N3','N2','N1'].map(x=><option key={x}>{x}</option>)}</select></label><button className="avatar" aria-label={`Cài đặt hồ sơ, ${prefs.name}`} onClick={()=>navigate('/settings')}>{prefs.name.slice(0,1)}</button></div></header><StudySyncNotice study={study}/><div className="page-container" id="main-content" tabIndex={-1}><Routes>
  <Route path="/" element={<Dashboard prefs={prefs} navigate={navigate} toggleReview={toggleReview} />} />
  <Route path="/library" element={<LibraryPage prefs={prefs} toggleReview={toggleReview} />} />
  <Route path="/learn/:id" element={<LessonPage prefs={prefs} toggleReview={toggleReview} markLearned={markLearned}/>} />
@@ -96,7 +107,7 @@ export default function App(){const [prefs,setPrefs]=useState<Prefs>(getPrefs);c
  <Route path="/mock" element={<MockExamPage results={prefs.quizResults} targetLevel={prefs.level} auth={auth} onComplete={prepareQuizSubmission}/>} />
  <Route path="/progress" element={<ProgressPage prefs={prefs} auth={auth}/>} />
  <Route path="/progress/attempts/:resultId" element={<AccountResultPage auth={auth}/>} />
- <Route path="/settings" element={<SettingsPage prefs={prefs} update={update} auth={auth}/>} />
+ <Route path="/settings" element={<SettingsPage prefs={prefs} update={update} auth={auth} study={study}/>} />
  <Route path="/auth" element={<AuthPage auth={auth} onboarded={prefs.onboarded}/>} />
  <Route path="/welcome" element={<WelcomePage navigate={navigate}/>} />
  <Route path="/onboarding/level" element={<LevelPage prefs={prefs} update={update} navigate={navigate}/>} />
@@ -631,15 +642,15 @@ function ProgressPage({prefs,auth}:{prefs:Prefs;auth:AuthSession}) {
   </>:<div className="empty-state">Chưa có bài đánh giá nào.</div>}
  </>;
 }
-function SettingsPage({prefs,update,auth}:{prefs:Prefs;update:(p:Partial<Prefs>)=>void;auth:AuthSession}) {
+function SettingsPage({prefs,update,auth,study}:{prefs:Prefs;update:(p:Partial<StudySettings>)=>void;auth:AuthSession;study:AccountStudy}) {
  return <>
   <Heading eyebrow="CÁ NHÂN HÓA" title="Cài đặt" sub="Điều chỉnh trải nghiệm học phù hợp với bạn."/>
   <div className="settings-layout">
    <nav className="settings-nav"><a href="#profile">Hồ sơ</a><a href="#learning">Mục tiêu học</a><a href="#preferences">Tùy chọn</a><a href="#account">Tài khoản</a></nav>
    <div className="settings-panels">
     <section className="settings-panel" id="profile">
-     <h2>Thông tin hồ sơ</h2><p>Tùy chọn hồ sơ lưu trên thiết bị này.</p>
-     <label>Tên hiển thị<input value={prefs.name} onChange={e=>update({name:e.target.value})}/></label>
+     <h2>Thông tin hồ sơ</h2><p>{study.accountId?'Hồ sơ, mục tiêu và tùy chọn được lưu vào tài khoản của bạn.':'Tùy chọn hồ sơ lưu trên thiết bị này.'}</p>
+     <label>Tên hiển thị<input value={prefs.name} maxLength={80} onChange={e=>update({name:e.target.value})}/></label>
     </section>
     <section className="settings-panel" id="learning">
      <h2>Mục tiêu học tập</h2><p>Thiết lập lộ trình học tiếng Nhật của bạn.</p>
@@ -653,7 +664,8 @@ function SettingsPage({prefs,update,auth}:{prefs:Prefs;update:(p:Partial<Prefs>)
     <section className="settings-panel" id="account">
      <h2>Tài khoản</h2>
      <AuthAccount auth={auth}/>
-     <button className="text-link" onClick={()=>{localStorage.removeItem(KEY);localStorage.removeItem(ACTIVITY_KEY);location.reload()}}>Xóa dữ liệu học trên thiết bị</button>
+     <StudySyncStatus study={study}/>
+     <button className="text-link" onClick={()=>{localStorage.removeItem(KEY);localStorage.removeItem(ACTIVITY_KEY);localStorage.removeItem(STUDY_KEY);location.reload()}}>Xóa dữ liệu học trên thiết bị</button>
     </section>
    </div>
   </div>
@@ -661,6 +673,6 @@ function SettingsPage({prefs,update,auth}:{prefs:Prefs;update:(p:Partial<Prefs>)
 }
 function Toggle({label,checked,onChange}:{label:string;checked:boolean;onChange:(v:boolean)=>void}){return <label className="toggle-row"><span>{label}</span><button role="switch" aria-checked={checked} className={`toggle ${checked?'on':''}`} onClick={()=>onChange(!checked)}><i/></button></label>}
 function WelcomePage({navigate}:{navigate:(p:string)=>void}){return <div className="onboarding-card"><span className="brand-mark">言</span><span className="eyebrow">BẮT ĐẦU HÀNH TRÌNH</span><h1>Rất vui được học cùng bạn!</h1><p>Hãy cá nhân hóa lộ trình để Kotoba gợi ý nội dung phù hợp với mục tiêu tiếng Nhật của bạn.</p><button className="button primary" onClick={()=>navigate('/onboarding/level')}>Thiết lập lộ trình <ChevronRight size={16}/></button><button className="text-link" onClick={()=>navigate('/')}>Để sau</button></div>}
-function LevelPage({prefs,update,navigate}:{prefs:Prefs;update:(p:Partial<Prefs>)=>void;navigate:(p:string)=>void}){return <div className="onboarding-card"><span className="eyebrow">BƯỚC 1 / 2</span><h1>Bạn đang hướng tới cấp độ nào?</h1><p>Chọn mục tiêu JLPT để cá nhân hóa nội dung học.</p><div className="level-options">{['N5','N4','N3','N2','N1'].map(x=><button key={x} className={prefs.level===x?'active':''} onClick={()=>update({level:x})}><b>{x}</b><small>{x==='N5'?'Mới bắt đầu':x==='N4'?'Sơ cấp':x==='N3'?'Trung cấp':x==='N2'?'Trên trung cấp':'Nâng cao'}</small></button>)}</div><div className="onboard-actions"><button className="button outline" onClick={()=>navigate('/welcome')}>Quay lại</button><button className="button primary" onClick={()=>navigate('/onboarding/goal')}>Tiếp tục <ChevronRight size={16}/></button></div></div>}
-function GoalPage({prefs,update,navigate}:{prefs:Prefs;update:(p:Partial<Prefs>)=>void;navigate:(p:string)=>void}){return <div className="onboarding-card"><span className="eyebrow">BƯỚC 2 / 2</span><h1>Mỗi ngày bạn muốn làm mấy lượt quiz?</h1><p>Mục tiêu nhỏ và đều đặn sẽ giúp bạn tiến bộ bền vững.</p><div className="goal-options">{DAILY_QUIZ_OPTIONS.map(x=><button className={prefs.dailyQuizzes===x?'active':''} key={x} onClick={()=>update({dailyQuizzes:x})}><b>{x} lượt</b><small>{x<=1?'Nhẹ nhàng':x<=3?'Cân bằng':'Tập trung'}</small></button>)}</div><div className="onboard-actions"><button className="button outline" onClick={()=>navigate('/onboarding/level')}>Quay lại</button><button className="button primary" onClick={()=>navigate('/onboarding/done')}>Hoàn tất <Check size={16}/></button></div></div>}
-function DonePage({prefs,update,navigate}:{prefs:Prefs;update:(p:Partial<Prefs>)=>void;navigate:(p:string)=>void}){return <div className="onboarding-card done-card"><span className="done-mark"><Check size={28}/></span><span className="eyebrow">LỘ TRÌNH ĐÃ SẴN SÀNG</span><h1>Bắt đầu thật nhẹ nhàng nhé!</h1><p>Mục tiêu của bạn: <b>{prefs.level}</b> · <b>{prefs.dailyQuizzes} lượt quiz mỗi ngày</b></p><button className="button primary" onClick={()=>{update({onboarded:true});navigate('/')}}>Đến trang tổng quan <ChevronRight size={16}/></button></div>}
+function LevelPage({prefs,update,navigate}:{prefs:Prefs;update:(p:Partial<StudySettings>)=>void;navigate:(p:string)=>void}){return <div className="onboarding-card"><span className="eyebrow">BƯỚC 1 / 2</span><h1>Bạn đang hướng tới cấp độ nào?</h1><p>Chọn mục tiêu JLPT để cá nhân hóa nội dung học.</p><div className="level-options">{['N5','N4','N3','N2','N1'].map(x=><button key={x} className={prefs.level===x?'active':''} onClick={()=>update({level:x})}><b>{x}</b><small>{x==='N5'?'Mới bắt đầu':x==='N4'?'Sơ cấp':x==='N3'?'Trung cấp':x==='N2'?'Trên trung cấp':'Nâng cao'}</small></button>)}</div><div className="onboard-actions"><button className="button outline" onClick={()=>navigate('/welcome')}>Quay lại</button><button className="button primary" onClick={()=>navigate('/onboarding/goal')}>Tiếp tục <ChevronRight size={16}/></button></div></div>}
+function GoalPage({prefs,update,navigate}:{prefs:Prefs;update:(p:Partial<StudySettings>)=>void;navigate:(p:string)=>void}){return <div className="onboarding-card"><span className="eyebrow">BƯỚC 2 / 2</span><h1>Mỗi ngày bạn muốn làm mấy lượt quiz?</h1><p>Mục tiêu nhỏ và đều đặn sẽ giúp bạn tiến bộ bền vững.</p><div className="goal-options">{DAILY_QUIZ_OPTIONS.map(x=><button className={prefs.dailyQuizzes===x?'active':''} key={x} onClick={()=>update({dailyQuizzes:x})}><b>{x} lượt</b><small>{x<=1?'Nhẹ nhàng':x<=3?'Cân bằng':'Tập trung'}</small></button>)}</div><div className="onboard-actions"><button className="button outline" onClick={()=>navigate('/onboarding/level')}>Quay lại</button><button className="button primary" onClick={()=>navigate('/onboarding/done')}>Hoàn tất <Check size={16}/></button></div></div>}
+function DonePage({prefs,update,navigate}:{prefs:Prefs;update:(p:Partial<StudySettings>)=>void;navigate:(p:string)=>void}){return <div className="onboarding-card done-card"><span className="done-mark"><Check size={28}/></span><span className="eyebrow">LỘ TRÌNH ĐÃ SẴN SÀNG</span><h1>Bắt đầu thật nhẹ nhàng nhé!</h1><p>Mục tiêu của bạn: <b>{prefs.level}</b> · <b>{prefs.dailyQuizzes} lượt quiz mỗi ngày</b></p><button className="button primary" onClick={()=>{update({onboarded:true});navigate('/')}}>Đến trang tổng quan <ChevronRight size={16}/></button></div>}

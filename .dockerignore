@@ -1,0 +1,15 @@
+# Every image is built from the repository root. Only these folders can enter a build.
+*
+!backend
+!frontend
+!shared
+!infrastructure
+
+# Local databases hold accounts and must never be baked into an image.
+backend/*/data
+**/node_modules
+**/dist
+**/tests
+**/.env*
+**/*.tsbuildinfo
+**/*.log

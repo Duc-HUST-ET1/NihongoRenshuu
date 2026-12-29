@@ -31,6 +31,8 @@ Gateway mặc định lắng nghe tại `http://127.0.0.1:3000`. Các biến sau
 | `PROGRESS_API_TARGET` | `http://127.0.0.1:3004` | Origin HTTP(S) của Progress |
 | `UPSTREAM_TIMEOUT_MS` | `5000` | Hạn chót chuyển tiếp một yêu cầu, tính bằng mili giây |
 
+`GET /health` trả `200 {"status":"ok"}` cho riêng Gateway, không phụ thuộc các dịch vụ phía sau.
+
 Địa chỉ dịch vụ là origin gồm giao thức, máy chủ và cổng. Nếu đổi cổng Gateway, đặt `GATEWAY_API_TARGET` ở Vite dev hoặc preview cho khớp.
 
 ## Kiểm tra nhanh

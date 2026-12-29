@@ -1,6 +1,6 @@
 # Kotoba React Prototype
 
-This frontend is a React, TypeScript, and Vite prototype. Learning supplies the N5 Kanji, vocabulary, grammar and reading lessons and N5 mixed practice. Listening supplies the listening lessons. The browser grades attempts, and Progress stores signed-in results for those lessons, mixed practice and its skill retries, and the N5 sample exam. Preferences, review items, lesson completion, device history and the log of submitted quizzes use `localStorage`.
+This frontend is a React, TypeScript, and Vite prototype. Learning supplies the N5 Kanji, vocabulary, grammar and reading lessons and N5 mixed practice. Listening supplies the listening lessons. The browser grades attempts, and Progress stores signed-in results for those lessons, mixed practice and its skill retries, and the N5 sample exam. Progress also keeps each account's learned lessons, review list and settings. Guests keep theirs in `localStorage`, along with device history and the log of submitted quizzes.
 
 ## Run locally
 
@@ -61,6 +61,16 @@ Mock-exam results carry an `exam` snapshot with the scope, ordered sections and 
 
 The N4 listening sample has no audio. N3–N1 remain selectable for future content; sample learning data currently covers N5 and N4. The client data types and mock-data layer are isolated so API services can replace them later.
 
+## Account study data
+
+Learned lessons, the review list and settings (level, daily goal, furigana, display name, finished onboarding) belong to the account while a learner is signed in. `src/study.ts` holds the rules and `src/useAccountStudy.ts` talks to [`/api/progress/study`](../../shared/api-contracts/progress/README.md#study-state).
+
+- Every change is written to `kotoba-account-study-v1` first and sent about 0.4 seconds later. It stays there until Progress confirms it, so learning goes on while the network or Progress is down, including after a reload. A notice says that the change is not saved yet, and sending is retried on the next change, on return to the tab, when the network is back, and every 30 seconds.
+- Changes are sent as additions and removals, so edits from two devices are combined. For the same setting, the last change wins. Another device's changes appear on page load or on return to the tab, not live.
+- On sign-in, the guest's learned lessons and review list move to the account and leave the device list. Settings the account has never saved start from the device; otherwise the account's settings win.
+- Signing out sends unsent changes first, waiting up to 3 seconds. Changes that could not be sent stay in the browser for the next sign-in of the same account. The guest view then starts with empty lists.
+- Guest quiz results and the daily quiz count stay on the device.
+
 ## Verify quiz data and scoring
 
 Run the following commands with Node.js 24.
@@ -83,15 +93,18 @@ WEB_TEST_URL=http://127.0.0.1:5176 node tests/auth.e2e.mjs
 WEB_TEST_URL=http://127.0.0.1:5176 node tests/progress.e2e.mjs
 node --experimental-strip-types tests/review.e2e.mjs
 node --experimental-strip-types tests/lesson-catalog.e2e.mjs
+node tests/study.e2e.mjs
 ```
 
-CI runs the frontend unit tests, the build and every backend service's tests on pull requests and on pushes to `master`. The browser suites are not part of CI yet. `review.e2e.mjs` covers the review list, review sessions, the daily goal and settings; `lesson-catalog.e2e.mjs` takes every seeded lesson through a quiz and the account history. Both register an account, so use temporary Auth and Progress databases.
+CI runs the frontend unit tests, the build and every backend service's tests on pull requests and on pushes to `master`. CI also builds the containers and runs `scripts/smoke-stack.mjs` against them. The browser suites are not part of CI yet. `review.e2e.mjs` covers the review list, review sessions, the daily goal and settings; `lesson-catalog.e2e.mjs` takes every seeded lesson through a quiz and the account history; `study.e2e.mjs` checks learned lessons, reviews and settings across two browser profiles, an outage and signing out. All three register accounts, so use temporary Auth and Progress databases.
 
 Use your Chrome/Chromium/Brave executable in the second command. `WEB_TEST_URL` and `BROWSER_CDP_URL` override the test defaults (`http://127.0.0.1:5176`, `http://127.0.0.1:9230`). Successful requests travel through Vite and the Gateway to the real APIs. Explicit fetch fault injection covers slow responses, errors, invalid payloads, and transports resolving after navigation. The suite checks quiz flows, audio playback, local results/history/retry, duplicate submit, library filters, independent request retry, and mobile loading/error layout. It blocks external Google Fonts requests to keep navigation checks independent of that service (screenshots use fallback fonts). Screenshots are written under `/tmp/learning-k1-*.png`.
 
 Use temporary Auth and Progress databases for the browser tests. The Progress suite checks account filters at 320 px with the keyboard, reload and return links, errors, and responses that arrive after the learner has changed filters. It also covers reopening saved results in a second profile, mock-exam timing and replay, and device history after logout.
 
 To check migrated results in the browser, set `PROGRESS_E2E_MIGRATED_FIXTURE` to a JSON file with `email` and an `attempts` array of the original `k1`, `r1`, and `l1` snapshots in that order. To also check grouping, include a `mixed` array with the original 4/6 mixed snapshot, its 1/1 vocabulary retry and its 1/1 grammar retry. Use a temporary account with the test password from `tests/progress.e2e.mjs` and start Progress on its upgraded database. The suite opens the migrated reviews before creating its own test accounts.
+
+The suites also run against the Docker Compose stack. Use a fresh stack, because they create accounts, and set `WEB_TEST_URL` and `GATEWAY_TEST_URL` to its address, as the Gateway has no port of its own there.
 
 The Auth E2E defaults to the README Vite URL `http://localhost:5173`. Run it against a temporary `AUTH_DB_PATH` because it creates an account. It checks registration, duplicate and invalid login errors, the session cookie through Gateway, persistence on reload, sign-out, and guest access to history and both learning services.
 

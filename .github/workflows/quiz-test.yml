@@ -58,3 +58,24 @@ jobs:
       # The services have no npm dependencies, so there is nothing to install.
       - name: Run tests
         run: npm test
+
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24.x'
+
+      - name: Build the images and start the stack
+        run: docker compose up --build --wait --wait-timeout 120
+
+      - name: Check the stack through its public address
+        run: node scripts/smoke-stack.mjs http://localhost:8080
+
+      - name: Show container logs
+        if: failure()
+        run: docker compose ps --all && docker compose logs --no-color

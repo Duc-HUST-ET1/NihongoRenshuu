@@ -3,9 +3,35 @@
 ## Project overview
 Japanese Learning Platform is an online platform for Japanese learning, covering Kanji, vocabulary, grammar, listening practice, JLPT levels N5–N1, authentication, learning history, progress tracking, responsive web access, and content administration.
 
+## Run with Docker Compose
+
+One command builds and starts the web app, the Gateway and the four services. Only Docker is needed, with Compose v2 and Buildx. On Ubuntu:
+
+```sh
+sudo apt install docker.io docker-compose-v2 docker-buildx
+sudo usermod -aG docker "$USER"   # then sign out and in again; members of this group have root access
+```
+
+```sh
+docker compose up --build --wait
+node scripts/smoke-stack.mjs        # optional check, needs Node.js 24
+```
+
+Open `http://localhost:8080`. Migrations and lesson seeds run when the services start, so run the same command again after pulling new code.
+
+| Command | Purpose |
+| --- | --- |
+| `docker compose ps` | State and health of each container |
+| `docker compose logs -f progress` | Follow the log of one service |
+| `docker compose up --build --wait progress` | Rebuild and replace one service |
+| `docker compose down` | Stop and remove the containers. Accounts and progress stay in the volumes. |
+| `docker compose down --volumes` | Also **delete every account and all progress** |
+
+Set `WEB_PORT` in the shell or in a `.env` file next to `compose.yaml` to use another port. This stack has its own databases, separate from the `data/` folders used below. [How the containers are set up](infrastructure/README.md#containers)
+
 ## Run locally
 
-Use **Node.js 24.x** and npm. Open six terminals at the repository root and start the processes in the following order.
+This runs every part from source, with live reload for the web app. Use **Node.js 24.x** and npm. Open six terminals at the repository root and start the processes in the following order.
 
 ### 1. Start the Learning Service
 
@@ -115,7 +141,7 @@ The frontend is separated from the backend. The backend contains an API Gateway 
 - `infrastructure/`: operational and deployment concerns, organized by area.
 - `shared/`: API contracts, event contracts, and schemas only; no business logic.
 - `docs/`: requirements, architecture decisions, database and API documentation, UI/UX, testing, and deployment documentation.
-- `.github/workflows/`: reserved for future workflow definitions.
+- `.github/workflows/`: CI for the frontend, each service and the container stack.
 - `scripts/`: repository-level helper scripts.
 
 Each service is intended to build, test, and deploy independently. Services must not access another service's database directly. The frontend uses API contracts and does not import backend internals.
@@ -123,7 +149,7 @@ Each service is intended to build, test, and deploy independently. Services must
 ## Current development phase
 The web frontend is a React, TypeScript, and Vite prototype. Learning serves the N5 Kanji, vocabulary, grammar and reading lessons and the six-question N5 mixed practice set. Listening serves the listening lessons. Each lesson is one seed file, and [adding a lesson](shared/api-contracts/lessons/README.md) needs no code change. Auth manages accounts and sessions. Progress stores each account's learned lessons, review list and settings, and signed-in results for those lessons, N5 mixed practice and its skill retries, and the full or section-based N5 sample exam. Each service uses Node.js 24, `node:http` and its own SQLite database. The HTTP Gateway routes requests to all four services. The browser grades attempts and uses saved snapshots for review and retry, including for guests. [Local proxy settings](frontend/web/README.md#learning-api-for-k1)
 
-Other backend services and infrastructure remain at the skeleton stage. No deployment/container stack or executable CI/CD workflow is selected here.
+`compose.yaml` runs the whole application in containers on one machine. CI tests every part, then builds the images and checks the running stack. Images are not published and nothing is deployed yet.
 
 ## Pending architecture decisions
 - Technology choices for the other backend services.
@@ -135,4 +161,4 @@ Other backend services and infrastructure remain at the skeleton stage. No deplo
 - File and audio storage approach.
 - VPS topology, networking, secrets handling, and deployment strategy.
 - Observability, logging, backup, and recovery requirements.
-- CI/CD design and independent release policy.
+- Image registry, delivery to the VPS and independent release policy.

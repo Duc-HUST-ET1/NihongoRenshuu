@@ -1,12 +1,6 @@
-/* Tailwind and the shadcn/ui components, in Kotoba's colours. The hand-written styles sit in
-   their own layer below the utilities, so a component always wins over an old rule. */
-@layer theme, base, legacy, components, utilities;
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities) source("../");
+/* Tailwind and the shadcn/ui components, in Kotoba's colours. */
+@import "tailwindcss" source("../");
 @import "tw-animate-css";
-@import "./dashboard.css" layer(legacy);
-@import "./global.css" layer(legacy);
-@import "./redesign.css" layer(legacy);
 
 @custom-variant dark (&:is(.dark *));
 
@@ -67,7 +61,7 @@
 }
 
 @theme {
-  /* The same point at which the hand-written styles switch to the phone layout. */
+  /* From here on the sidebar replaces the phone's tab bar. */
   --breakpoint-md: 761px;
 }
 
@@ -81,6 +75,7 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-feature: var(--feature);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -109,6 +104,7 @@
 }
 
 :root {
+  color-scheme: light;
   --radius: 0.75rem;
   --background: #f6f4fb;
   --foreground: #262238;
@@ -116,6 +112,8 @@
   --card-foreground: #262238;
   --popover: #ffffff;
   --popover-foreground: #262238;
+  /* Large coloured panels with white text. */
+  --feature: #5a3bc5;
   --primary: #5a3bc5;
   --primary-foreground: #ffffff;
   --secondary: #f0ecfb;
@@ -137,24 +135,79 @@
   --sidebar-ring: #5431bc;
 }
 
+/* Chosen for dark surfaces, not inverted: the purple is lighter so that text in it stays readable. */
+.dark {
+  color-scheme: dark;
+  --background: #15131f;
+  --foreground: #ebe8f5;
+  --card: #1e1b2b;
+  --card-foreground: #ebe8f5;
+  --popover: #242034;
+  --popover-foreground: #ebe8f5;
+  --feature: #43309a;
+  --primary: #a996f5;
+  --primary-foreground: #1a1433;
+  --secondary: #2d2645;
+  --secondary-foreground: #c9bcfa;
+  --muted: #272337;
+  --muted-foreground: #a9a3bd;
+  --accent: #2a2540;
+  --accent-foreground: #c9bcfa;
+  --destructive: #f0949b;
+  --success: #7fcea9;
+  --border: #332e47;
+  --input: #453e5e;
+  --ring: #b6a5fa;
+  --sidebar: #1a1726;
+  --sidebar-foreground: #a9a3bd;
+  --sidebar-accent: #2d2645;
+  --sidebar-accent-foreground: #c9bcfa;
+  --sidebar-border: #332e47;
+  --sidebar-ring: #b6a5fa;
+}
+
 @layer base {
-  :not(progress, meter),
+  *,
   ::before,
   ::after {
     border-color: var(--border);
   }
 
-  /* Tailwind's full reset would restyle every page that still uses the hand-written styles.
-     This does the same for the components and for the pages built with them. */
-  :where([data-slot], [data-page], [data-page] *) {
-    margin: 0;
-    padding: 0;
-    border: 0 solid var(--border);
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    letter-spacing: inherit;
-    list-style: none;
+  html {
+    /* What is scrolled to stops below the top bar and above the phone's tab bar. */
+    scroll-padding-block: 88px 104px;
+
+    @media (width >= 761px) {
+      scroll-padding-bottom: 0;
+    }
+  }
+
+  body {
+    min-width: 320px;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    line-height: 1.55;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+  }
+
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+
+  a,
+  button,
+  input,
+  select {
+    touch-action: manipulation;
+  }
+
+  b,
+  strong {
+    font-weight: 600;
   }
 }
 
@@ -162,4 +215,15 @@
 :where(a, button, input, select, textarea, summary, [role]):focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -44,6 +44,9 @@ export function progressFilterSearch(filters: ProgressFilters, base?: URLSearchP
 export type QuizSubmission = { account: boolean; save: (signal: AbortSignal) => string | Promise<string> };
 export type PrepareQuizSubmission = (result: QuizResult, options?: { deviceOnly: boolean } | { accountId: string }) => QuizSubmission;
 
+// The account cannot be known right now, so the attempt was not saved anywhere yet.
+export class QuizSessionUnavailable extends Error {}
+
 export function isAccountQuizAttempt(attempt: { type?: unknown; level?: unknown; lessonId?: unknown }) {
   if (attempt.level !== 'N5') return false;
   if (attempt.type === 'mixed' || attempt.type === 'mock') return attempt.lessonId === undefined;

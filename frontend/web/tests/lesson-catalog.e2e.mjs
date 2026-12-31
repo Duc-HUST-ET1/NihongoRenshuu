@@ -38,7 +38,7 @@ async function go(path) {
   await page.evaluate("document.documentElement.dataset.qaLeaving = '1'");
   await page.send('Page.navigate', { url: new URL(path, web).href });
   await page.wait(`document.documentElement && !document.documentElement.dataset.qaLeaving
-    && !!document.querySelector('.page-container')`, path);
+    && !!document.querySelector('#main-content') && !document.querySelector('[data-part=page-loading]')`, path);
 }
 
 async function click(selector) {
@@ -76,16 +76,16 @@ async function saveLocal(value) {
 async function takeQuiz({ lesson, questions }) {
   await go(`/quiz?lessonId=${lesson.id}`);
   for (const [index, question] of questions.entries()) {
-    await page.wait(`${q('.quiz-page, .page-container')}.textContent.includes(${js(question.prompt)})
-      && !!${q('.quiz-answer-options')}`, question.id);
+    await page.wait(`${q('#main-content')}.textContent.includes(${js(question.prompt)})
+      && !!${q('[data-part=quiz-answer-options]')}`, question.id);
     const choice = index ? question.answer : (question.answer + 1) % question.options.length;
-    await click(`.quiz-answer-options input[value="${choice}"]`);
-    if (index < questions.length - 1) await click('.quiz-step-controls [data-variant=default]');
+    await click(`[data-part=quiz-answer-options] input[value="${choice}"]`);
+    if (index < questions.length - 1) await click('[data-part=quiz-step-controls] [data-variant=default]');
   }
-  await click('.quiz-top > button');
+  await click('[data-part=quiz-top] > button');
   await click('[role=dialog] [data-variant=default]');
-  await page.wait(`!!${q('.quiz-result-score h2')}`, `${lesson.id} result`);
-  assert.equal(await page.evaluate(`${q('.quiz-result-score h2')}.textContent`), `${questions.length - 1}/${questions.length} câu đúng`);
+  await page.wait(`!!${q('[data-part=quiz-result-score] h2')}`, `${lesson.id} result`);
+  assert.equal(await page.evaluate(`${q('[data-part=quiz-result-score] h2')}.textContent`), `${questions.length - 1}/${questions.length} câu đúng`);
 }
 
 try {
@@ -95,7 +95,7 @@ try {
   const suggestion = () => page.evaluate(`${q('#today-lesson-title')}?.textContent ?? ''`);
   await page.wait(`${q('#today-lesson-title')}?.textContent === 'Chưa tải được danh sách bài học'
     || !!${q('[data-catalog=learning] [role=alert]')}`, 'dashboard outage');
-  assert.ok(!(await texts('.page-container')).join('').includes('Bạn đã học hết'));
+  assert.ok(!(await texts('#main-content')).join('').includes('Bạn đã học hết'));
   await blockLessonList(false);
   await click('[data-catalog=learning] button');
   await page.wait(`!${q('[data-catalog]')}`, 'dashboard catalog');
@@ -116,11 +116,11 @@ try {
   console.log('PASS added lessons appear in the review list and their flashcards load the full note');
 
   await go('/auth');
-  await clickText('.auth-form button[type=button]', 'Đăng ký');
+  await clickText('[data-part=auth-form] button[type=button]', 'Đăng ký');
   const fields = { name: 'Người học danh mục', email: `catalog-${randomUUID()}@example.test`, password: 'Local catalog test phrase' };
-  for (const [name, value] of Object.entries(fields)) await setValue(`.auth-form input[name=${name}]`, 0, value);
-  await click('.auth-form button[type=submit]');
-  await page.wait(`${q('.auth-account')}?.textContent.includes(${js(fields.email)})`, 'signed in');
+  for (const [name, value] of Object.entries(fields)) await setValue(`[data-part=auth-form] input[name=${name}]`, 0, value);
+  await click('[data-part=auth-form] button[type=submit]');
+  await page.wait(`${q('[data-part=auth-account]')}?.textContent.includes(${js(fields.email)})`, 'signed in');
   for (const seed of seeds) {
     await takeQuiz(seed);
     assert.ok((await page.evaluate('location.pathname')).startsWith('/progress/attempts/'), seed.lesson.id);
@@ -136,7 +136,7 @@ try {
   assert.equal(await page.evaluate(`${q('#account-progress-lesson')}.value`), 'r3');
   const optionValues = await page.evaluate(`[...${q('#account-progress-lesson')}.options].map(option => option.value)`);
   assert.deepEqual(optionValues, ['', ...seeds.map(seed => seed.lesson.id)]);
-  await page.wait(`document.querySelectorAll('[aria-labelledby="account-progress-heading"] .quiz-history-row').length === 1`, 'filtered row');
+  await page.wait(`document.querySelectorAll('[aria-labelledby="account-progress-heading"] [data-part=quiz-history-row]').length === 1`, 'filtered row');
   console.log('PASS the account history filter offers every seeded lesson');
 } finally {
   await browser.send('Target.disposeBrowserContext', { browserContextId });

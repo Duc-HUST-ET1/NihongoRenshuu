@@ -1,24 +1,27 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Clock3, Flag, GraduationCap } from 'lucide-react';
+import { Clock3, GraduationCap } from 'lucide-react';
 import { AccountAttempt, RequireProgressAccount } from './AccountProgress';
 import { ModalDialog } from './ModalDialog';
-import { QuizQuestionMap } from './QuizQuestionMap';
 import type { PrepareQuizSubmission } from './progressApi';
 import { createQuizAttempt, quizReview, type QuizAttempt, type QuizResult } from './quiz';
 import { createMockAttempt, mockExam, mockQuestions, mockSectionScores } from './mock';
 import { clearMockDraft, createMockDraft, finalizeMockDraft, gradeFinalizedMockDraft, readMockDraft, remainingMockSeconds, writeMockDraft, type MockDraft, type MockDraftRead } from './mockDraft';
+import { QuizTitle, QuizWorkspace } from './QuizWorkspace';
 import type { AuthSession } from './useAuthSession';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/button-link';
-import { Badge } from '@/components/ui/badge';
+import { ChoiceButton } from '@/components/choice-button';
+import { EmptyState, Eyebrow, Heading } from '@/components/page';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 
 type MockExamProps = {
   results: QuizResult[]; targetLevel: string; auth: AuthSession; onComplete: PrepareQuizSubmission;
 };
 
-export function MockExamPage(props: MockExamProps) {
+export default function MockExamPage(props: MockExamProps) {
   const [params] = useSearchParams();
   const retryId = params.get('retry');
   const { auth } = props;
@@ -208,37 +211,36 @@ function MockExam({ results, targetLevel, auth, onComplete, retry, replayAccount
     startedRetry.current = null;
     navigate('/mock', { replace: true });
   };
-  const storageNotice = storageError && <p role="alert">{storageError}</p>;
+  const storageNotice = storageError && <p role="alert" className="mb-4 font-semibold text-destructive">{storageError}</p>;
   const discardDialog = discardConfirm && <ModalDialog title="Bỏ lượt đang làm?" closeLabel="Đóng xác nhận bỏ lượt" returnFocus={returnFocus} onClose={() => setDiscardConfirm(false)}
     description={<p>Đáp án và thời gian của lượt này sẽ bị xóa. Các kết quả đã nộp vẫn được giữ.</p>}
     footer={<><Button variant="outline" data-dialog-initial-focus onClick={() => setDiscardConfirm(false)}>Tiếp tục làm</Button><Button onClick={discard}>Bỏ lượt và chọn đề</Button></>}>{storageNotice}</ModalDialog>;
 
-  if (invalidDraft) return <div className="empty-state"><h1>Không thể khôi phục lượt đang làm</h1><p>Bản nháp bị hỏng hoặc không còn tương thích. Lịch sử kết quả vẫn được giữ nguyên.</p>{storageNotice}<Button onClick={discard}>Bỏ bản nháp và chọn đề</Button></div>;
+  if (invalidDraft) return <EmptyState page title="Không thể khôi phục lượt đang làm" action={<Button onClick={discard}>Bỏ bản nháp và chọn đề</Button>}>
+    <p>Bản nháp bị hỏng hoặc không còn tương thích. Lịch sử kết quả vẫn được giữ nguyên.</p>{storageNotice}</EmptyState>;
 
-  if (ownerBlocked) {
-    if (auth.pending || auth.session.status === 'checking') return <p className="empty-state mock-draft-owner" role="status">Đang kiểm tra phiên đăng nhập…</p>;
-    if (auth.session.status === 'error') return <div className="empty-state mock-draft-owner"><p role="alert">{auth.session.message}</p><Button onClick={auth.retrySession}>Thử lại</Button></div>;
-    return <div className="empty-state mock-draft-owner">
-      <h1>Lượt này thuộc tài khoản khác</h1>
-      <p role="alert">Đăng nhập lại bằng tài khoản đã bắt đầu lượt thi để tiếp tục. Bản nháp đang được giữ trong tab này.</p>
-      <div className="flex flex-wrap justify-center gap-2"><ButtonLink to="/auth">Mở tài khoản</ButtonLink><Button variant="outline" onClick={event => confirmDiscard(event.currentTarget)}>Bỏ lượt</Button></div>
-      {discardDialog}
-    </div>;
-  }
-
-  if (draft?.completion) return <div className="empty-state mock-save-status">
-    <h1>{saving ? 'Đang lưu kết quả' : 'Chưa lưu được kết quả'}</h1>
-    {saving ? <p role="status">Đang lưu lượt thi đã nộp…</p> : <>
-      <p role="alert">{saveError || 'Lượt thi đã chốt trong tab này. Thử lại để lưu kết quả.'}</p>
-      <div className="modal-actions"><Button onClick={() => void finish(true)}>Thử lại</Button>{draft.accountId && <ButtonLink variant="outline" to="/auth">Mở tài khoản</ButtonLink>}</div>
-    </>}
+  if (ownerBlocked) return <div data-part="mock-draft-owner">
+    {auth.pending || auth.session.status === 'checking' ? <EmptyState role="status">Đang kiểm tra phiên đăng nhập…</EmptyState>
+      : auth.session.status === 'error' ? <EmptyState action={<Button onClick={auth.retrySession}>Thử lại</Button>}><p role="alert">{auth.session.message}</p></EmptyState>
+      : <EmptyState page title="Lượt này thuộc tài khoản khác"
+        action={<><ButtonLink to="/auth">Mở tài khoản</ButtonLink><Button variant="outline" onClick={event => confirmDiscard(event.currentTarget)}>Bỏ lượt</Button></>}>
+        <p role="alert">Đăng nhập lại bằng tài khoản đã bắt đầu lượt thi để tiếp tục. Bản nháp đang được giữ trong tab này.</p></EmptyState>}
+    {discardDialog}
   </div>;
 
-  if (draft && params.has('retry') && retryId !== draft.retryId) return <div className="empty-state"><h1>Bạn còn một lượt đang làm</h1><p>{draft.attempt.exam!.title} · {draft.answers.filter(answer => answer !== null).length}/{draft.answers.length} câu đã trả lời. Đồng hồ của lượt này vẫn tiếp tục chạy.</p>{storageNotice}<div className="modal-actions"><Button onClick={() => navigate('/mock', { replace: true })}>Tiếp tục lượt đang làm</Button><Button variant="outline" onClick={discard}>Bỏ lượt và chọn đề khác</Button></div></div>;
+  if (draft?.completion) return <div data-part="mock-save-status"><EmptyState page title={saving ? 'Đang lưu kết quả' : 'Chưa lưu được kết quả'}
+    action={!saving && <><Button onClick={() => void finish(true)}>Thử lại</Button>{draft.accountId && <ButtonLink variant="outline" to="/auth">Mở tài khoản</ButtonLink>}</>}>
+    {saving ? <p role="status">Đang lưu lượt thi đã nộp…</p>
+      : <p role="alert">{saveError || 'Lượt thi đã chốt trong tab này. Thử lại để lưu kết quả.'}</p>}
+  </EmptyState></div>;
+
+  if (draft && params.has('retry') && retryId !== draft.retryId) return <EmptyState page title="Bạn còn một lượt đang làm"
+    action={<><Button onClick={() => navigate('/mock', { replace: true })}>Tiếp tục lượt đang làm</Button><Button variant="outline" onClick={discard}>Bỏ lượt và chọn đề khác</Button></>}>
+    <p>{draft.attempt.exam!.title} · {draft.answers.filter(answer => answer !== null).length}/{draft.answers.length} câu đã trả lời. Đồng hồ của lượt này vẫn tiếp tục chạy.</p>{storageNotice}</EmptyState>;
 
   if (!draft && params.has('retry')) return validRetry
-    ? <div className="empty-state"><h1>Chuẩn bị lượt làm lại</h1>{storageNotice}{storageError && <Button onClick={startRetry}>Thử bắt đầu lại</Button>}<ButtonLink variant="outline" to="/mock">Chọn đề mẫu</ButtonLink></div>
-    : <div className="empty-state"><h1>Không thể làm lại đề này</h1><p>Không tìm thấy đủ dữ liệu đề và câu hỏi đã lưu.</p><ButtonLink to="/mock">Chọn đề mẫu</ButtonLink></div>;
+    ? <EmptyState page title="Chuẩn bị lượt làm lại" action={<>{storageError && <Button onClick={startRetry}>Thử bắt đầu lại</Button>}<ButtonLink variant="outline" to="/mock">Chọn đề mẫu</ButtonLink></>}>{storageNotice}</EmptyState>
+    : <EmptyState page title="Không thể làm lại đề này" action={<ButtonLink to="/mock">Chọn đề mẫu</ButtonLink>}>Không tìm thấy đủ dữ liệu đề và câu hỏi đã lưu.</EmptyState>;
 
   if (!attempt) {
     const selected = scope === 'all' ? mockExam.sections : mockExam.sections.filter(section => section.id === scope);
@@ -246,23 +248,40 @@ function MockExam({ results, targetLevel, auth, onComplete, retry, replayAccount
     const minutes = selected.reduce((sum, section) => sum + section.durationSeconds, 0) / 60;
     const allCount = mockExam.sections.reduce((sum, section) => sum + section.questionIds.length, 0);
     const allMinutes = mockExam.sections.reduce((sum, section) => sum + section.durationSeconds, 0) / 60;
-    return <div className="mock-exam-page">
-      <header className="page-heading"><div><span className="eyebrow">THI THỬ · NỘI DUNG PROTOTYPE</span><h1>Đề luyện N5 mẫu</h1><p>Luyện một phần hoặc toàn đề, chấm theo số câu đúng.</p></div></header>
+    const scopes = [
+      { id: 'all', glyph: '✦', title: 'Toàn đề mẫu', description: '', facts: `${allCount} câu · ${mockExam.sections.length} phần · ${allMinutes} phút` },
+      ...mockExam.sections.map((section, i) => ({ id: section.id, glyph: ['文', '読', '会'][i], title: section.title, description: section.description,
+        facts: `${section.questionIds.length} câu · ${section.durationSeconds / 60} phút` })),
+    ];
+    return <>
+      <Heading eyebrow="THI THỬ · NỘI DUNG PROTOTYPE" title="Đề luyện N5 mẫu" sub="Luyện một phần hoặc toàn đề, chấm theo số câu đúng."/>
       {storageNotice}
-      {(auth.pending || auth.session.status === 'checking') && <p role="status">Đang kiểm tra phiên đăng nhập…</p>}
-      {auth.session.status === 'error' && <div className="empty-state"><p role="alert">{auth.session.message}</p><div className="modal-actions"><Button onClick={auth.retrySession}>Thử lại</Button><Button variant="outline" onClick={() => start()}>Làm trên thiết bị</Button></div></div>}
-      <div className="mock-banner"><GraduationCap size={28} aria-hidden="true"/><div><b>Đề ngắn để luyện tập</b><p>Không phải đề JLPT đầy đủ hoặc điểm quy đổi chính thức. Phần hội thoại dùng transcript để đọc, chưa có âm thanh.</p></div></div>
-      <section className="mock-config" aria-labelledby="mock-setup-title">
-        <h2 id="mock-setup-title">Chọn phạm vi làm bài</h2>
-        <label className="mock-level-label">Cấp độ đề mẫu<NativeSelect value={level} onChange={event => setLevel(event.target.value)} aria-describedby="mock-availability"><NativeSelectOption value="N5">N5 · Có đề mẫu</NativeSelectOption><NativeSelectOption value="N4">N4 · Chưa có đề mẫu</NativeSelectOption></NativeSelect></label>
-        <p id="mock-availability" role="status">{level === 'N5' ? `N5 có ${allCount} câu mẫu. Chọn một phạm vi bên dưới để bắt đầu.` : 'N4 chưa có đề mẫu. Hãy chọn N5 để luyện tập.'}</p>
-        <div className="mock-modes" role="group" aria-label="Phạm vi đề mẫu">
-          <button className={scope === 'all' ? 'active' : ''} aria-pressed={scope === 'all'} disabled={level !== 'N5'} onClick={() => setScope('all')}><span aria-hidden="true">✦</span><b>Toàn đề mẫu</b><small>{allCount} câu · {mockExam.sections.length} phần · {allMinutes} phút</small></button>
-          {mockExam.sections.map((section, i) => <button key={section.id} className={scope === section.id ? 'active' : ''} aria-pressed={scope === section.id} disabled={level !== 'N5'} onClick={() => setScope(section.id)}><span aria-hidden="true">{['文', '読', '会'][i]}</span><b>{section.title}</b><small>{section.description}</small><small>{section.questionIds.length} câu · {section.durationSeconds / 60} phút</small></button>)}
-        </div>
-        <div className="mock-config-bottom"><p>{level === 'N5' ? `${total} câu · ${minutes} phút cho phạm vi đã chọn` : 'Chưa thể bắt đầu ở cấp độ N4'}</p><Button disabled={level !== 'N5' || !total || !sessionReady} onClick={() => start(accountId)}>Bắt đầu làm đề</Button></div>
-      </section>
-    </div>;
+      {(auth.pending || auth.session.status === 'checking') && <p role="status" className="mb-4 text-muted-foreground">Đang kiểm tra phiên đăng nhập…</p>}
+      {auth.session.status === 'error' && <EmptyState className="mb-4" action={<><Button onClick={auth.retrySession}>Thử lại</Button><Button variant="outline" onClick={() => start()}>Làm trên thiết bị</Button></>}>
+        <p role="alert">{auth.session.message}</p></EmptyState>}
+      <Alert role="note" className="mb-4 border-primary/25 bg-secondary p-4"><GraduationCap className="size-5 text-primary" aria-hidden="true"/>
+        <AlertTitle className="font-semibold">Đề ngắn để luyện tập</AlertTitle>
+        <AlertDescription>Không phải đề JLPT đầy đủ hoặc điểm quy đổi chính thức. Phần hội thoại dùng transcript để đọc, chưa có âm thanh.</AlertDescription></Alert>
+      <Card role="region" aria-labelledby="mock-setup-title">
+        <CardContent className="grid gap-4">
+          <h2 id="mock-setup-title" className="text-lg font-bold">Chọn phạm vi làm bài</h2>
+          <label data-part="mock-level-label" className="grid max-w-72 gap-2 font-semibold">Cấp độ đề mẫu<NativeSelect value={level} onChange={event => setLevel(event.target.value)} aria-describedby="mock-availability"><NativeSelectOption value="N5">N5 · Có đề mẫu</NativeSelectOption><NativeSelectOption value="N4">N4 · Chưa có đề mẫu</NativeSelectOption></NativeSelect></label>
+          <p id="mock-availability" role="status" className="text-muted-foreground">{level === 'N5' ? `N5 có ${allCount} câu mẫu. Chọn một phạm vi bên dưới để bắt đầu.` : 'N4 chưa có đề mẫu. Hãy chọn N5 để luyện tập.'}</p>
+          <div data-part="mock-modes" role="group" aria-label="Phạm vi đề mẫu" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {scopes.map(({ id, glyph, title, description, facts }) => <ChoiceButton key={id} selected={scope === id} disabled={level !== 'N5'} onClick={() => setScope(id)}>
+              <span aria-hidden="true" className="font-jp text-2xl text-primary">{glyph}</span>
+              <b className="text-[15px] font-semibold">{title}</b>
+              {description && <small className="text-[13px] text-muted-foreground">{description}</small>}
+              <small className="text-[13px] text-muted-foreground">{facts}</small>
+            </ChoiceButton>)}
+          </div>
+        </CardContent>
+        <CardFooter data-part="mock-config-bottom" className="flex-wrap justify-between gap-3">
+          <p>{level === 'N5' ? `${total} câu · ${minutes} phút cho phạm vi đã chọn` : 'Chưa thể bắt đầu ở cấp độ N4'}</p>
+          <Button disabled={level !== 'N5' || !total || !sessionReady} onClick={() => start(accountId)}>Bắt đầu làm đề</Button>
+        </CardFooter>
+      </Card>
+    </>;
   }
 
   const exam = attempt.exam!;
@@ -272,42 +291,32 @@ function MockExam({ results, targetLevel, auth, onComplete, retry, replayAccount
   const answered = answers.filter(choice => choice !== null).length;
   const skipped = attempt.questions.length - answered;
   const time = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
-  return <div className="quiz-active mock-exam-page">
-    <div className="quiz-top"><div><span className="eyebrow">THI THỬ · {attempt.level} · {exam.scope === 'all' ? 'TOÀN ĐỀ MẪU' : 'MỘT PHẦN'}</span><h1>{exam.title}</h1></div></div>
-    <section className="mock-exam-actions mock-exam-toolbar" aria-label="Thời gian và nộp đề">
-      <span className="timer" role="timer" tabIndex={0} aria-live="off" aria-label={`Thời gian còn lại ${time}`}><Clock3 size={18} aria-hidden="true"/><span><span className="mock-timer-label">Còn lại</span><strong>{time}</strong></span></span>
+  return <>
+    <QuizTitle eyebrow={<Eyebrow>THI THỬ · {attempt.level} · {exam.scope === 'all' ? 'TOÀN ĐỀ MẪU' : 'MỘT PHẦN'}</Eyebrow>} title={exam.title}/>
+    <section data-part="mock-exam-toolbar" aria-label="Thời gian và nộp đề"
+      className="sticky top-17 z-20 mb-4 flex items-center justify-between gap-3 rounded-xl border bg-card p-3 pl-4 shadow-sm">
+      <span role="timer" tabIndex={0} aria-live="off" aria-label={`Thời gian còn lại ${time}`} className="flex items-center gap-2.5 rounded-md">
+        <Clock3 className="size-5 text-primary" aria-hidden="true"/>
+        <span className="text-muted-foreground max-sm:sr-only">Còn lại</span><strong className="text-xl tabular-nums">{time}</strong></span>
       <Button variant="outline" aria-haspopup="dialog" onClick={event => openConfirm(event.currentTarget)}>Nộp bài</Button>
     </section>
-    <nav className="mock-exam-sections" aria-label="Chuyển phần trong lượt">
+    <nav data-part="mock-exam-sections" aria-label="Chuyển phần trong lượt" className="mb-3 flex flex-wrap gap-2">
       {exam.sections.map(item => <Button key={item.id} variant={item.id === section.id ? 'secondary' : 'outline'} aria-current={item.id === section.id ? 'step' : undefined} onClick={() => goTo(attempt.questions.findIndex(q => q.id === item.questionIds[0]))}>{item.title} ({item.questionIds.length})</Button>)}
     </nav>
-    <p className="mock-scope-note">{exam.scope === 'all' ? `Nộp bài sẽ chấm toàn bộ ${attempt.questions.length} câu của ${exam.sections.length} phần.` : `Lượt này chỉ chấm ${attempt.questions.length} câu của phần ${section.title}.`}</p>
-    <div className="mock-draft-status"><p>Lượt đang làm được lưu trong tab này.</p><Button variant="outline" aria-haspopup="dialog" onClick={event => confirmDiscard(event.currentTarget)}>Bỏ lượt</Button></div>
-    {storageNotice}
-    <div className="quiz-compact-nav" aria-label="Tiến độ câu hỏi"><div><strong>Câu {index + 1}/{attempt.questions.length}</strong><span>{answered}/{attempt.questions.length} câu đã trả lời</span></div><Button variant="outline" aria-haspopup="dialog" onClick={event => { returnFocus.current = event.currentTarget; setListOpen(true); }}>Danh sách câu</Button></div>
-    <div className="quiz-layout learning-workspace">
-      <article className="question-card">
-        <div className="question-progress"><i style={{ width: `${(index + 1) / attempt.questions.length * 100}%` }}/></div>
-        <Badge variant="secondary">Câu {index + 1}/{attempt.questions.length} · {question.level} · {section.title}</Badge>
-        <p className="mock-question-context">{section.description} · Câu {sectionIndex + 1}/{section.questionIds.length} trong phần</p>
-        <h2 className="quiz-question" id="quiz-question-heading" ref={heading} tabIndex={-1}>{question.prompt}</h2>
-        <fieldset className="option-list quiz-answer-options" role="radiogroup" aria-labelledby="quiz-question-heading"><legend className="sr-only">Chọn một đáp án</legend>
-          {question.options.map((option, choice) => <label key={`${question.id}-${choice}`} className={`quiz-option ${answers[index] === choice ? 'chosen' : ''}`}><input type="radio" name={`mock-${attempt.id}-${question.id}`} value={choice} checked={answers[index] === choice} onChange={() => {
-            changeDraft(previous => ({ ...previous, answers: previous.answers.map((answer, i) => i === index ? choice : answer) }));
-          }}/><span className="quiz-option-text">{String.fromCharCode(65 + choice)}. {option}</span></label>)}
-        </fieldset>
-        <div className="quiz-controls"><div className="quiz-step-controls"><Button variant="outline" disabled={index === 0} onClick={() => goTo(index - 1)}>← Trước</Button><Button onClick={event => index < attempt.questions.length - 1 ? goTo(index + 1) : openConfirm(event.currentTarget)}>{index === attempt.questions.length - 1 ? 'Hoàn tất' : 'Tiếp theo →'}</Button></div><Button variant={flagged.includes(index) ? 'secondary' : 'outline'} className="quiz-flag-button" aria-pressed={flagged.includes(index)} onClick={() => changeDraft(previous => ({ ...previous, flagged: previous.flagged.includes(index) ? previous.flagged.filter(i => i !== index) : [...previous.flagged, index] }))}><Flag size={16} aria-hidden="true"/>{flagged.includes(index) ? 'Đã đánh dấu' : 'Đánh dấu xem lại'}</Button></div>
-      </article>
-      <aside className="question-nav quiz-desktop-nav" aria-labelledby="mock-map-title"><h2 id="mock-map-title">Danh sách câu hỏi</h2><p>{answered}/{attempt.questions.length} đã trả lời</p><QuizQuestionMap attempt={attempt} current={index} answers={answers} flagged={flagged} onSelect={goTo}/></aside>
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-muted-foreground">
+      <p>{exam.scope === 'all' ? `Nộp bài sẽ chấm toàn bộ ${attempt.questions.length} câu của ${exam.sections.length} phần.` : `Lượt này chỉ chấm ${attempt.questions.length} câu của phần ${section.title}.`} Lượt đang làm được lưu trong tab này.</p>
+      <Button variant="link" aria-haspopup="dialog" onClick={event => confirmDiscard(event.currentTarget)}>Bỏ lượt</Button>
     </div>
-    {listOpen && <ModalDialog title="Danh sách câu hỏi" closeLabel="Đóng danh sách câu" returnFocus={returnFocus} onClose={() => setListOpen(false)}
-      description={<p>{answered} đã trả lời · {skipped} chưa trả lời</p>}
-      footer={<Button variant="outline" data-dialog-initial-focus onClick={() => setListOpen(false)}>Tiếp tục làm</Button>}>
-      <QuizQuestionMap attempt={attempt} current={index} answers={answers} flagged={flagged} onSelect={goTo}/>
-    </ModalDialog>}
+    {storageNotice}
+    <QuizWorkspace attempt={attempt} index={index} answers={answers} flagged={flagged} topic={section.title} heading={heading}
+      note={`${section.description} · Câu ${sectionIndex + 1}/${section.questionIds.length} trong phần`}
+      listOpen={listOpen} returnFocus={returnFocus} onListOpen={setListOpen}
+      onAnswer={choice => { changeDraft(previous => ({ ...previous, answers: previous.answers.map((answer, i) => i === index ? choice : answer) })); }}
+      onFlag={() => { changeDraft(previous => ({ ...previous, flagged: previous.flagged.includes(index) ? previous.flagged.filter(i => i !== index) : [...previous.flagged, index] })); }}
+      onSelect={goTo} onFinish={openConfirm}/>
     {confirm && <ModalDialog title="Nộp đề luyện mẫu?" closeLabel="Đóng xác nhận nộp đề" returnFocus={returnFocus} onClose={() => setConfirm(false)}
       description={<><p>Đã trả lời: <b>{answered}/{attempt.questions.length}</b> câu.<br/>Bỏ qua: <b>{skipped}</b> câu chưa trả lời.</p><p>{exam.scope === 'all' ? 'Chấm toàn bộ các phần trong lượt này.' : `Chỉ chấm phần ${section.title}.`} Hết giờ, đề sẽ tự nộp với các lựa chọn hiện tại.</p></>}
       footer={<><Button variant="outline" data-dialog-initial-focus onClick={() => setConfirm(false)}>Tiếp tục làm</Button><Button onClick={() => void finish()}>Nộp bài</Button></>}/>}
     {discardDialog}
-  </div>;
+  </>;
 }

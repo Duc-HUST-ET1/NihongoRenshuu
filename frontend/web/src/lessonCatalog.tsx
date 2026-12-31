@@ -48,9 +48,9 @@ export function useLessonCatalog(): LessonCatalog {
 export function CatalogStatus({ learning = true, listening = true }: { learning?: boolean; listening?: boolean }) {
   const catalog = useCatalogLessons();
   return <>
-    {learning && catalog.learning.state.status !== 'ready' && <div className="library-catalog-status" data-catalog="learning">
+    {learning && catalog.learning.state.status !== 'ready' && <div data-part="library-catalog-status" className="my-4" data-catalog="learning">
       <LearningResourceStatus resource={catalog.learning} label="danh sách bài học N5"/></div>}
-    {listening && catalog.listening.state.status !== 'ready' && <div className="library-catalog-status" data-catalog="listening">
+    {listening && catalog.listening.state.status !== 'ready' && <div data-part="library-catalog-status" className="my-4" data-catalog="listening">
       <LearningResourceStatus resource={catalog.listening} label="danh sách bài nghe N5"/></div>}
   </>;
 }

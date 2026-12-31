@@ -1,6 +1,7 @@
 import { useRef, useState, type FocusEvent, type SyntheticEvent } from 'react';
 import { Headphones, Pause, Play, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
 
 function formatAudioTime(seconds: number) {
   const whole = Math.floor(seconds);
@@ -66,29 +67,30 @@ export function ListeningPlayer({ audioPath }: { audioPath: string }) {
   const ActionIcon = error ? RotateCcw : playing ? Pause : Play;
   const actionLabel = error ? 'Thử lại' : playing ? 'Tạm dừng' : 'Phát';
 
-  return <section className="listening-player" aria-label="Trình phát hội thoại">
+  return <section data-part="listening-player" aria-label="Trình phát hội thoại" className="grid gap-4 rounded-xl border bg-secondary p-5 text-sm">
     <audio ref={audioRef} src={audioPath} preload="metadata" hidden
       onLoadStart={({ currentTarget }) => resetPlayer(!currentTarget.paused)}
       onLoadedMetadata={updateTimeline} onDurationChange={updateTimeline} onTimeUpdate={updateTimeline}
       onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
       onError={() => { setPlaying(false); setError('load'); }} />
-    <div className="listening-player-heading">
-      <strong><Headphones size={18} aria-hidden="true" /> Hội thoại</strong>
-      <span className="listening-player-time">{formatAudioTime(currentTime)} / {duration ? formatAudioTime(duration) : '—:—'}</span>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <strong className="flex items-center gap-2 text-[15px]"><Headphones className="size-4.5 text-primary" aria-hidden="true" /> Hội thoại</strong>
+      <span data-part="listening-player-time" className="text-muted-foreground tabular-nums">{formatAudioTime(currentTime)} / {duration ? formatAudioTime(duration) : '—:—'}</span>
     </div>
-    <progress className="listening-player-progress" aria-label="Tiến độ phát âm thanh" value={currentTime} max={duration || 1} />
-    <div className="listening-player-actions">
+    <Progress data-part="listening-player-progress" aria-label="Tiến độ phát âm thanh" value={Math.min(currentTime, duration || 1)} max={duration || 1}
+      className="[&_[data-slot=progress-indicator]]:transition-none [&_[data-slot=progress-track]]:h-1.5 [&_[data-slot=progress-track]]:bg-primary/20"/>
+    <div className="flex flex-wrap gap-2.5">
       <Button type="button" onClick={handlePrimaryAction} onFocus={keepFocusVisible}>
-        <ActionIcon size={16} aria-hidden="true" /> {actionLabel}
+        <ActionIcon aria-hidden="true" /> {actionLabel}
       </Button>
       <Button variant="outline" type="button" disabled={!duration || Boolean(error)}
         onClick={() => { if (audioRef.current) restart(audioRef.current); }} onFocus={keepFocusVisible}>
-        <RotateCcw size={16} aria-hidden="true" /> Nghe lại
+        <RotateCcw aria-hidden="true" /> Nghe lại
       </Button>
     </div>
-    {error ? <p className="listening-player-error" role="alert">{error === 'load' ? 'Không tải được âm thanh.' : 'Không thể phát âm thanh.'}</p>
-      : !duration && <p className="listening-player-status" role="status">Đang tải âm thanh…</p>}
-    {audioPath === '/audio/n5/l1-cafe.wav' && <a className="listening-player-credit" href="/audio/n5/l1-cafe-credits.txt"
+    {error ? <p className="font-semibold text-destructive" role="alert">{error === 'load' ? 'Không tải được âm thanh.' : 'Không thể phát âm thanh.'}</p>
+      : !duration && <p className="text-muted-foreground" role="status">Đang tải âm thanh…</p>}
+    {audioPath === '/audio/n5/l1-cafe.wav' && <a className="w-fit text-[13px] text-primary underline underline-offset-4" href="/audio/n5/l1-cafe-credits.txt"
       target="_blank" rel="noreferrer" onFocus={keepFocusVisible}>Nguồn giọng đọc · CC BY 3.0</a>}
   </section>;
 }

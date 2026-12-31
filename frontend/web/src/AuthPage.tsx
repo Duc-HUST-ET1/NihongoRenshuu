@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import type { AuthSession } from './useAuthSession';
+import { Button } from '@/components/ui/button';
+import { ButtonLink } from '@/components/button-link';
+import { Input } from '@/components/ui/input';
 
 export function AuthAccount({ auth }: { auth: AuthSession }) {
   const [logoutError, setLogoutError] = useState('');
@@ -25,19 +27,19 @@ export function AuthAccount({ auth }: { auth: AuthSession }) {
   if (session.status === 'checking') return <p role="status">Đang kiểm tra phiên đăng nhập…</p>;
   if (session.status === 'error') return <>
     <p className="auth-error" role="alert">{session.message}</p>
-    <button className="button outline" type="button" onClick={retrySession}>Thử lại</button>
+    <Button variant="outline" type="button" onClick={retrySession}>Thử lại</Button>
   </>;
   if (!session.user) return <>
     <p>Bạn đang học với tư cách khách.</p>
-    <Link className="button outline" to="/auth">Đăng nhập / Đăng ký</Link>
+    <ButtonLink variant="outline" to="/auth">Đăng nhập / Đăng ký</ButtonLink>
   </>;
 
   return <div className="auth-account" aria-busy={pending}>
     <p><strong>{session.user.name}</strong><br />{session.user.email}</p>
     {logoutError && <p className="auth-error" role="alert">{logoutError}</p>}
-    <button className="button outline" type="button" disabled={pending} onClick={handleLogout}>
+    <Button variant="outline" type="button" disabled={pending} onClick={handleLogout}>
       {pending ? 'Đang đăng xuất…' : 'Đăng xuất'}
-    </button>
+    </Button>
   </div>;
 }
 
@@ -71,19 +73,19 @@ function AuthForm({ auth }: { auth: AuthSession }) {
     <h1>{register ? 'Bắt đầu hành trình' : 'Đăng nhập'}</h1>
     <p>Tiếp tục hành trình chinh phục tiếng Nhật của bạn.</p>
     <form onSubmit={submit} aria-busy={auth.pending}>
-      {register && <label>Họ và tên<input name="name" autoComplete="name" placeholder="Tên của bạn" required maxLength={80} disabled={auth.pending} /></label>}
-      <label>Email<input name="email" type="email" autoComplete="username" placeholder="ban@email.com" required maxLength={254} disabled={auth.pending} /></label>
-      <label>Mật khẩu<input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'}
+      {register && <label>Họ và tên<Input name="name" autoComplete="name" placeholder="Tên của bạn" required maxLength={80} disabled={auth.pending} /></label>}
+      <label>Email<Input name="email" type="email" autoComplete="username" placeholder="ban@email.com" required maxLength={254} disabled={auth.pending} /></label>
+      <label>Mật khẩu<Input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'}
         placeholder={register ? 'Ít nhất 8 ký tự' : undefined} required minLength={register ? 8 : undefined} maxLength={128}
         value={password} onChange={event => setPassword(event.target.value)} disabled={auth.pending} /></label>
       {error && <p className="auth-error" role="alert">{error}</p>}
-      <button className="button primary full" type="submit" disabled={auth.pending}>
+      <Button className="w-full" type="submit" disabled={auth.pending}>
         {auth.pending ? (register ? 'Đang đăng ký…' : 'Đang đăng nhập…') : (register ? 'Tạo tài khoản' : 'Đăng nhập')}
         <ChevronRight size={16} aria-hidden="true" />
-      </button>
+      </Button>
     </form>
-    <p>{register ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'} <button className="text-link" type="button"
-      disabled={auth.pending} onClick={switchMode}>{register ? 'Đăng nhập' : 'Đăng ký'}</button></p>
+    <p>{register ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'} <Button variant="link" type="button"
+      disabled={auth.pending} onClick={switchMode}>{register ? 'Đăng nhập' : 'Đăng ký'}</Button></p>
   </>;
 }
 
@@ -101,8 +103,8 @@ export function AuthPage({ auth, onboarded }: { auth: AuthSession; onboarded: bo
     <div className="auth-form">
       {guest ? <AuthForm auth={auth} /> : <><h1>Tài khoản</h1><AuthAccount auth={auth} /></>}
       <div className="auth-learning-links">
-        {signedIn && !onboarded && <Link className="text-link" to="/welcome">Thiết lập lộ trình</Link>}
-        <Link className="text-link" to="/">{signedIn ? 'Tiếp tục học' : 'Học với tư cách khách'}</Link>
+        {signedIn && !onboarded && <ButtonLink variant="link" to="/welcome">Thiết lập lộ trình</ButtonLink>}
+        <ButtonLink variant="link" to="/">{signedIn ? 'Tiếp tục học' : 'Học với tư cách khách'}</ButtonLink>
       </div>
     </div>
   </div>;

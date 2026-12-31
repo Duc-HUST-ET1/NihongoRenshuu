@@ -110,7 +110,7 @@ try {
   await second.go('/');
   await second.page.wait(`${q('.ledger-facts dd')}?.textContent.startsWith('1')`, 'one learned lesson');
   await second.page.wait(`${q('.goal-total')}?.textContent === '0 / 5 lượt quiz'`, 'daily goal from the account');
-  await second.page.wait(`${q('.sidebar .profile')}?.getAttribute('aria-label').includes(${js(account.name)})`, 'account name');
+  await second.page.wait(`${q('[data-profile]')}?.getAttribute('aria-label').includes(${js(account.name)})`, 'account name');
   console.log('PASS a second device shows the same lessons, reviews and settings');
 
   // Neither device has seen the other's change when it makes its own.
@@ -118,7 +118,7 @@ try {
   await first.reviewCount(2);
   await second.toggleReview('k2', true);
   await second.synced();
-  await first.clickText('.review-row:nth-child(2) .save-button', '');
+  await first.clickText('.review-row:nth-child(2) [data-save]', '');
   await first.reviewCount(2);
   await first.synced();
   assert.deepEqual((await first.server()).review, ['r1', 'k2']);
@@ -160,7 +160,7 @@ try {
   await first.clickText('.auth-account button', 'Đăng xuất');
   await first.page.wait(`${q('#account')}?.textContent.includes('tư cách khách')`, 'signed out');
   await second.focus();
-  await second.page.wait(`${q('.sidebar .profile')}?.getAttribute('aria-label').includes('Tên mới')`, 'renamed on the second device');
+  await second.page.wait(`${q('[data-profile]')}?.getAttribute('aria-label').includes('Tên mới')`, 'renamed on the second device');
   assert.deepEqual((await first.stored(accountKey)).accounts, {});
   await first.go('/review');
   await first.reviewCount(0);

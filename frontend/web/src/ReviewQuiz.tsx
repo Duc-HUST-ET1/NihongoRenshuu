@@ -9,6 +9,8 @@ import { ListeningPlayer } from './ListeningPlayer';
 import { ListeningTranscript } from './ListeningTranscript';
 import { ReadingPassage } from './ReadingPassage';
 import { reviewCards, type ReviewSource } from './review';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 
 // Lessons served by an API take their questions from it, like their own quiz does.
 async function loadReview(lessonIds: string, signal: AbortSignal) {
@@ -25,7 +27,7 @@ export function ReviewQuiz({ lessonIds, onExit }: { lessonIds: string; onExit: (
   const [index, setIndex] = useState(0);
   const [pick, setPick] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
-  const exit = <button className="button outline" onClick={onExit}>Kết thúc</button>;
+  const exit = <Button variant="outline" onClick={onExit}>Kết thúc</Button>;
   const data = resource.state.status === 'ready' ? resource.state.data : undefined;
 
   if (!data || !data.cards.length) return <>
@@ -41,7 +43,7 @@ export function ReviewQuiz({ lessonIds, onExit }: { lessonIds: string; onExit: (
     <Heading eyebrow={`TRẮC NGHIỆM · ${index + 1}/${cards.length}`} title="Ôn tập" action={exit}
       sub={withoutQuestions.length ? `Bỏ qua vì chưa có câu hỏi: ${withoutQuestions.join(', ')}.` : undefined}/>
     <div className="session-card">
-      <span className="pill">{question.skill} · {question.level}</span>
+      <Badge variant="secondary">{question.skill} · {question.level}</Badge>
       {card.passage && <ReadingPassage text={card.passage}/>}
       {card.listening && <ListeningPlayer key={card.lessonId} audioPath={card.listening.audioPath}/>}
       <div className="review-question">{question.prompt}</div>
@@ -55,12 +57,12 @@ export function ReviewQuiz({ lessonIds, onExit }: { lessonIds: string; onExit: (
         <b>{pick === question.answer ? 'Chính xác!' : `Đáp án: ${question.options[question.answer]}`}</b>
         <p>{question.explanation}</p>
         {card.listening && <ListeningTranscript transcript={card.listening.transcript}/>}
-      </div> : <button className="button primary" disabled={pick === null} onClick={() => setRevealed(true)}>Kiểm tra đáp án</button>}
+      </div> : <Button disabled={pick === null} onClick={() => setRevealed(true)}>Kiểm tra đáp án</Button>}
     </div>
     {revealed && <div className="session-actions">
-      <button className="button outline" onClick={() => { setIndex((index + 1) % cards.length); setPick(null); setRevealed(false); }}>
+      <Button variant="outline" onClick={() => { setIndex((index + 1) % cards.length); setPick(null); setRevealed(false); }}>
         <RotateCcw size={16}/> Câu tiếp theo
-      </button>
+      </Button>
     </div>}
   </>;
 }

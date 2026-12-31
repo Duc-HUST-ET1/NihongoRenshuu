@@ -80,10 +80,10 @@ async function takeQuiz({ lesson, questions }) {
       && !!${q('.quiz-answer-options')}`, question.id);
     const choice = index ? question.answer : (question.answer + 1) % question.options.length;
     await click(`.quiz-answer-options input[value="${choice}"]`);
-    if (index < questions.length - 1) await click('.quiz-step-controls .primary');
+    if (index < questions.length - 1) await click('.quiz-step-controls [data-variant=default]');
   }
   await click('.quiz-top > button');
-  await click('dialog[open] .modal-actions .primary');
+  await click('[role=dialog] [data-variant=default]');
   await page.wait(`!!${q('.quiz-result-score h2')}`, `${lesson.id} result`);
   assert.equal(await page.evaluate(`${q('.quiz-result-score h2')}.textContent`), `${questions.length - 1}/${questions.length} câu đúng`);
 }

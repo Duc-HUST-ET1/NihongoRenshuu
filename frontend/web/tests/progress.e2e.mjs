@@ -124,7 +124,7 @@ async function answerQuiz(page, choices, lessonId = 'k1') {
 async function answerQuestions(page, questions, choices) {
   await chooseAnswers(page, questions, choices);
   await click(page, '.quiz-top > button');
-  await page.wait(exists('dialog[open] .modal-actions .primary'), 'submit dialog');
+  await page.wait(exists('[role=dialog] [data-variant=default]'), 'submit dialog');
 }
 
 async function chooseAnswers(page, questions, choices) {
@@ -134,7 +134,7 @@ async function chooseAnswers(page, questions, choices) {
     await page.wait(`${q('.quiz-answer-options input')}?.name.endsWith(${JSON.stringify(id)})`, id);
     assert.equal(await page.evaluate(exists('.quiz-answer-options input:checked')), false);
     if (choice !== null) await click(page, `.quiz-answer-options input[value="${choice}"]`);
-    if (idx < choices.length - 1) await click(page, '.quiz-step-controls .primary');
+    if (idx < choices.length - 1) await click(page, '.quiz-step-controls [data-variant=default]');
   }
 }
 
@@ -154,7 +154,7 @@ async function submitLesson(page, lessonId, choices) {
 
 async function submitAccountAttempt(page) {
   const mark = page.responses.length;
-  await click(page, 'dialog[open] .modal-actions .primary');
+  await click(page, '[role=dialog] [data-variant=default]');
   return readAccountSave(page, mark);
 }
 
@@ -459,7 +459,7 @@ async function verifyAccountMocks(first, second, { a, b, emailA, emailB, attempt
   await click(first, '.mock-exam-toolbar button');
   const restore = await injectSaveFailure(first);
   let mark = first.responses.length;
-  await click(first, 'dialog[open] .modal-actions .primary');
+  await click(first, '[role=dialog] [data-variant=default]');
   const failed = await responseSince(first, mark, 'POST', attemptsPath, 502);
   const frozen = JSON.parse((await first.send('Network.getRequestPostData', { requestId: failed.requestId })).postData);
   assertMockAttempt(frozen, mockExam.sections, fullChoices, 'manual');
@@ -548,7 +548,7 @@ async function verifyAccountMocks(first, second, { a, b, emailA, emailB, attempt
   assert.deepEqual(await readMockDraft(first), { ...guestDraft, answers: [2, null], index: 1 });
   mark = first.responses.length;
   await click(first, '.mock-exam-toolbar button');
-  await click(first, 'dialog[open] .modal-actions .primary');
+  await click(first, '[role=dialog] [data-variant=default]');
   await first.wait(`location.pathname.startsWith('/quiz/results/') && ${q('.quiz-result-score h2')}?.textContent === '1/2 câu đúng'`, 'guest mock result');
   const local = await first.evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(prefsKey)})).quizResults.find(attempt => attempt.id === ${JSON.stringify(guestDraft.attempt.id)})`);
   assertMockAttempt(local, [conversation], [2, null], 'manual');
@@ -594,14 +594,14 @@ try {
     };
   } else restore = await injectSaveFailure(first);
   let mark = first.responses.length;
-  await click(first, 'dialog[open] .modal-actions .primary');
+  await click(first, '[role=dialog] [data-variant=default]');
   const failed = await responseSince(first, mark, 'POST', attemptsPath, 502);
   const originalBody = JSON.parse((await first.send('Network.getRequestPostData', { requestId: failed.requestId })).postData);
-  await first.wait(`document.querySelector('dialog[open] [role="alert"]')?.textContent.includes('Chưa lưu')`, 'unsaved attempt');
+  await first.wait(`document.querySelector('[role=dialog] [role="alert"]')?.textContent.includes('Chưa lưu')`, 'unsaved attempt');
   await restore();
 
   mark = first.responses.length;
-  await clickText(first, 'dialog[open] button', 'Thử lại');
+  await clickText(first, '[role=dialog] button', 'Thử lại');
   const created = await responseSince(first, mark, 'POST', attemptsPath, 201);
   assert.deepEqual(JSON.parse((await first.send('Network.getRequestPostData', { requestId: created.requestId })).postData), originalBody);
   const attemptA = created.value.attempt;
@@ -667,7 +667,7 @@ try {
     await second.wait(`${q('.quiz-answer-options input')}?.name.endsWith(${JSON.stringify(question.id)})`, `${question.id} in saved retry`);
     assert.equal(await second.evaluate(exists('.quiz-answer-options input:checked')), false);
     assert.equal(await second.evaluate(`${q('.listening-player audio')}.getAttribute('src')`), listening.listening.audioPath);
-    if (question.id !== listening.questionIds.at(-1)) await click(second, '.quiz-step-controls .primary');
+    if (question.id !== listening.questionIds.at(-1)) await click(second, '.quiz-step-controls [data-variant=default]');
   }
   await second.send('Network.setBlockedURLs', { urls: blockedFonts });
   console.log('PASS account listening retry opens only the two missed questions, unselected and with saved audio');
@@ -711,7 +711,7 @@ try {
   assert.notEqual(b.id, a.id);
   await answerQuiz(second, [0, 1, 2, 3]);
   mark = second.responses.length;
-  await click(second, 'dialog[open] .modal-actions .primary');
+  await click(second, '[role=dialog] [data-variant=default]');
   const attemptB = (await responseSince(second, mark, 'POST', attemptsPath, 201)).value.attempt;
   assert.equal(attemptB.correctCount, 4);
   await second.wait(exists('.quiz-result-score'), 'B result');
@@ -729,8 +729,8 @@ try {
     await requestService('stop', 'auth');
     const outage = await waitStatus(second, listPath, 503);
     assert.equal(outage.error.code, 'AUTH_UNAVAILABLE');
-    await click(second, '.sidebar nav a[href="/"]');
-    await click(second, '.sidebar nav a[href="/progress"]');
+    await click(second, '[data-slot=sidebar] nav a[href="/"]');
+    await click(second, '[data-slot=sidebar] nav a[href="/progress"]');
     await second.wait(`${q(`${history} [role=alert]`)}?.textContent.includes(${JSON.stringify(outage.error.message)})`, 'account history Auth failure');
     await requestService('start', 'auth');
     await waitStatus(second, listPath, 200);
@@ -743,7 +743,7 @@ try {
   assert.equal((await api(second, listPath)).status, 401);
   await answerQuiz(second, [0, null, null, null]);
   mark = second.responses.length;
-  await click(second, 'dialog[open] .modal-actions .primary');
+  await click(second, '[role=dialog] [data-variant=default]');
   await second.wait(`location.pathname.startsWith('/quiz/results/') && document.querySelector('.quiz-result-score h2')?.textContent === '1/4 câu đúng'`, 'guest local result');
   const guestId = await second.evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(prefsKey)})).quizResults[0].id`);
   assert.ok(!second.responses.slice(mark).some(response => response.method === 'POST' && new URL(response.url).pathname === attemptsPath));
@@ -754,7 +754,7 @@ try {
 
   await go(second, mixedQuizPath);
   await answerQuestions(second, mixedQuestions, mixedChoices);
-  await click(second, 'dialog[open] .modal-actions .primary');
+  await click(second, '[role=dialog] [data-variant=default]');
   await second.wait(`location.pathname.startsWith('/quiz/results/') && ${q('.quiz-result-score h2')}?.textContent === '4/6 câu đúng'`, 'guest mixed result');
   const localMixedId = await second.evaluate('location.pathname.split("/").at(-1)');
 
@@ -766,7 +766,7 @@ try {
   await click(second, byId(localMixedId, '/quiz/results'));
   await click(second, skillLink('Từ vựng'));
   await answerQuestions(second, [mixedQuestions[2]], [2]);
-  await click(second, 'dialog[open] .modal-actions .primary');
+  await click(second, '[role=dialog] [data-variant=default]');
   await second.wait(`location.pathname.startsWith('/quiz/results/') && ${q('.quiz-result-score h2')}?.textContent === '1/1 câu đúng'`, 'device mixed retry while signed in');
   const localRetryId = await second.evaluate('location.pathname.split("/").at(-1)');
   await go(second, '/progress');

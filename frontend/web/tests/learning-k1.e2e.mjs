@@ -150,28 +150,28 @@ try {
   assert.equal((await calls()).lesson >= 1, true);
   await page.click('.detail-japanese');
   assert.equal(await observe(`document.querySelectorAll('.detail-panel rt').length`), 3);
-  await page.click('.detail-panel > .button.primary');
+  await page.click('.detail-panel > [data-variant=default]');
   await page.click('.practice-callout button');
   await readyQuiz();
   assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 4);
   const attemptName = await observe(`document.querySelector('.quiz-answer-options input').name`);
   await page.click('.quiz-answer-options input[value="0"]');
-  await page.click('.quiz-step-controls .primary');
+  await page.click('.quiz-step-controls [data-variant=default]');
   await page.click('.quiz-answer-options input[value="1"]');
-  await page.click('.quiz-step-controls .primary');
+  await page.click('.quiz-step-controls [data-variant=default]');
   await page.click('.quiz-answer-options input[value="0"]');
-  await page.click('.quiz-step-controls .primary');
+  await page.click('.quiz-step-controls [data-variant=default]');
   // Leave the fourth question unanswered.
   // Re-renders, focus/visibility events and preferences must not reload a session.
   const before = await calls();
-  await observe(`window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));document.querySelector('.target-level-control select').value='N4';document.querySelector('.target-level-control select').dispatchEvent(new Event('change',{bubbles:true}))`);
+  await observe(`window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));document.querySelector('[data-slot=target-level] select').value='N4';document.querySelector('[data-slot=target-level] select').dispatchEvent(new Event('change',{bubbles:true}))`);
   await page.click('.quiz-desktop-nav .qmap button');
   assert.equal(await observe(`document.querySelector('.quiz-answer-options input').name`), attemptName);
   assert.equal(await observe(`document.querySelector('.quiz-answer-options input:checked').value`), '0');
   assert.deepEqual(await calls(), before);
   await page.click('.quiz-top > button');
-  await page.wait(`!!document.querySelector('dialog[open]')`);
-  await observe(`(() => {const button=document.querySelector('dialog .modal-actions .primary');button.click();button.click()})()`);
+  await page.wait(`!!document.querySelector('[role=dialog]')`);
+  await observe(`(() => {const button=document.querySelector('[role=dialog] [data-variant=default]');button.click();button.click()})()`);
   await page.wait(`!!document.querySelector('.quiz-result-score')`);
   assert.equal(await observe(`document.querySelector('.quiz-result-score h2').innerText`), '2/4 câu đúng');
   assert.equal(await historyCount(), 1);
@@ -262,8 +262,8 @@ try {
   await alert();
   assert.equal(await observe(`!!document.querySelector('.detail-panel')`), false);
   await page.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: false });
-  // The existing shell animates its desktop sidebar margin for 180ms.
-  await page.wait(`parseFloat(getComputedStyle(document.querySelector('.main-area')).marginLeft)===0`);
+  // Phones replace the sidebar with the tab bar.
+  await page.wait(`!document.querySelector('[data-slot=sidebar]')&&document.querySelector('[data-slot=phone-nav]').getClientRects().length===1`);
   assert.equal(await observe(`document.documentElement.scrollWidth<=innerWidth`), true);
   await page.screenshot('mobile-error');
   const failed = await calls();
@@ -289,7 +289,7 @@ try {
 
   await page.go('/learn/k1', { lesson: { delay: 1300, ignoreAbort: true, patch: { title: 'STALE RESPONSE' } } });
   await page.wait(`!!document.querySelector('[role=status]')`);
-  await page.click('.sidebar a[href="/library"]');
+  await page.click('[data-slot=sidebar] a[href="/library"]');
   await page.wait(`location.pathname==='/library'&&!!document.querySelector('#library-level')`);
   await observe(`document.querySelector('#library-level').value='N5';document.querySelector('#library-level').dispatchEvent(new Event('change',{bubbles:true}))`);
   await page.wait(`!!document.querySelector('.lesson-card button[aria-label="Bắt đầu bài 日 — Mặt trời, ngày"]')`);
@@ -303,7 +303,7 @@ try {
 
   await page.go('/quiz?lessonId=k1', { questions: { delay: 1000, ignoreAbort: true } });
   await page.wait(`!!document.querySelector('[role=status]')`);
-  await page.click('.sidebar a[href="/quiz"]');
+  await page.click('[data-slot=sidebar] a[href="/quiz"]');
   await page.wait(`!!document.querySelector('.quiz-setup')`);
   await pause(1200);
   assert.equal(await observe(`!!document.querySelector('.quiz-setup')`), true);
@@ -320,8 +320,8 @@ try {
   assert.equal(await observe(`document.querySelector('#quiz-question-heading').innerText`), 'Câu hỏi mới từ API');
   await page.click('.quiz-answer-options input[value="1"]');
   await page.click('.quiz-top > button');
-  await page.wait(`!!document.querySelector('dialog[open]')`);
-  await page.click('dialog .modal-actions .primary');
+  await page.wait(`!!document.querySelector('[role=dialog]')`);
+  await page.click('[role=dialog] [data-variant=default]');
   await page.wait(`!!document.querySelector('.quiz-result-score')`);
   assert.equal(await observe(`document.querySelector('.quiz-result-score h2').innerText`), '1/4 câu đúng');
   assert.match(await observe(`document.querySelector('.answer-explanation').innerText`), /Giải thích mới từ API/);
@@ -342,14 +342,14 @@ try {
   const v1Choices = [0, 1, 0];
   for (const choice of v1Choices) {
     await page.click(`.quiz-answer-options input[value="${choice}"]`);
-    await page.click('.quiz-step-controls .primary');
+    await page.click('.quiz-step-controls [data-variant=default]');
   }
   assert.match(await observe(`document.querySelector('#quiz-question-heading').textContent`), /Điền từ chỉ/);
   assert.deepEqual(await observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`),
     ['/api/lessons/v1', '/api/lessons/v1/questions']);
-  await page.click('.quiz-step-controls .primary');
-  await page.wait(`!!document.querySelector('dialog[open]')`);
-  await page.click('dialog .modal-actions .primary');
+  await page.click('.quiz-step-controls [data-variant=default]');
+  await page.wait(`!!document.querySelector('[role=dialog]')`);
+  await page.click('[role=dialog] [data-variant=default]');
   await page.wait(`!!document.querySelector('.quiz-result-score')`);
   assert.equal(await observe(`document.querySelector('.quiz-result-score h2').innerText`), '2/4 câu đúng');
   assert.equal(await observe(`document.querySelector('.quiz-result-percentage strong').innerText`), '50%');
@@ -522,8 +522,8 @@ try {
   await page.go(grammarLibrary);
   await readyCatalog();
   assert.equal(await observe(`document.querySelectorAll('.library-grid .lesson-card').length`), 1);
-  await page.click('.lesson-card .save-button');
-  assert.equal(await observe(`document.querySelector('.lesson-card .save-button').getAttribute('aria-pressed')`), 'true');
+  await page.click('.lesson-card [data-save]');
+  assert.equal(await observe(`document.querySelector('.lesson-card [data-save]').getAttribute('aria-pressed')`), 'true');
   await openLesson('〜てください');
   await page.wait(`!!document.querySelector('.detail-panel')`);
   assert.match(await observe(`document.querySelector('.detail-panel').textContent`), /ゆっくり話してください。/);
@@ -536,12 +536,12 @@ try {
       question.options.map((option, i) => `${'ABCD'[i]}. ${option}`));
     const choice = grammarChoices[index];
     if (choice !== null) await page.click(`.quiz-answer-options input[value="${choice}"]`);
-    await page.click('.quiz-step-controls .primary');
+    await page.click('.quiz-step-controls [data-variant=default]');
   }
   assert.deepEqual(await observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`),
     ['/api/lessons/g1', '/api/lessons/g1/questions']);
-  await page.wait(`!!document.querySelector('dialog[open]')`);
-  await page.click('dialog .modal-actions .primary');
+  await page.wait(`!!document.querySelector('[role=dialog]')`);
+  await page.click('[role=dialog] [data-variant=default]');
   await page.wait(`document.querySelector('.quiz-result-percentage strong')?.textContent==='50%'`);
   assert.equal(await observe(`document.querySelector('.quiz-result-score h2').textContent`), '2/4 câu đúng');
   const grammarResult = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
@@ -560,7 +560,7 @@ try {
   await page.wait(`!!document.querySelector('.library-page')`);
   await readyCatalog();
   assert.equal(await observe('location.pathname+location.search'), grammarLibrary);
-  assert.equal(await observe(`document.querySelector('.lesson-card .save-button').getAttribute('aria-pressed')`), 'true');
+  assert.equal(await observe(`document.querySelector('.lesson-card [data-save]').getAttribute('aria-pressed')`), 'true');
   await page.go('/progress');
   const grammarHistory = `.quiz-history-row[data-result-id="${grammarResult.id}"]`;
   await observe(`document.documentElement.dataset.learningLeaving='yes'`);
@@ -649,13 +649,13 @@ try {
     assert.equal(await questionPrompt(), question.prompt);
     assert.deepEqual(await observe(`[...document.querySelectorAll('.quiz-option-text')].map(option=>option.textContent)`),
       question.options.map((option, i) => `${'ABCD'[i]}. ${option}`));
-    assert.match(await observe(`document.querySelector('.question-card .pill').textContent`), new RegExp(`Câu ${index + 1}/2`));
+    assert.match(await observe(`document.querySelector('.question-card [data-slot=badge]').textContent`), new RegExp(`Câu ${index + 1}/2`));
     assert.equal(await checkedChoices(), 0);
     await page.click(`.quiz-answer-options input[value="${question.answer}"]`);
-    await page.click('.quiz-step-controls .primary');
+    await page.click('.quiz-step-controls [data-variant=default]');
   }
-  await page.wait(`!!document.querySelector('dialog[open]')`);
-  await page.click('dialog .modal-actions .primary');
+  await page.wait(`!!document.querySelector('[role=dialog]')`);
+  await page.click('[role=dialog] [data-variant=default]');
   await page.wait(perfectResult);
   assert.equal(await observe(`document.querySelector('.quiz-result-score h2').textContent`), '2/2 câu đúng');
   assert.match(await observe(`document.querySelector('.quiz-result-page header p').textContent`), /Luyện lại câu sai và bỏ qua/);
@@ -776,7 +776,7 @@ try {
 
   const checkBlankQuestion = async (question, index, total) => {
     assert.equal(await questionPrompt(), question.prompt);
-    assert.equal(await observe(`document.querySelector('.question-card .pill').textContent`),
+    assert.equal(await observe(`document.querySelector('.question-card [data-slot=badge]').textContent`),
       `Câu ${index + 1}/${total} · ${question.level} · ${question.skill}`);
     assert.deepEqual(await observe(`[...document.querySelectorAll('.quiz-option-text')].map(option=>option.textContent)`),
       question.options.map((option, i) => `${'ABCD'[i]}. ${option}`));
@@ -787,10 +787,10 @@ try {
     for (const [index, question] of orderedQuestions.entries()) {
       await checkBlankQuestion(question, index, orderedQuestions.length);
       if (choices[index] !== null) await activate(`.quiz-answer-options input[value="${choices[index]}"]`);
-      await activate('.quiz-step-controls .primary');
+      await activate('.quiz-step-controls [data-variant=default]');
     }
-    await page.wait(`!!document.querySelector('dialog[open]')`);
-    await activate('dialog .modal-actions .primary');
+    await page.wait(`!!document.querySelector('[role=dialog]')`);
+    await activate('[role=dialog] [data-variant=default]');
     await page.wait(`!!document.querySelector('.quiz-result-score')`);
   };
   const readK2Results = () => observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.filter(item=>item.lessonId==='k2')`);
@@ -1080,8 +1080,8 @@ try {
   const mobileLinkIsFocused = (link, inset = 0) => observe(`(() => {
     const active = document.activeElement;
     const bounds = active.getBoundingClientRect();
-    const bar = document.querySelector('.topbar').getBoundingClientRect();
-    const nav = document.querySelector('.mobile-nav').getBoundingClientRect();
+    const bar = document.querySelector('[data-slot=topbar]').getBoundingClientRect();
+    const nav = document.querySelector('[data-slot=phone-nav]').getBoundingClientRect();
     return active.matches(${JSON.stringify(`${link}:focus-visible`)})
       && getComputedStyle(active).outlineWidth === '3px' && bounds.height >= 44
       && bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth
@@ -1210,7 +1210,7 @@ try {
   await page.go('/progress', mixedOffline);
   await observe(`document.documentElement.dataset.learningLeaving='yes'`);
   await page.send('Page.reload', { ignoreCache: true });
-  await page.wait(`!document.documentElement.dataset.learningLeaving && !!document.querySelector('${historyRowFor(grammarSkillResult.id)}')`);
+  await page.wait(`!!document.documentElement && !document.documentElement.dataset.learningLeaving && !!document.querySelector('${historyRowFor(grammarSkillResult.id)}')`);
   const latestFirst = (await savedResultIds()).reverse();
   const retryIds = [grammarSkillResult.id, vocabularyResult.id];
   assert.deepEqual(await displayedResultIds(topLevelResults), latestFirst.filter(id => !retryIds.includes(id)));
@@ -1385,7 +1385,7 @@ try {
     skill.value = 'Kanji';
     skill.dispatchEvent(new Event('change', { bubbles: true }));
   })()`);
-  await page.click('.quiz-setup .primary');
+  await page.click('.quiz-setup [data-variant=default]');
   await readyQuiz();
   assert.equal(await observe(`document.querySelector('.quiz-top h1').textContent`), 'Bài kiểm tra tự chọn');
   const customQuestions = JSON.parse(await readFile(new URL('../../../shared/api-contracts/learning-k1/questions.json', import.meta.url), 'utf8'));
@@ -1527,7 +1527,7 @@ try {
     await checkReadingPassage(320);
     for (const [index, question] of result.questions.entries()) {
       await checkBlankQuestion(question, index, result.questions.length);
-      if (index < result.questions.length - 1) await page.click('.quiz-step-controls .primary');
+      if (index < result.questions.length - 1) await page.click('.quiz-step-controls [data-variant=default]');
     }
     assert.deepEqual(await calls(), {});
     await page.go('/progress', learningOffline);
@@ -1803,7 +1803,7 @@ try {
     await checkNoTranscript();
     for (const [index, question] of result.questions.entries()) {
       await checkBlankQuestion(question, index, result.questions.length);
-      if (index < result.questions.length - 1) await page.click('.quiz-step-controls .primary');
+      if (index < result.questions.length - 1) await page.click('.quiz-step-controls [data-variant=default]');
     }
     assert.deepEqual(await calls(), {});
     await page.go('/progress', savedListeningOffline);
@@ -1817,7 +1817,7 @@ try {
   assert.equal(await observe('location.pathname+location.search'), missedPath(legacyListeningResult.id));
   for (const [index, question] of listeningMissed.entries()) {
     await checkBlankQuestion(question, index, listeningMissed.length);
-    if (index < listeningMissed.length - 1) await page.click('.quiz-step-controls .primary');
+    if (index < listeningMissed.length - 1) await page.click('.quiz-step-controls [data-variant=default]');
   }
   assert.deepEqual(await calls(), {});
   assert.equal(await historyCount(), beforeListening + 2);
@@ -1838,11 +1838,11 @@ try {
   await page.click('.mock-exam-sections button:nth-of-type(2)');
   assert.equal(await observe(`document.querySelector('.mock-exam-sections [aria-current=step]').textContent`), 'Đọc hiểu (3)');
   assert.equal(await questionPrompt(), `Đọc thông báo sau:\n${readingLesson.passage}\n\n図書館はいつ休みですか。`);
-  await page.click('.quiz-step-controls .primary');
+  await page.click('.quiz-step-controls [data-variant=default]');
   assert.equal(await questionPrompt(), `Đọc thông báo sau:\n${readingLesson.passage}\n\n月曜日、図書館は何時まで開いていますか。`);
   await page.click('.mock-exam-toolbar button');
-  await page.wait(`!!document.querySelector('dialog[open]')`);
-  await page.click('dialog .modal-actions .primary');
+  await page.wait(`!!document.querySelector('[role=dialog]')`);
+  await page.click('[role=dialog] [data-variant=default]');
   await page.wait(`!!document.querySelector('#mock-section-results-title')`);
   assert.equal(await scoreText(), '1/9 câu đúng');
   assert.equal(await observe(`document.querySelector('#mock-section-results-title').textContent`), 'Kết quả theo phần');

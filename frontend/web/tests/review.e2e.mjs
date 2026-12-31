@@ -95,10 +95,10 @@ async function takeQuiz(lessonId, count) {
   await go(`/quiz?lessonId=${lessonId}`);
   for (let index = 0; index < count; index += 1) {
     await click('.quiz-answer-options input[value="0"]');
-    if (index < count - 1) await click('.quiz-step-controls .primary');
+    if (index < count - 1) await click('.quiz-step-controls [data-variant=default]');
   }
   await click('.quiz-top > button');
-  await click('dialog[open] .modal-actions .primary');
+  await click('[role=dialog] [data-variant=default]');
   await page.wait(`!!${q('.quiz-result-summary')}`, `${lessonId} result`);
 }
 

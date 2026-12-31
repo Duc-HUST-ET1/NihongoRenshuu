@@ -1,5 +1,6 @@
 import { useRef, useState, type FocusEvent, type SyntheticEvent } from 'react';
 import { Headphones, Pause, Play, RotateCcw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 function formatAudioTime(seconds: number) {
   const whole = Math.floor(seconds);
@@ -77,13 +78,13 @@ export function ListeningPlayer({ audioPath }: { audioPath: string }) {
     </div>
     <progress className="listening-player-progress" aria-label="Tiến độ phát âm thanh" value={currentTime} max={duration || 1} />
     <div className="listening-player-actions">
-      <button className="button primary" type="button" onClick={handlePrimaryAction} onFocus={keepFocusVisible}>
+      <Button type="button" onClick={handlePrimaryAction} onFocus={keepFocusVisible}>
         <ActionIcon size={16} aria-hidden="true" /> {actionLabel}
-      </button>
-      <button className="button outline" type="button" disabled={!duration || Boolean(error)}
+      </Button>
+      <Button variant="outline" type="button" disabled={!duration || Boolean(error)}
         onClick={() => { if (audioRef.current) restart(audioRef.current); }} onFocus={keepFocusVisible}>
         <RotateCcw size={16} aria-hidden="true" /> Nghe lại
-      </button>
+      </Button>
     </div>
     {error ? <p className="listening-player-error" role="alert">{error === 'load' ? 'Không tải được âm thanh.' : 'Không thể phát âm thanh.'}</p>
       : !duration && <p className="listening-player-status" role="status">Đang tải âm thanh…</p>}

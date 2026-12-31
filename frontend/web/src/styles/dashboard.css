@@ -119,14 +119,8 @@
   gap: 10px;
 }
 
-.study-actions .button {
+.study-actions [data-slot="button"] {
   min-height: 44px;
-}
-
-.study-actions .save-button,
-.next-lesson-actions .save-button {
-  width: 44px;
-  height: 44px;
 }
 
 .study-empty {
@@ -371,7 +365,7 @@
   justify-content: flex-end;
 }
 
-.next-lesson-actions .text-link {
+.next-lesson-actions [data-slot="button"] {
   min-height: 44px;
   white-space: nowrap;
 }

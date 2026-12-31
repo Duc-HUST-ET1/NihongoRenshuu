@@ -15,6 +15,16 @@ Create a production build with `npm run build` and serve it with `npm run previe
 
 <a id="learning-api-for-k1"></a>
 
+## Components and styles
+
+Controls are [shadcn/ui](https://ui.shadcn.com) components, copied into `src/components/ui` and adapted to Kotoba. To add one, run this from `frontend/web`, then adjust its sizes and texts:
+
+```sh
+npx shadcn@latest add calendar
+```
+
+The command reads `components.json`. It never replaces a component that exists unless `--overwrite` is passed, which would drop our changes. `@/` in an import means `src/`. [Design rules and how old and new styles live together](../../docs/DESIGN_SYSTEM.md#implementation)
+
 ## Learning and Listening APIs for N5 lessons
 
 With Node.js 24, start the services in the order above. Vite **dev and preview** send `/api` to Gateway on port `3000`. It routes `/api/lessons` and `/api/practice` to Learning, `/api/listening` to Listening, `/api/auth` to Auth, and `/api/progress` to Progress. Vite serves `/audio/n5/l1-cafe.wav` directly from the web origin. [Gateway configuration](../../backend/api-gateway/README.md)

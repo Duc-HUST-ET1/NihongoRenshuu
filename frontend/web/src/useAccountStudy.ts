@@ -86,8 +86,8 @@ export function useAccountStudy({ session, retrySession }: AuthSession, device: 
     }
     // What a guest learned on this device moves to the account they sign in to. It leaves the
     // device list, so it cannot reach a second account or bring back a lesson removed later.
-    const { learned, review } = latest.current.device;
-    const saved = updateStore(current => signInStudy(current, signedInId, { learned, review }));
+    const { learned, review, schedule } = latest.current.device;
+    const saved = updateStore(current => signInStudy(current, signedInId, { learned, review, schedule }));
     if (saved && (learned.length || review.length)) clearDeviceLists();
     const controller = new AbortController();
     running.current = { controller, done: null };

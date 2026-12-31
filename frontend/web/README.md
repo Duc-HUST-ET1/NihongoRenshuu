@@ -15,6 +15,16 @@ Create a production build with `npm run build` and serve it with `npm run previe
 
 <a id="learning-api-for-k1"></a>
 
+## Components and styles
+
+Controls are [shadcn/ui](https://ui.shadcn.com) components, copied into `src/components/ui` and adapted to Kotoba. To add one, run this from `frontend/web`, then adjust its sizes and texts:
+
+```sh
+npx shadcn@latest add calendar
+```
+
+The command reads `components.json`. It never replaces a component that exists unless `--overwrite` is passed, which would drop our changes. `@/` in an import means `src/`. [Design rules and how old and new styles live together](../../docs/DESIGN_SYSTEM.md#implementation)
+
 ## Learning and Listening APIs for N5 lessons
 
 With Node.js 24, start the services in the order above. Vite **dev and preview** send `/api` to Gateway on port `3000`. It routes `/api/lessons` and `/api/practice` to Learning, `/api/listening` to Listening, `/api/auth` to Auth, and `/api/progress` to Progress. Vite serves `/audio/n5/l1-cafe.wav` directly from the web origin. [Gateway configuration](../../backend/api-gateway/README.md)
@@ -43,7 +53,8 @@ One catalog (`src/lessonCatalog.tsx`) loads [Learning summaries](../../shared/ap
 - Signed-in attempts for every N5 lesson save their snapshots through `/api/progress`. Open them in **Tiến độ → Kết quả trên tài khoản** from any profile signed in to the same account. The review keeps a reading passage or a listening transcript and audio path. If saving fails, **Thử lại** resends the same attempt ID and snapshot. [Progress contract](../../shared/api-contracts/progress/README.md)
 - Responsive dashboard, content library, and N5/N4 sample content across Kanji, vocabulary, grammar, and listening.
 - Lesson details with interactive ruby furigana, review list, flashcards, and quiz review.
-- **Ôn tập** lists saved lessons with the newest first. **Ôn các mục đã chọn** opens `/review/session?ids=...` with only those items; without `ids` a session covers the whole list. Each session covers one skill. **Trắc nghiệm** asks every question of the chosen lessons, from Learning or Listening for API lessons, with the reading passage or audio. Lessons without questions are named and skipped. Review answers are not saved.
+- **Ôn tập** lists saved lessons with the day each comes back. **Ôn N mục** opens `/review/session?due=1` with the lessons due today. **Ôn các mục đã chọn** opens `/review/session?ids=...` with only those items, and `/review/session` offers the whole list. A flashcard answered **Chưa nhớ** returns later in the same session. **Trắc nghiệm** asks every question of the chosen lessons, with the reading passage or audio they need; a lesson counts as remembered when all its answers are correct. Every session ends with a summary. Leaving early keeps the schedule of lessons that were not finished.
+- Saved lessons follow a schedule (`src/schedule.ts`): each time a lesson is remembered on or after its day, it comes back after 1, 3, 7, 14 and then 30 days. Forgetting it starts over and leaves it due today. Remembering it before its day changes nothing. Days are calendar days on the learner's device. The dashboard and the sidebar show how many lessons are due.
 - The daily goal is a number of quizzes (lesson, mixed, custom or mock exam) submitted on this device on the learner's local calendar day. Account results are counted too: `kotoba-activity-v1` keeps the ID and submission time of the last 200 submissions. It is not synced between devices.
 - Custom quizzes, section-based and full mock-test flows, results, progress, and preferences.
 - Lesson practice at `/quiz?lessonId=...`, with four questions each for N5 日, 食, 水, and 〜てください. A practice attempt fixes its questions and order when it starts.
@@ -63,11 +74,11 @@ The N4 listening sample has no audio. N3–N1 remain selectable for future conte
 
 ## Account study data
 
-Learned lessons, the review list and settings (level, daily goal, furigana, display name, finished onboarding) belong to the account while a learner is signed in. `src/study.ts` holds the rules and `src/useAccountStudy.ts` talks to [`/api/progress/study`](../../shared/api-contracts/progress/README.md#study-state).
+Learned lessons, the review list with its schedule, and settings (level, daily goal, furigana, display name, finished onboarding) belong to the account while a learner is signed in. `src/study.ts` holds the rules and `src/useAccountStudy.ts` talks to [`/api/progress/study`](../../shared/api-contracts/progress/README.md#study-state).
 
 - Every change is written to `kotoba-account-study-v1` first and sent about 0.4 seconds later. It stays there until Progress confirms it, so learning goes on while the network or Progress is down, including after a reload. A notice says that the change is not saved yet, and sending is retried on the next change, on return to the tab, when the network is back, and every 30 seconds.
-- Changes are sent as additions and removals, so edits from two devices are combined. For the same setting, the last change wins. Another device's changes appear on page load or on return to the tab, not live.
-- On sign-in, the guest's learned lessons and review list move to the account and leave the device list. Settings the account has never saved start from the device; otherwise the account's settings win.
+- Changes are sent as additions and removals, so edits from two devices are combined. For the same setting or the schedule of the same lesson, the last change wins. Another device's changes appear on page load or on return to the tab, not live.
+- On sign-in, the guest's learned lessons, review list and schedule move to the account and leave the device list. Settings the account has never saved start from the device; otherwise the account's settings win.
 - Signing out sends unsent changes first, waiting up to 3 seconds. Changes that could not be sent stay in the browser for the next sign-in of the same account. The guest view then starts with empty lists.
 - Guest quiz results and the daily quiz count stay on the device.
 

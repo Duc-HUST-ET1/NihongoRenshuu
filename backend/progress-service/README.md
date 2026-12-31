@@ -28,6 +28,8 @@ Migration `005_any_lesson_attempts.sql` replaces the fixed list of lesson IDs in
 
 Migration `006_study_state.sql` adds the tables for learned lessons, reviews and settings and leaves saved attempts alone. Run it before starting the updated service.
 
+Migration `007_review_schedule.sql` adds the review stage and next review day to saved lessons. Existing lessons have neither and count as due.
+
 ## Quick check through Gateway
 
 Start Gateway and run the following commands against temporary Auth and Progress databases. The guest request returns `401 AUTH_REQUIRED`. The valid authenticated lists return `200` with `{"attempts":[]}` for the new account. The conflicting query returns `400 INVALID_REQUEST`.

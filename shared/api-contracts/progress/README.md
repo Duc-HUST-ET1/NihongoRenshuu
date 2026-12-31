@@ -51,21 +51,22 @@ The question snapshots, choices, and scores cover the selected sections in order
 
 ### Study state
 
-`study` always has three fields. A new account has two empty lists and empty settings.
+`study` always has four fields. A new account has two empty lists, an empty schedule and empty settings.
 
 | Field | Value |
 | --- | --- |
 | `learned` | IDs of lessons marked as learned, oldest first |
 | `review` | IDs of lessons saved for review, oldest first |
+| `schedule` | For each lesson in `review` that was rated, `{ "stage": 1, "dueOn": "2027-01-01" }`. `stage` is an integer from 0 to 5, `dueOn` a calendar day where the learner is. A lesson without a schedule is due now. |
 | `settings` | Only the settings saved so far: `level` (`N5` to `N1`), `dailyQuizzes` (integer from 1 to 20), `furigana` (boolean), `name` (at most 80 characters), `onboarded` (boolean) |
 
 PATCH sends changes, never whole lists, so two devices can edit one account without overwriting each other. Every field is optional.
 
 ```json
-{ "learned": { "add": ["k1"] }, "review": { "add": ["r1"], "remove": ["v1"] }, "settings": { "level": "N4" } }
+{ "learned": { "add": ["k1"] }, "review": { "add": ["r1"], "remove": ["v1"] }, "schedule": { "r1": { "stage": 0, "dueOn": "2026-12-31" } }, "settings": { "level": "N4" } }
 ```
 
-Adding a lesson that is already in the list keeps its place, and removing one that is absent does nothing, so a client can safely resend a request after losing the response. When two devices change the same setting, the last request wins. A request is applied completely or not at all. Each `add` or `remove` holds at most 500 [lesson IDs](../lessons/README.md), and one request cannot add and remove the same ID in one list. Progress does not check that a lesson exists. The web's N4 sample IDs are accepted too.
+Adding a lesson that is already in the list keeps its place, and removing one that is absent does nothing, so a client can safely resend a request after losing the response. When two devices change the same setting or schedule, the last request wins. Removing a lesson from `review` deletes its schedule, and a schedule for a lesson outside `review` is ignored. The client works out the next day; Progress only stores it. A request is applied completely or not at all. Each `add` or `remove` holds at most 500 [lesson IDs](../lessons/README.md), and one request cannot add and remove the same ID in one list. Progress does not check that a lesson exists. The web's N4 sample IDs are accepted too.
 
 ### Saving and errors
 

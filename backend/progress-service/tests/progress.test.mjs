@@ -22,7 +22,8 @@ const mixedMigration = '003_n5_mixed_attempts.sql';
 const mockMigration = '004_n5_mock_attempts.sql';
 const anyLessonMigration = '005_any_lesson_attempts.sql';
 const studyMigration = '006_study_state.sql';
-const migrationVersions = [initialMigration, n5Migration, mixedMigration, mockMigration, anyLessonMigration, studyMigration];
+const scheduleMigration = '007_review_schedule.sql';
+const migrationVersions = [initialMigration, n5Migration, mixedMigration, mockMigration, anyLessonMigration, studyMigration, scheduleMigration];
 const mixedQuestions = JSON.parse(await readFile(new URL(
   '../../../shared/api-contracts/practice-n5-mixed/questions.json', import.meta.url,
 ), 'utf8'));
@@ -824,7 +825,7 @@ test('migrating a Sprint 18 SQLite copy preserves every row before storing a new
   assert.deepEqual(storedRows(db, true).filter(row => row.lesson_id !== 'k4'), expectedRows);
 });
 
-const emptyStudy = { learned: [], review: [], settings: {} };
+const emptyStudy = { learned: [], review: [], schedule: {}, settings: {} };
 
 test('study lists and settings round trip through Gateway and stay with their account', async t => {
   const { request } = await startStack(t, { viaGateway: true });
@@ -833,10 +834,10 @@ test('study lists and settings round trip through Gateway and stay with their ac
 
   const settings = { level: 'N4', dailyQuizzes: 3, furigana: true, name: 'Lan', onboarded: true };
   assert.deepEqual(await change({ learned: { add: ['k1'] }, review: { add: ['v1', 'k3', 'r1'] }, settings }), {
-    status: 200, body: { study: { learned: ['k1'], review: ['v1', 'k3', 'r1'], settings } },
+    status: 200, body: { study: { learned: ['k1'], review: ['v1', 'k3', 'r1'], schedule: {}, settings } },
   });
   const changed = await change({ review: { add: ['l1'], remove: ['k3'] }, settings: { level: 'N5' } });
-  const expected = { learned: ['k1'], review: ['v1', 'r1', 'l1'], settings: { ...settings, level: 'N5' } };
+  const expected = { learned: ['k1'], review: ['v1', 'r1', 'l1'], schedule: {}, settings: { ...settings, level: 'N5' } };
   assert.deepEqual(changed, { status: 200, body: { study: expected } });
   assert.deepEqual(await request(studyPath, { cookie: alice }), changed);
   assert.deepEqual(await request(studyPath, { cookie: bob }), { status: 200, body: { study: emptyStudy } });
@@ -853,10 +854,48 @@ test('repeated and concurrent study changes from two devices keep both', async t
   ]);
   // A resend after a lost response, and a removal of a lesson that is not in the list.
   const repeated = await change({ review: { add: ['v1', 'v1'], remove: ['g1'] } });
-  assert.deepEqual(repeated.body.study, { learned: [], review: ['k2', 'v1'], settings: { furigana: true, dailyQuizzes: 5 } });
+  assert.deepEqual(repeated.body.study, { learned: [], review: ['k2', 'v1'], schedule: {}, settings: { furigana: true, dailyQuizzes: 5 } });
   // Adding a lesson again after removing it makes it the newest.
   assert.deepEqual((await change({ review: { remove: ['k2'] } })).body.study.review, ['v1']);
   assert.deepEqual((await change({ review: { add: ['k2'] } })).body.study.review, ['v1', 'k2']);
+});
+
+test('a review schedule follows its lesson in the review list', async t => {
+  const { request } = await startStack(t, { viaGateway: true });
+  const change = async body => (await request(studyPath, { method: 'PATCH', cookie: alice, body })).body.study;
+  const first = { stage: 1, dueOn: '2027-01-02' };
+  const later = { stage: 2, dueOn: '2027-01-05' };
+  // Saved and rated in one request, as a guest's list arrives at sign-in. v1 was never rated.
+  let study = await change({ review: { add: ['v1', 'k1'] }, schedule: { k1: first } });
+  assert.deepEqual([study.review, study.schedule], [['v1', 'k1'], { k1: first }]);
+  // A resend, a newer rating, and adding the lesson again leave its place and schedule intact.
+  await change({ schedule: { k1: later } });
+  study = await change({ review: { add: ['k1'] }, schedule: { k1: later } });
+  assert.deepEqual([study.review, study.schedule], [['v1', 'k1'], { k1: later }]);
+  // Another device removed the lesson before this rating arrived. Only the review list has schedules.
+  study = await change({ learned: { add: ['g1'] }, review: { remove: ['k1'] } });
+  assert.deepEqual(study.schedule, {});
+  study = await change({ schedule: { k1: later, g1: later } });
+  assert.deepEqual([study.review, study.schedule], [['v1'], {}]);
+  assert.deepEqual((await change({ review: { add: ['k1'] } })).schedule, {});
+  assert.deepEqual((await request(studyPath, { cookie: bob })).body.study, emptyStudy);
+});
+
+test('the schedule migration keeps the study lists of a Sprint 21 database', async t => {
+  const versions = migrationVersions.slice(0, migrationVersions.indexOf(scheduleMigration));
+  const { databaseSource } = await createLegacyDatabase(t, versions, [['account-a', makeAttempt()]]);
+  const older = openDatabase(databaseSource);
+  older.exec(`INSERT INTO study_lessons (user_id, list, lesson_id)
+    VALUES ('account-a', 'review', 'r1'), ('account-a', 'learned', 'k1'), ('account-a', 'review', 'k1')`);
+  older.close();
+  const { db, request } = await startStack(t, { databaseSource, appliedMigrations: versions });
+  assert.deepEqual((await request(studyPath, { cookie: alice })).body.study, { ...emptyStudy, learned: ['k1'], review: ['r1', 'k1'] });
+  assert.equal((await request(attemptsPath, { cookie: alice })).body.attempts.length, 1);
+  assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+  // The table itself refuses half a schedule and one outside the review list.
+  for (const update of ["stage = 1 WHERE list = 'review'", "stage = 1, due_on = '2027-01-01' WHERE list = 'learned'"]) {
+    assert.throws(() => db.exec(`UPDATE study_lessons SET ${update}`), /CHECK constraint/);
+  }
 });
 
 test('study changes need a session and an invalid request changes nothing', async t => {
@@ -877,6 +916,11 @@ test('study changes need a session and an invalid request changes nothing', asyn
     { ...valid, settings: { dailyQuizzes: '2' } }, { ...valid, settings: { furigana: 1 } },
     { ...valid, settings: { name: 'a'.repeat(81) } }, { ...valid, settings: { theme: 'dark' } },
     { ...valid, settings: { toString: true } },
+    { ...valid, schedule: null }, { ...valid, schedule: ['k1'] }, { ...valid, schedule: { k1: null } },
+    { ...valid, schedule: { x1: { stage: 1, dueOn: '2027-01-01' } } }, { ...valid, schedule: { k1: { stage: 1 } } },
+    { ...valid, schedule: { k1: { stage: 6, dueOn: '2027-01-01' } } }, { ...valid, schedule: { k1: { stage: 0.5, dueOn: '2027-01-01' } } },
+    { ...valid, schedule: { k1: { stage: 1, dueOn: '2027-02-30' } } }, { ...valid, schedule: { k1: { stage: 1, dueOn: '2027-01-01T00:00:00Z' } } },
+    { ...valid, schedule: { k1: { stage: 1, dueOn: '2027-01-01', ease: 2 } } },
   ]) {
     const response = await change(body);
     assert.deepEqual([response.status, response.body.error?.code], [400, 'INVALID_STUDY'], JSON.stringify(body)?.slice(0, 80));

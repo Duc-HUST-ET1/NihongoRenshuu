@@ -70,6 +70,12 @@ Use semantic roles in component rules, not scattered hex values. The large lesso
 - All icon-only controls need contextual accessible names. Decorative icons beside visible text are hidden from assistive technology.
 - Preserve semantic headings, form labels, announced errors/results and keyboard-operable learning actions.
 
-## Implementation boundary
+## Implementation
 
-Keep the existing project and route structure; use `frontend/web/src/styles/redesign.css` as the shared visual layer after `global.css`, with dashboard-specific rules in `dashboard.css`. No component library or new runtime dependency is needed. Keep React Router paths, mock data, local state, learning interactions, and `kotoba-prototype-v1` storage semantics intact.
+The controls come from [shadcn/ui](https://ui.shadcn.com) (Base UI and Tailwind CSS). Their code lives in `frontend/web/src/components/ui` and is ours to change. `frontend/web/src/styles/app.css` gives them the colours above through shadcn's token names, such as `--primary`, `--secondary` and `--border`, and sets the one focus ring used everywhere.
+
+- Use a component from `components/ui` before writing a new control. `ButtonLink` is a link that looks like a `Button`; `ModalDialog` is the confirmation dialog.
+- Default buttons, inputs and selects are 44px high. `sm` sizes are for dense, non-primary controls.
+- New pages use Tailwind classes inside an element with `data-page`, which resets browser margins for its content. The app frame and the review pages work this way.
+- The other pages still use the hand-written styles in `global.css`, `dashboard.css` and `redesign.css`. These are in the `legacy` cascade layer, below the utilities, so a component always wins over an old rule. Delete a page's old rules when it moves over.
+- There is no dark theme yet: the hand-written styles use fixed colours.

@@ -119,14 +119,8 @@
   gap: 10px;
 }
 
-.study-actions .button {
+.study-actions [data-slot="button"] {
   min-height: 44px;
-}
-
-.study-actions .save-button,
-.next-lesson-actions .save-button {
-  width: 44px;
-  height: 44px;
 }
 
 .study-empty {
@@ -226,23 +220,6 @@
   color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 400;
-}
-
-.ledger-link {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-primary);
-  cursor: pointer;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: left;
 }
 
 .editorial-section-heading {
@@ -371,7 +348,7 @@
   justify-content: flex-end;
 }
 
-.next-lesson-actions .text-link {
+.next-lesson-actions [data-slot="button"] {
   min-height: 44px;
   white-space: nowrap;
 }

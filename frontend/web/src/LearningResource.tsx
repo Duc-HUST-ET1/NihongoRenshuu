@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LearningApiError } from './learningApi';
+import { Button } from '@/components/ui/button';
 
 type ResourceState<T> = { status: 'loading' } | { status: 'ready'; data: T } | { status: 'error'; error: LearningApiError };
 
@@ -46,7 +47,7 @@ export function LearningResourceStatus<T>({ resource, label }: {
           : state.error.kind === 'contract' ? 'Dữ liệu không hợp lệ' : `Không thể tải ${label}`}</h2>
         <p>{state.error.message}</p>
       </div>
-      <button className="button primary" onClick={retry}>Thử lại</button>
+      <Button onClick={retry}>Thử lại</Button>
     </>}
   </section>;
 }

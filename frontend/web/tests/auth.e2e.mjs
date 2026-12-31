@@ -111,7 +111,7 @@ try {
   await page.wait(`!!${query('.quiz-answer-options')} && location.search === '?lessonId=r1'`, 'guest r1 quiz');
   await click('.quiz-answer-options input[value="0"]');
   await click('.quiz-top > button');
-  await click('dialog[open] .modal-actions .primary');
+  await click('[role=dialog] [data-variant=default]');
   await page.wait(`!!${query('.quiz-result-score')}`, 'guest r1 result');
   const saved = await page.evaluate(`(() => {
     const key = ${JSON.stringify(prefsKey)};

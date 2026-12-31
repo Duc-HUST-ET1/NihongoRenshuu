@@ -2,6 +2,7 @@ import { isProgressLessonId } from './attempt.mjs';
 
 const listNames = ['learned', 'review'];
 const maxListChanges = 500;
+const maxStage = 5;
 const levels = new Set(['N5', 'N4', 'N3', 'N2', 'N1']);
 const settingRules = {
   level: value => levels.has(value),
@@ -27,12 +28,26 @@ function readListChanges(value = {}) {
   return add.some(id => remove.includes(id)) ? null : { add, remove };
 }
 
+// A real calendar day, so 2027-02-30 is refused.
+function isDay(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+function isSchedule(value) {
+  return isRecord(value) && Object.keys(value).length === 2
+    && Number.isInteger(value.stage) && value.stage >= 0 && value.stage <= maxStage && isDay(value.dueOn);
+}
+
 // Returns null unless every part is valid, so a request is applied completely or not at all.
 export function readStudyChanges(value) {
-  if (!isRecord(value) || !hasOnlyKeys(value, [...listNames, 'settings'])) return null;
+  if (!isRecord(value) || !hasOnlyKeys(value, [...listNames, 'schedule', 'settings'])) return null;
   const [learned, review] = listNames.map(name => readListChanges(value[name]));
-  const { settings = {} } = value;
-  if (!learned || !review || !isRecord(settings)
+  const { schedule = {}, settings = {} } = value;
+  if (!learned || !review || !isRecord(schedule) || !isRecord(settings)
+    || Object.keys(schedule).length > maxListChanges
+    || !Object.entries(schedule).every(([id, entry]) => isProgressLessonId(id) && isSchedule(entry))
     || !Object.entries(settings).every(([key, setting]) => Object.hasOwn(settingRules, key) && settingRules[key](setting))) return null;
-  return { learned, review, settings };
+  return { learned, review, schedule, settings };
 }

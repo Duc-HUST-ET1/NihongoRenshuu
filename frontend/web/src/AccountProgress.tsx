@@ -1,5 +1,5 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { isCourseLessonId } from './learningApi';
 import { useCatalogLessons } from './lessonCatalog';
 import { useLearningResource } from './LearningResource';
@@ -7,16 +7,19 @@ import { accountAttemptPath, isProgressAttemptType, loadProgressAttempt, loadPro
 import { QuizHistory, QuizResultPage } from './QuizResults';
 import type { AuthSession } from './useAuthSession';
 import type { QuizResult } from './quiz';
+import { Button } from '@/components/ui/button';
+import { ButtonLink } from '@/components/button-link';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 
 export function RequireProgressAccount({ auth, children }: { auth: AuthSession; children: (accountId: string) => ReactNode }) {
   if (auth.pending || auth.session.status === 'checking') return <p className="empty-state" role="status">Đang kiểm tra phiên đăng nhập…</p>;
   if (auth.session.status === 'error') return <div className="empty-state">
     <p role="alert">{auth.session.message}</p>
-    <button className="button outline" onClick={auth.retrySession}>Thử lại</button>
+    <Button variant="outline" onClick={auth.retrySession}>Thử lại</Button>
   </div>;
   if (!auth.session.user) return <div className="empty-state">
     <p>Đăng nhập để mở kết quả đã lưu trên tài khoản.</p>
-    <Link className="button outline" to="/auth">Đăng nhập</Link>
+    <ButtonLink variant="outline" to="/auth">Đăng nhập</ButtonLink>
   </div>;
   return children(auth.session.user.id);
 }
@@ -29,8 +32,8 @@ function ProgressStatus({ resource, label, refreshSession, backTo }: {
   const error = resource.state.error;
   return <div className="empty-state">
     <p role="alert">{error.message}</p>
-    {error.kind === 'not-found' && backTo ? <Link className="button outline" to={backTo}>Về Tiến độ</Link>
-      : <button className="button outline" onClick={error instanceof ProgressSessionError ? refreshSession : resource.retry}>Thử lại</button>}
+    {error.kind === 'not-found' && backTo ? <ButtonLink variant="outline" to={backTo}>Về Tiến độ</ButtonLink>
+      : <Button variant="outline" onClick={error instanceof ProgressSessionError ? refreshSession : resource.retry}>Thử lại</Button>}
   </div>;
 }
 
@@ -46,26 +49,26 @@ function AccountProgressHistory({ accountId, refreshSession }: { accountId: stri
   return <>
     <div className="filter-panel account-progress-filters" role="group" aria-label="Lọc kết quả trên tài khoản">
       <label htmlFor="account-progress-type">Loại lượt
-        <select id="account-progress-type" value={filters.type ?? ''} onChange={event => {
+        <NativeSelect id="account-progress-type" value={filters.type ?? ''} onChange={event => {
           const value = event.currentTarget.value;
           updateFilters(isProgressAttemptType(value) ? { type: value } : {});
         }}>
-          <option value="">Tất cả</option>
-          <option value="lesson">Luyện theo bài</option>
-          <option value="mixed">Luyện tổng hợp N5</option>
-          <option value="mock">Thi thử</option>
-        </select>
+          <NativeSelectOption value="">Tất cả</NativeSelectOption>
+          <NativeSelectOption value="lesson">Luyện theo bài</NativeSelectOption>
+          <NativeSelectOption value="mixed">Luyện tổng hợp N5</NativeSelectOption>
+          <NativeSelectOption value="mock">Thi thử</NativeSelectOption>
+        </NativeSelect>
       </label>
       {filters.type === 'lesson' && <label htmlFor="account-progress-lesson">Bài N5
-        <select id="account-progress-lesson" value={filters.lessonId ?? ''} onChange={event => {
+        <NativeSelect id="account-progress-lesson" value={filters.lessonId ?? ''} onChange={event => {
           const lessonId = event.currentTarget.value;
           updateFilters(isCourseLessonId(lessonId) ? { type: 'lesson', lessonId } : { type: 'lesson' });
         }}>
-          <option value="">Tất cả bài N5</option>
+          <NativeSelectOption value="">Tất cả bài N5</NativeSelectOption>
           {filters.lessonId && !availableLessons.some(lesson => lesson.id === filters.lessonId)
-            && <option value={filters.lessonId}>Bài {filters.lessonId}</option>}
-          {availableLessons.map(lesson => <option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}
-        </select>
+            && <NativeSelectOption value={filters.lessonId}>Bài {filters.lessonId}</NativeSelectOption>}
+          {availableLessons.map(lesson => <NativeSelectOption key={lesson.id} value={lesson.id}>{lesson.title}</NativeSelectOption>)}
+        </NativeSelect>
       </label>}
     </div>
     <AccountProgressResults key={filterSearch} accountId={accountId} refreshSession={refreshSession} filters={filters} linkSearch={linkSearch} />

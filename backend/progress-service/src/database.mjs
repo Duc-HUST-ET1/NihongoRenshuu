@@ -81,31 +81,41 @@ export function createProgressRepository(db) {
 }
 
 export function createStudyRepository(db) {
-  const list = db.prepare('SELECT lesson_id FROM study_lessons WHERE user_id = ? AND list = ? ORDER BY sequence');
+  const list = db.prepare('SELECT lesson_id, stage, due_on FROM study_lessons WHERE user_id = ? AND list = ? ORDER BY sequence');
   const add = db.prepare(`INSERT INTO study_lessons (user_id, list, lesson_id) VALUES (?, ?, ?)
     ON CONFLICT (user_id, list, lesson_id) DO NOTHING`);
   const remove = db.prepare('DELETE FROM study_lessons WHERE user_id = ? AND list = ? AND lesson_id = ?');
+  const plan = db.prepare("UPDATE study_lessons SET stage = ?, due_on = ? WHERE user_id = ? AND list = 'review' AND lesson_id = ?");
   const findSettings = db.prepare('SELECT settings_json FROM study_settings WHERE user_id = ?');
   const saveSettings = db.prepare(`INSERT INTO study_settings (user_id, settings_json) VALUES (?, ?)
     ON CONFLICT (user_id) DO UPDATE SET settings_json = excluded.settings_json`);
 
   function getStudy(userId) {
-    const readList = name => list.all(userId, name).map(row => row.lesson_id);
+    const review = list.all(userId, 'review');
     const row = findSettings.get(userId);
-    return { learned: readList('learned'), review: readList('review'), settings: row ? JSON.parse(row.settings_json) : {} };
+    return {
+      learned: list.all(userId, 'learned').map(item => item.lesson_id),
+      review: review.map(item => item.lesson_id),
+      schedule: Object.fromEntries(review.filter(item => item.due_on !== null)
+        .map(item => [item.lesson_id, { stage: item.stage, dueOn: item.due_on }])),
+      settings: row ? JSON.parse(row.settings_json) : {},
+    };
   }
 
   return {
     getStudy,
     // Changes instead of whole lists: two devices can edit the same account, and a repeated
     // request leaves the same result.
-    changeStudy(userId, { learned, review, settings }) {
+    changeStudy(userId, { learned, review, schedule, settings }) {
       db.exec('BEGIN IMMEDIATE');
       try {
         for (const [name, changes] of [['learned', learned], ['review', review]]) {
           for (const id of changes.remove) remove.run(userId, name, id);
           for (const id of changes.add) add.run(userId, name, id);
         }
+        // After the lists: a schedule applies to a lesson added in the same request, and one for a
+        // lesson that another device removed meanwhile changes nothing.
+        for (const [id, { stage, dueOn }] of Object.entries(schedule)) plan.run(stage, dueOn, userId, id);
         if (Object.keys(settings).length) {
           saveSettings.run(userId, JSON.stringify({ ...getStudy(userId).settings, ...settings }));
         }

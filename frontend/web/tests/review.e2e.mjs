@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { addDays, dayKey } from '../src/schedule.ts';
 import { CdpConnection, waitFor } from './browser-cdp.mjs';
 
 const web = new URL(process.env.WEB_TEST_URL || 'http://127.0.0.1:5176');
@@ -63,32 +64,34 @@ async function setValue(selector, index, value) {
   })()`);
 }
 
-async function seed(review) {
+async function seed(review, schedule = {}) {
   await go('/');
   await page.evaluate(`localStorage.clear(); localStorage.setItem(${js(prefsKey)},
-    ${js(JSON.stringify({ review, goal: 20, language: 'English', notifyDaily: true }))})`);
+    ${js(JSON.stringify({ review, schedule, goal: 20, language: 'English', notifyDaily: true }))})`);
 }
 
-const rows = () => texts('.review-row .review-content b');
-const check = title => click(`.review-row:nth-child(${title}) input[type=checkbox]`);
+const rows = () => texts('[data-slot=item] [data-slot=item-title]');
+const check = row => click(`[data-slot=item]:nth-child(${row}) [data-slot=checkbox]`);
 
 async function startSession(skill, mode) {
-  await setValue('.setup-card select', 0, skill);
-  await setValue('.setup-card select', 1, mode);
-  await clickText('.setup-card button', 'Bắt đầu');
+  await setValue('[data-session-setup] select', 0, skill);
+  await setValue('[data-session-setup] select', 1, mode);
+  await clickText('[data-session-setup] button', 'Bắt đầu');
 }
 
 // Answer every card with the right option and return the prompts that were asked.
+// Ends on the summary, with every lesson remembered.
 async function playReviewQuiz(questions, inspect = async () => {}) {
   for (const [index, question] of questions.entries()) {
-    await page.wait(`${q('.review-question')}?.textContent === ${js(question.prompt)}`, question.id);
+    await page.wait(`${q('[data-question]')}?.textContent === ${js(question.prompt)}`, question.id);
     assert.equal((await texts('.page-heading .eyebrow'))[0], `TRẮC NGHIỆM · ${index + 1}/${questions.length}`);
     await inspect(question);
-    await click(`.review-options button:nth-child(${question.answer + 1})`);
-    await clickText('.session-card button', 'Kiểm tra đáp án');
-    await page.wait(`${q('.session-answer b')}?.textContent === 'Chính xác!'`, 'correct answer');
-    await clickText('.session-actions button', 'Câu tiếp theo');
+    await click(`[data-session-card] [data-option]:nth-child(${question.answer + 1})`);
+    await clickText('[data-session-actions] button', 'Kiểm tra đáp án');
+    await page.wait(`${q('[data-session-answer] b')}?.textContent === 'Chính xác!'`, 'correct answer');
+    await clickText('[data-session-actions] button', index === questions.length - 1 ? 'Xem kết quả' : 'Câu tiếp theo');
   }
+  await page.wait(`${q('[data-remembered]')}?.textContent === '1' && ${q('[data-forgotten]')}.textContent === '0'`, 'session summary');
 }
 
 async function takeQuiz(lessonId, count) {
@@ -116,17 +119,17 @@ try {
   await waitFor(async () => (await rows()).length === 5, 'five saved rows');
   const title = Object.fromEntries((await rows()).map((name, index) => [['l1', 'r1', 'k2', 'k1', 'v1'][index], name]));
   assert.deepEqual([title.l1, title.r1], [l1Lesson.title, r1Lesson.title]);
-  assert.ok((await texts('.filter-panel select:first-of-type option')).includes('Đọc hiểu'));
+  assert.ok((await texts('[data-filter=skill] option')).includes('Đọc hiểu'));
   console.log('PASS newest saved items come first and Reading is a filter');
 
   // Choose r1 (row 2) and k2 (row 3).
   await check(2);
   await check(3);
-  await clickText('.bulkbar button', 'Ôn các mục đã chọn');
-  await page.wait(`location.pathname === '/review/session' && !!${q('.setup-card')}`, 'review session');
+  await clickText('[data-bulkbar] button', 'Ôn các mục đã chọn');
+  await page.wait(`location.pathname === '/review/session' && !!${q('[data-session-setup]')}`, 'review session');
   assert.equal(await page.evaluate("new URLSearchParams(location.search).get('ids')"), 'r1,k2');
-  assert.deepEqual(await texts('.setup-card label:first-child option'), ['Kanji', 'Đọc hiểu']);
-  assert.deepEqual(await texts('.setup-card button'), ['Bắt đầu · 1 mục']);
+  assert.deepEqual(await texts('[data-session-setup] label:first-child option'), ['Tất cả kỹ năng', 'Kanji', 'Đọc hiểu']);
+  assert.deepEqual(await texts('[data-session-setup] button'), ['Bắt đầu · 2 mục']);
   console.log('PASS a review session holds only the chosen items');
 
   await startSession('Kanji', 'quiz');
@@ -136,14 +139,14 @@ try {
   await go('/review/session?ids=r1,k2');
   await startSession('Đọc hiểu', 'quiz');
   await playReviewQuiz(r1, async () => {
-    assert.deepEqual(await texts('.session-card .reading-passage-text'), [r1Lesson.passage.trim()]);
+    assert.deepEqual(await texts('[data-session-card] .reading-passage-text'), [r1Lesson.passage.trim()]);
   });
   console.log('PASS r1 review shows its passage and questions');
 
   await go('/review/session?ids=l1');
   await startSession('Nghe hiểu', 'quiz');
   await playReviewQuiz(l1, async () => {
-    const source = await page.evaluate(`${q('.session-card .listening-player audio')}?.getAttribute('src')`);
+    const source = await page.evaluate(`${q('[data-session-card] .listening-player audio')}?.getAttribute('src')`);
     assert.equal(source, l1Lesson.listening.audioPath);
   });
   console.log('PASS l1 review plays its audio');
@@ -152,12 +155,76 @@ try {
   await go('/review');
   await waitFor(async () => (await rows()).length === 5, 'five saved rows');
   for (const row of [1, 3, 4]) await check(row);
-  await clickText('.bulkbar button', 'Xóa khỏi danh sách');
+  await clickText('[data-bulkbar] button', 'Xóa khỏi danh sách');
   await waitFor(async () => (await rows()).length === 2, 'two rows left');
   assert.deepEqual(await rows(), [title.r1, title.v1]);
   assert.deepEqual((await prefs()).review, ['v1', 'r1']);
-  assert.equal(await page.evaluate(`!!${q('.bulkbar')}`), false);
+  assert.equal(await page.evaluate(`!!${q('[data-bulkbar]')}`), false);
   console.log('PASS bulk removal drops every chosen item');
+
+  // k1 and r1 are due, v1 was never rated and g1 comes back in a week.
+  const today = dayKey(new Date());
+  const later = { stage: 3, dueOn: addDays(today, 7) };
+  await seed(['k1', 'v1', 'g1', 'r1'], { k1: { stage: 2, dueOn: today }, g1: later, r1: { stage: 5, dueOn: addDays(today, -4) } });
+  await go('/');
+  await page.wait(`${q('[data-due-count]')}?.textContent === '3 / 4 mục'`, 'lessons due on the dashboard');
+  await clickText('a', 'Ôn 3 mục đến hạn');
+  const card = async total => {
+    await page.wait(`!!${q('[data-session-card] [lang=ja]')}`, 'flashcard');
+    return [(await texts('.page-heading .eyebrow'))[0].replace(`/${total}`, ''), (await texts('[data-session-card] [lang=ja]'))[0]];
+  };
+  const answer = async label => {
+    await clickText('[data-session-card] button', 'Hiện đáp án');
+    await page.wait(`document.activeElement === ${q('[data-session-answer]')}`, 'focus on the answer');
+    await clickText('[data-session-actions] button', label);
+  };
+  const [, firstCard] = await card(3);
+  await answer('Chưa nhớ');
+  assert.deepEqual((await prefs()).schedule.k1, { stage: 0, dueOn: today });
+  for (const done of [0, 1]) {
+    const [progress, shown] = await card(3);
+    assert.equal(progress, `FLASHCARD · ĐÃ NHỚ ${done}`);
+    assert.notEqual(shown, firstCard);
+    await answer('Đã nhớ');
+  }
+  assert.deepEqual(await card(3), ['FLASHCARD · ĐÃ NHỚ 2', firstCard]);
+  await answer('Đã nhớ');
+  await page.wait(`${q('[data-remembered]')}?.textContent === '2' && ${q('[data-forgotten]')}.textContent === '1'`, 'session summary');
+  assert.deepEqual((await prefs()).schedule, {
+    k1: { stage: 1, dueOn: addDays(today, 1) }, v1: { stage: 1, dueOn: addDays(today, 1) }, g1: later, r1: { stage: 5, dueOn: addDays(today, 30) },
+  });
+  assert.deepEqual((await prefs()).learned.sort(), ['k1', 'r1', 'v1']);
+  console.log('PASS the lessons due today are asked, a forgotten one returns, and each gets its next day');
+
+  await go('/review');
+  await page.wait(`${q('[data-due-card] strong')}?.textContent === '0'`, 'nothing due');
+  assert.equal(await page.evaluate(`${q('[data-due-card]')}.textContent.includes('Lần tới: ngày mai, 2 mục')`), true);
+  await clickText('[role=tab]', 'Sắp tới');
+  await setValue('[data-filter=sort]', 0, 'Đến hạn trước');
+  await waitFor(async () => (await texts('[data-slot=item] [data-slot=badge]')).join() === 'Ngày mai,Ngày mai,Sau 7 ngày,Sau 30 ngày', 'soonest first');
+  await clickText('[role=tab]', 'Hôm nay');
+  await page.wait(`${q('[data-slot=empty-title]')}?.textContent === 'Không có mục nào ở đây'`, 'empty tab');
+  await go('/review/session?due=1');
+  await page.wait(`${q('[data-slot=empty-title]')}?.textContent === 'Không có mục nào cần ôn lúc này'`, 'no session');
+  console.log('PASS the review list shows what comes back when');
+
+  // One wrong answer is enough: the lesson stays due. Extra practice leaves g1 where it was.
+  await go('/review/session?ids=k1');
+  await startSession('Kanji', 'quiz');
+  for (const [index, question] of k1.entries()) {
+    await page.wait(`${q('[data-question]')}?.textContent === ${js(question.prompt)}`, question.id);
+    await click(`[data-session-card] [data-option]:nth-child(${(index ? question.answer : (question.answer + 1) % question.options.length) + 1})`);
+    await clickText('[data-session-actions] button', 'Kiểm tra đáp án');
+    await clickText('[data-session-actions] button', index === k1.length - 1 ? 'Xem kết quả' : 'Câu tiếp theo');
+  }
+  await page.wait(`${q('[data-forgotten]')}?.textContent === '1'`, 'forgotten lesson');
+  await go('/review/session?ids=g1');
+  await clickText('[data-session-setup] button', 'Bắt đầu');
+  await answer('Đã nhớ');
+  await page.wait(`!!${q('[data-session-summary]')}`, 'session summary');
+  const { k1: missed, g1: practised } = (await prefs()).schedule;
+  assert.deepEqual([missed, practised], [{ stage: 0, dueOn: today }, later]);
+  console.log('PASS a quiz with a wrong answer keeps the lesson due and practice before the day changes nothing');
 
   await seed([]);
   await assertGoal(0);

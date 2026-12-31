@@ -85,6 +85,8 @@ Migration `005` lets Progress store results for any N5 lesson ID and keeps every
 
 Migration `006` adds learned lessons, the review list and settings per account. After updating to Sprint 20, run `db:migrate` in Progress before starting it. Progress does not start without the new tables.
 
+Migration `007` adds the review schedule and keeps every list. After updating to Sprint 22, run `db:migrate` in Progress before starting it.
+
 ### 5. Start the API Gateway
 
 ```sh
@@ -110,7 +112,9 @@ For a two-profile check, sign in and open **Thi thử JLPT → Toàn đề mẫu
 
 Account history also includes quizzes for every N5 lesson and **Luyện tổng hợp N5** with skill retries grouped below their original attempt. Guest results and existing device history stay on the device.
 
-Learned lessons, the review list and settings follow the account too. Mark a lesson as learned and save another for review as a guest, then sign in: both move to the account and appear in any profile signed in to it. [How syncing works](frontend/web/README.md#account-study-data)
+Saved lessons come back for review after 1, 3, 7, 14 and 30 days as long as they are remembered. **Tổng quan** and **Ôn tập** show how many are due today.
+
+Learned lessons, the review list with its schedule, and settings follow the account too. Mark a lesson as learned and save another for review as a guest, then sign in: both move to the account and appear in any profile signed in to it. [How syncing works](frontend/web/README.md#account-study-data)
 
 In **Tiến độ → Kết quả trên tài khoản**, use **Loại lượt** to show all results, lesson practice, N5 mixed practice, or mock exams. For lesson practice, use **Bài N5** to select a lesson. For example, `/progress?type=lesson&lessonId=k1` keeps that selection on reload and when returning from a review. The matching Gateway request is `GET /api/progress/attempts?type=lesson&lessonId=k1`. [Gateway quick check](backend/progress-service/README.md#quick-check-through-gateway)
 

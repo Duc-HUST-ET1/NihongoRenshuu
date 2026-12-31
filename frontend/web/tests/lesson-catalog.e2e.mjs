@@ -105,14 +105,14 @@ try {
   const added = seeds.filter(({ lesson }) => lesson.id === 'k4' || lesson.id === 'r3');
   await saveLocal({ goal: 20, level: 'N5', learned: ['g3'], review: added.map(({ lesson }) => lesson.id) });
   await go('/review');
-  await page.wait(`document.querySelectorAll('.review-row').length === ${added.length}`, 'saved rows');
-  assert.deepEqual((await texts('.review-row .review-content b')).sort(), added.map(({ lesson }) => lesson.title).sort());
+  await page.wait(`document.querySelectorAll('[data-slot=item]').length === ${added.length}`, 'saved rows');
+  assert.deepEqual((await texts('[data-slot=item] [data-slot=item-title]')).sort(), added.map(({ lesson }) => lesson.title).sort());
   await go('/review/session');
-  await clickText('.setup-card button', 'Bắt đầu');
-  const shown = await waitFor(async () => (await texts('.session-question'))[0], 'flashcard');
-  await clickText('.session-card button', 'Hiện đáp án');
+  await clickText('[data-session-setup] button', 'Bắt đầu');
+  const shown = await waitFor(async () => (await texts('[data-session-card] [lang=ja]'))[0], 'flashcard');
+  await clickText('[data-session-card] button', 'Hiện đáp án');
   const { lesson } = added.find(item => item.lesson.japanese === shown);
-  await page.wait(`${q('.session-answer')}?.textContent.includes(${js(lesson.detail)})`, 'flashcard note');
+  await page.wait(`${q('[data-session-answer]')}?.textContent.includes(${js(lesson.detail)})`, 'flashcard note');
   console.log('PASS added lessons appear in the review list and their flashcards load the full note');
 
   await go('/auth');

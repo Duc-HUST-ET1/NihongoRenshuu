@@ -5,10 +5,10 @@ import { loadStudy, ProgressSessionError, saveStudy } from '../src/progressApi.t
 import { changeStudy, confirmStudy, emptyPending, fillMissingSettings, hasPending, readStudyStore, signInStudy, signOutStudy, STUDY_KEY, studyEntry, studyRequest, viewStudy } from '../src/study.ts';
 
 const settings = { level: 'N5', dailyQuizzes: 2, furigana: false, name: 'Khách', onboarded: false };
-const device = { ...settings, learned: [], review: [] };
+const device = { ...settings, learned: [], review: [], schedule: {} };
 const empty = { current: null, accounts: {} };
-const guest = { learned: [], review: [] };
-const server = (study = {}) => ({ learned: [], review: [], settings: {}, ...study });
+const guest = { learned: [], review: [], schedule: {} };
+const server = (study = {}) => ({ learned: [], review: [], schedule: {}, settings: {}, ...study });
 const storage = value => ({ getItem: key => key === STUDY_KEY ? value : null });
 const view = (store, id = 'a') => viewStudy(studyEntry(store, id), device);
 const signal = () => new AbortController().signal;
@@ -28,7 +28,7 @@ test('a change made while another is being sent stays pending', () => {
   const sent = studyEntry(store, 'a').pending;
   store = changeStudy(store, 'a', { review: { k1: false }, settings: { name: 'Lan' } });
   store = confirmStudy(store, 'a', server({ review: ['k1', 'k2'], settings: { name: 'La', level: 'N4' } }), sent);
-  assert.deepEqual(studyEntry(store, 'a').pending, { learned: {}, review: { k1: false }, settings: { name: 'Lan' } });
+  assert.deepEqual(studyEntry(store, 'a').pending, { learned: {}, review: { k1: false }, schedule: {}, settings: { name: 'Lan' } });
   assert.deepEqual([view(store).review, view(store).name, view(store).level], [['k2'], 'Lan', 'N4']);
 });
 
@@ -36,6 +36,30 @@ test('a lesson removed and saved again before sending becomes the newest', () =>
   let store = changeStudy(empty, 'a', { review: { k1: true, k2: true } });
   store = changeStudy(changeStudy(store, 'a', { review: { k1: false } }), 'a', { review: { k1: true } });
   assert.deepEqual(view(store).review, ['k2', 'k1']);
+});
+
+test('a guest schedule moves to the account and a removed lesson loses its own', () => {
+  const plan = (stage, dueOn) => ({ stage, dueOn });
+  let store = signInStudy(empty, 'a', { learned: [], review: ['k1', 'v1'], schedule: { k1: plan(1, '2027-01-01'), v1: { stage: 9 }, g1: plan(1, '2027-01-01') } });
+  assert.deepEqual(studyRequest(studyEntry(store, 'a').pending).schedule, { k1: plan(1, '2027-01-01') });
+
+  // Rated again while the first rating is on its way: only the newer one is still to be sent.
+  const sent = studyEntry(store, 'a').pending;
+  store = changeStudy(store, 'a', { schedule: { k1: plan(0, '2026-12-31') } });
+  store = confirmStudy(store, 'a', server({ review: ['k1', 'v1'], schedule: { k1: plan(1, '2027-01-01') } }), sent);
+  assert.deepEqual(studyEntry(store, 'a').pending.schedule, { k1: plan(0, '2026-12-31') });
+  assert.deepEqual(view(store).schedule, { k1: plan(0, '2026-12-31') });
+
+  // The same rating read back from storage is a different object but not a different change.
+  const stored = JSON.parse(JSON.stringify(studyEntry(store, 'a').pending));
+  assert.equal(hasPending(studyEntry(confirmStudy(store, 'a', server({ review: ['k1'] }), stored), 'a').pending), false);
+
+  store = changeStudy(store, 'a', { review: { k1: false } });
+  assert.deepEqual(view(store).schedule, {});
+  assert.deepEqual(studyRequest(studyEntry(store, 'a').pending), { learned: { add: [], remove: [] }, review: { add: [], remove: ['k1'] }, settings: {} });
+  // Saving it again before the removal was sent undoes the removal, schedule included.
+  store = changeStudy(store, 'a', { review: { k1: true } });
+  assert.deepEqual(view(store).schedule, { k1: plan(1, '2027-01-01') });
 });
 
 test('device settings fill only what the account has never saved', () => {
@@ -47,7 +71,7 @@ test('device settings fill only what the account has never saved', () => {
 });
 
 test('accounts on one device stay apart and unsent changes survive signing out', () => {
-  let store = changeStudy(signInStudy(empty, 'a', { learned: ['k1'], review: [] }), 'a', { review: { k2: true } });
+  let store = changeStudy(signInStudy(empty, 'a', { learned: ['k1'], review: [], schedule: {} }), 'a', { review: { k2: true } });
   store = signInStudy(signOutStudy(store), 'b', guest);
   assert.deepEqual([view(store, 'b').learned, view(store, 'b').review], [[], []]);
   const back = signInStudy(signOutStudy(store), 'a', guest);
@@ -62,11 +86,11 @@ test('accounts on one device stay apart and unsent changes survive signing out',
 test('a damaged store loses only its invalid parts', () => {
   for (const raw of [null, '{', '[]', '{"accounts":[]}']) assert.deepEqual(readStudyStore(storage(raw)), empty);
   const store = readStudyStore(storage(JSON.stringify({ current: 'a', accounts: { b: null, a: {
-    study: { learned: 'k1', review: [], settings: {} },
+    study: { learned: 'k1', review: [], schedule: { k1: null }, settings: {} },
     pending: { learned: { k1: true, x9: true }, review: { k2: 'yes' }, settings: { level: 'N9', furigana: true, theme: 'dark' } },
   } } })));
   assert.deepEqual(store, { current: 'a', accounts: { a: {
-    study: null, pending: { learned: { k1: true }, review: {}, settings: { furigana: true } },
+    study: null, pending: { learned: { k1: true }, review: {}, schedule: {}, settings: { furigana: true } },
   } } });
 });
 

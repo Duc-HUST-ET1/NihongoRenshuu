@@ -2,6 +2,7 @@
 // Needs Vite, the Gateway and all four services. Registers two accounts, so use temporary databases.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { addDays, dayKey } from '../src/schedule.ts';
 import { CdpConnection, waitFor } from './browser-cdp.mjs';
 
 const web = new URL(process.env.WEB_TEST_URL || 'http://127.0.0.1:5176');
@@ -10,6 +11,8 @@ const deviceKey = 'kotoba-prototype-v1';
 const accountKey = 'kotoba-account-study-v1';
 const fonts = ['*://fonts.googleapis.com/*', '*://fonts.gstatic.com/*'];
 const password = 'Local study test phrase';
+// Remembered for the first time today. Node and the browser share this machine's time zone.
+const tomorrow = { stage: 1, dueOn: addDays(dayKey(new Date()), 1) };
 const js = value => JSON.stringify(value);
 const q = selector => `document.querySelector(${js(selector)})`;
 
@@ -64,8 +67,19 @@ async function openProfile() {
       await profile.clickText('.page-heading button', saved ? 'Lưu ôn tập' : 'Đã lưu');
       await page.wait(`${q('.page-heading button')}.textContent.trim() === ${js(saved ? 'Đã lưu' : 'Lưu ôn tập')}`, `${id} review state`);
     },
+    // Reviews the lessons that are due with these answers, then leaves the session.
+    async reviewDue(answers) {
+      await profile.go('/review/session?due=1');
+      for (const answer of answers) {
+        await profile.clickText('[data-session-card] button', 'Hiện đáp án');
+        await profile.clickText('[data-session-actions] button', answer);
+      }
+      await profile.clickText('.page-heading button', 'Kết thúc');
+      await page.wait(`!!${q('[data-session-summary]')}`, 'session summary');
+    },
     async reviewCount(count) {
-      await page.wait(`${q('.page-heading')}?.textContent.includes(${js(`${count} mục đang chờ`)})`, `${count} reviews`);
+      await page.wait(count ? `${q('[data-due-card]')}?.textContent.includes(${js(`/ ${count} mục đã lưu`)})`
+        : `${q('[data-slot=empty-title]')}?.textContent === 'Danh sách đang trống'`, `${count} reviews`);
     },
     async sign(fields) {
       await profile.go('/auth');
@@ -92,23 +106,25 @@ try {
   await first.learn('k1');
   await first.toggleReview('v1', true);
   await first.toggleReview('r1', true);
+  await first.reviewDue(['Đã nhớ']);
   await first.go('/settings');
   await first.setValue('#learning label:nth-of-type(2) select', '5');
   const account = { name: 'Người học hai máy', email: `study-${randomUUID()}@example.test`, password };
   await first.sign(account);
   await first.synced();
   const settings = { level: 'N5', dailyQuizzes: 5, furigana: false, name: account.name, onboarded: false };
-  assert.deepEqual(await first.server(), { learned: ['k1'], review: ['v1', 'r1'], settings });
+  assert.deepEqual(await first.server(), { learned: ['k1', 'v1'], review: ['v1', 'r1'], schedule: { v1: tomorrow }, settings });
   const device = await first.stored(deviceKey);
-  assert.deepEqual([device.learned, device.review], [[], []]);
-  console.log('PASS guest lessons, reviews and settings move to a new account');
+  assert.deepEqual([device.learned, device.review, device.schedule], [[], [], {}]);
+  console.log('PASS guest lessons, reviews with their next day and settings move to a new account');
 
   const second = await openProfile();
   await second.sign({ email: account.email, password });
   await second.go('/review');
   await second.reviewCount(2);
   await second.go('/');
-  await second.page.wait(`${q('.ledger-facts dd')}?.textContent.startsWith('1')`, 'one learned lesson');
+  await second.page.wait(`${q('.ledger-facts dd')}?.textContent.startsWith('2')`, 'two learned lessons');
+  await second.page.wait(`${q('[data-due-count]')}?.textContent === '1 / 2 mục'`, 'one lesson due');
   await second.page.wait(`${q('.goal-total')}?.textContent === '0 / 5 lượt quiz'`, 'daily goal from the account');
   await second.page.wait(`${q('[data-profile]')}?.getAttribute('aria-label').includes(${js(account.name)})`, 'account name');
   console.log('PASS a second device shows the same lessons, reviews and settings');
@@ -118,10 +134,11 @@ try {
   await first.reviewCount(2);
   await second.toggleReview('k2', true);
   await second.synced();
-  await first.clickText('.review-row:nth-child(2) [data-save]', '');
+  await first.clickText('[data-slot=item]:nth-child(2) [data-save]', '');
   await first.reviewCount(2);
   await first.synced();
-  assert.deepEqual((await first.server()).review, ['r1', 'k2']);
+  const merged = await first.server();
+  assert.deepEqual([merged.review, merged.schedule], [['r1', 'k2'], {}]);
   await second.go('/review');
   await second.reviewCount(2);
   await first.toggleReview('g1', true);
@@ -137,21 +154,27 @@ try {
       ? send(path, init) : Promise.reject(new TypeError('Failed to fetch'));
   })()`;
   const { identifier } = await second.page.send('Page.addScriptToEvaluateOnNewDocument', { source: outage });
-  await second.learn('v1');
+  await second.learn('k4');
+  // r1 is forgotten and k2 remembered; g1 is not reached.
+  await second.reviewDue(['Chưa nhớ', 'Đã nhớ']);
   await second.page.wait(`${q('.sync-notice')}?.textContent.includes('Chưa lưu được thay đổi')`, 'unsent notice');
   await second.page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 720, deviceScaleFactor: 1, mobile: true });
   assert.equal(await second.page.evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
   await second.page.send('Emulation.clearDeviceMetricsOverride');
   await second.go('/progress');
-  await second.page.wait(`${q('.stat-card strong')}?.textContent === '2'`, 'unsent lesson after reload');
-  assert.deepEqual((await first.server()).learned, ['k1']);
+  await second.page.wait(`${q('.stat-card strong')}?.textContent === '4'`, 'unsent lessons after reload');
+  const before = await first.server();
+  assert.deepEqual([before.learned, before.schedule], [['k1', 'v1'], {}]);
   await second.page.wait(`!!${q('.sync-notice')}`, 'notice after reload');
   await second.page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
   await second.page.evaluate('window.studyOnline = true');
   await second.clickText('.sync-notice button', 'Đồng bộ lại');
   await second.synced();
   await second.page.wait(`!${q('.sync-notice')}`, 'notice gone');
-  assert.deepEqual((await first.server()).learned, ['k1', 'v1']);
+  const after = await first.server();
+  assert.deepEqual([after.learned, after.schedule], [['k1', 'v1', 'k4', 'k2'], { r1: { stage: 0, dueOn: dayKey(new Date()) }, k2: tomorrow }]);
+  await first.go('/review');
+  await first.page.wait(`${q('[data-due-card] strong')}?.textContent === '2'`, 'two lessons due on the first device');
   console.log('PASS a change made while Progress is unreachable survives a reload and is sent later');
 
   await first.go('/settings');

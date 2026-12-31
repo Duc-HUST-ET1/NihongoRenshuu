@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams, type NavigateFunction } from 'react-router-dom';
-import { BookOpen, Bookmark, ChevronRight, CircleHelp, Headphones, Languages, Search, Sparkles, Target, Check, FileText, Play, RotateCcw, Flag } from 'lucide-react';
+import { BookOpen, Bookmark, ChevronRight, CircleHelp, Headphones, Languages, Search, Sparkles, Target, Check, FileText, Play, Flag } from 'lucide-react';
 import { lessonSkills, questions, questionsForLesson, sampleLessons, type Lesson, type Question } from './data';
 import { createQuizAttempt, gradeQuiz, missedQuizQuestions, mixedSkillScores, n5MixedQuizTitle, n5MixedTitle, parseMixedSkillId, quizReview, type QuizAttempt, type QuizResult, type QuizScope } from './quiz';
 import { QuizHistory, QuizResultPage } from './QuizResults';
@@ -19,17 +19,19 @@ import { LearningResourceStatus, useLearningResource } from './LearningResource'
 import { AuthAccount, AuthPage } from './AuthPage';
 import { useAuthSession, type AuthSession } from './useAuthSession';
 import { useAccountStudy, type AccountStudy } from './useAccountStudy';
-import { STUDY_KEY, type StudySettings, type StudyView } from './study';
+import { keepSchedules, STUDY_KEY, type StudySettings, type StudyView } from './study';
 import { StudySyncNotice, StudySyncStatus } from './StudySync';
 import { AccountAttempt, AccountProgress, AccountResultPage, RequireProgressAccount } from './AccountProgress';
 import { accountAttemptPath, isAccountQuizAttempt, ProgressSessionError, saveProgressAttempt, type PrepareQuizSubmission, type QuizSubmission } from './progressApi';
 import { ACTIVITY_KEY, countQuizzesOn, DAILY_QUIZ_OPTIONS, readActivity, recordSubmission } from './activity';
-import { removeFromReview, reviewSessionPath, reviewSessionPool, sortReviewItems, type ReviewSort } from './review';
+import { DUE_SESSION_PATH, removeFromReview } from './review';
 import { AppShell } from './AppShell';
 import { Heading } from './Heading';
 import { SaveButton } from './SaveButton';
 import { CatalogStatus, loadFullLesson, useCatalogLessons, useLessonCatalog } from './lessonCatalog';
-import { ReviewQuiz } from './ReviewQuiz';
+import { ReviewPage } from './ReviewPage';
+import { ReviewSession } from './ReviewSession';
+import { dayKey, dueLessons, rateReview } from './schedule';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/button-link';
 import { Badge } from '@/components/ui/badge';
@@ -41,12 +43,12 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 type Prefs=StudyView&{history:number[];quizResults:QuizResult[]};
 const KEY=QUIZ_PREFS_KEY;
 class QuizSessionUnavailable extends Error {}
-const defaultPrefs:Prefs={level:'N5',dailyQuizzes:2,furigana:false,name:'Minh Anh',onboarded:false,review:[],learned:[],history:[],quizResults:[]};
+const defaultPrefs:Prefs={level:'N5',dailyQuizzes:2,furigana:false,name:'Minh Anh',onboarded:false,review:[],schedule:{},learned:[],history:[],quizResults:[]};
 function getPrefs():Prefs{try{return {...defaultPrefs,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return {...defaultPrefs}}}
 export default function App(){const [device,setDevice]=useState<Prefs>(getPrefs);const navigate=useNavigate();
  const session=useAuthSession();
  const updateDevice=(next:Partial<Prefs>|((p:Prefs)=>Partial<Prefs>))=>setDevice(p=>{const n={...p,...(typeof next==='function'?next(p):next)};localStorage.setItem(KEY,JSON.stringify(n));return n});
- const study=useAccountStudy(session,device,defaultPrefs.name,()=>updateDevice({learned:[],review:[]}));
+ const study=useAccountStudy(session,device,defaultPrefs.name,()=>updateDevice({learned:[],review:[],schedule:{}}));
  const auth:AuthSession={...session,logout:async()=>{await study.flush();await session.logout()}};
  // Signed in, learned lessons, reviews and settings are the account's. Results saved on this device stay the device's.
  const prefs:Prefs=study.view?{...device,...study.view}:device;
@@ -57,8 +59,17 @@ export default function App(){const [device,setDevice]=useState<Prefs>(getPrefs)
  const {accountId}=study;
  const update=(settings:Partial<StudySettings>)=>accountId?study.change(accountId,()=>({settings})):updateDevice(settings);
  const markLearned=(id:string)=>accountId?study.change(accountId,view=>view.learned.includes(id)?{}:{learned:{[id]:true}}):updateDevice(p=>({learned:[...new Set([...p.learned,id])]}));
- const toggleReview=(id:string)=>accountId?study.change(accountId,view=>({review:{[id]:!view.review.includes(id)}})):updateDevice(p=>({review:p.review.includes(id)?p.review.filter(x=>x!==id):[...p.review,id]}));
- const removeReview=(ids:string[])=>accountId?study.change(accountId,()=>({review:Object.fromEntries(ids.map(id=>[id,false]))})):updateDevice(p=>({review:removeFromReview(p.review,ids)}));
+ const removeOnDevice=(ids:string[])=>updateDevice(p=>{const review=removeFromReview(p.review,ids);return {review,schedule:keepSchedules(p.schedule,review)}});
+ const toggleReview=(id:string)=>accountId?study.change(accountId,view=>({review:{[id]:!view.review.includes(id)}})):device.review.includes(id)?removeOnDevice([id]):updateDevice(p=>({review:[...p.review,id]}));
+ const removeReview=(ids:string[])=>accountId?study.change(accountId,()=>({review:Object.fromEntries(ids.map(id=>[id,false]))})):removeOnDevice(ids);
+ // Remembering a lesson also marks it as learned, and moves its next review further away.
+ const rateLesson=(id:string,remembered:boolean)=>{
+  const today=dayKey(new Date());
+  if(remembered)markLearned(id);
+  if(accountId)study.change(accountId,view=>view.review.includes(id)?{schedule:{[id]:rateReview(view.schedule[id],remembered,today)}}:{});
+  else updateDevice(p=>p.review.includes(id)?{schedule:{...p.schedule,[id]:rateReview(p.schedule[id],remembered,today)}}:{});
+ };
+ const dueCount=dueLessons(prefs.review,prefs.schedule,dayKey(new Date())).length;
  const saveQuizResult=(result:QuizResult)=>{
   const saved=persistQuizResult(localStorage,device,result);
   setDevice(saved.prefs);
@@ -99,16 +110,16 @@ export default function App(){const [device,setDevice]=useState<Prefs>(getPrefs)
    return `/quiz/results/${encodeURIComponent(id)}`;
   }};
  };
- return <AppShell profile={prefs} dueCount={0} onLevel={level=>update({level})} notice={<StudySyncNotice study={study}/>}><Routes>
-<Route path="/" element={<Dashboard prefs={prefs} navigate={navigate} toggleReview={toggleReview} />} />
+ return <AppShell profile={prefs} dueCount={dueCount} onLevel={level=>update({level})} notice={<StudySyncNotice study={study}/>}><Routes>
+<Route path="/" element={<Dashboard prefs={prefs} dueCount={dueCount} navigate={navigate} toggleReview={toggleReview} />} />
  <Route path="/library" element={<LibraryPage prefs={prefs} toggleReview={toggleReview} />} />
  <Route path="/learn/:id" element={<LessonPage prefs={prefs} toggleReview={toggleReview} markLearned={markLearned}/>} />
- <Route path="/review" element={<ReviewPage prefs={prefs} toggleReview={toggleReview} removeReview={removeReview} navigate={navigate}/>} />
- <Route path="/review/session" element={<ReviewSession prefs={prefs} markLearned={markLearned} />} />
+ <Route path="/review" element={<ReviewPage prefs={prefs} toggleReview={toggleReview} removeReview={removeReview}/>} />
+ <Route path="/review/session" element={<ReviewSession prefs={prefs} onRate={rateLesson}/>} />
  <Route path="/quiz" element={<QuizPage prefs={prefs} auth={auth} onComplete={prepareQuizSubmission}/>} />
  <Route path="/quiz/results/:resultId" element={<QuizResultPage results={prefs.quizResults}/>} />
  <Route path="/mock" element={<MockExamPage results={prefs.quizResults} targetLevel={prefs.level} auth={auth} onComplete={prepareQuizSubmission}/>} />
- <Route path="/progress" element={<ProgressPage prefs={prefs} auth={auth}/>} />
+ <Route path="/progress" element={<ProgressPage prefs={prefs} dueCount={dueCount} auth={auth}/>} />
  <Route path="/progress/attempts/:resultId" element={<AccountResultPage auth={auth}/>} />
  <Route path="/settings" element={<SettingsPage prefs={prefs} update={update} auth={auth} study={study}/>} />
  <Route path="/auth" element={<AuthPage auth={auth} onboarded={prefs.onboarded}/>} />
@@ -118,7 +129,7 @@ export default function App(){const [device,setDevice]=useState<Prefs>(getPrefs)
  <Route path="/onboarding/done" element={<DonePage prefs={prefs} update={update} navigate={navigate}/>} />
  </Routes></AppShell>}
 
-function Dashboard({prefs,navigate,toggleReview}:{prefs:Prefs;navigate:NavigateFunction;toggleReview:(id:string)=>void}) {
+function Dashboard({prefs,dueCount,navigate,toggleReview}:{prefs:Prefs;dueCount:number;navigate:NavigateFunction;toggleReview:(id:string)=>void}) {
  const location=useLocation();
  const catalog=useLessonCatalog();
  // Wait for both services, or the suggested lesson could change while it is being read.
@@ -156,8 +167,8 @@ function Dashboard({prefs,navigate,toggleReview}:{prefs:Prefs;navigate:NavigateF
    </section>
    <aside className="study-ledger" aria-label="Tổng quan học hôm nay">
     <section className="goal-entry"><span className="eyebrow">MỤC TIÊU HÔM NAY</span><p className="goal-total"><strong>{doneToday}</strong><span> / {goal} lượt quiz</span></p><div className="goal-track" role="progressbar" aria-label="Tiến độ mục tiêu hôm nay" aria-valuemin={0} aria-valuemax={100} aria-valuenow={goalProgress}><span style={{width:`${goalProgress}%`}}/></div><p className="goal-caption">{doneToday>=goal?'Bạn đã hoàn thành mục tiêu hôm nay.':`Còn ${goal-doneToday} lượt quiz để đạt mục tiêu.`}</p></section>
-    <dl className="ledger-facts"><div><dt>Bài đã học</dt><dd>{prefs.learned.length}<small> bài</small></dd></div><div><dt>Đang chờ ôn tập</dt><dd>{prefs.review.length}<small> mục</small></dd></div></dl>
-    <button className="ledger-link" onClick={()=>navigate('/review')}>Mở danh sách ôn tập <ChevronRight size={15} aria-hidden="true"/></button>
+    <dl className="ledger-facts"><div><dt>Bài đã học</dt><dd>{prefs.learned.length}<small> bài</small></dd></div><div><dt>Cần ôn hôm nay</dt><dd data-due-count="">{dueCount}<small> / {prefs.review.length} mục</small></dd></div></dl>
+    <ButtonLink variant={dueCount?'default':'secondary'} className="w-full justify-between" to={dueCount?DUE_SESSION_PATH:'/review'}>{dueCount?`Ôn ${dueCount} mục đến hạn`:'Mở danh sách ôn tập'} <ChevronRight aria-hidden="true"/></ButtonLink>
    </aside>
   </div>
   <section className="skill-section" aria-labelledby="skill-heading"><div className="editorial-section-heading"><div><span className="eyebrow">CHỌN MỘT HƯỚNG ĐI</span><h2 id="skill-heading">Luyện theo kỹ năng</h2></div><Button variant="link" onClick={()=>navigate('/library')}>Toàn bộ thư viện <ChevronRight size={15} aria-hidden="true"/></Button></div>
@@ -312,15 +323,6 @@ function LessonDetail({prefs,toggleReview,markLearned,lesson:l}:LessonPageProps 
   </div>
  </>;
 }
-function ReviewPage({prefs,toggleReview,removeReview,navigate}:{prefs:Prefs;toggleReview:(id:string)=>void;removeReview:(ids:string[])=>void;navigate:NavigateFunction}){const location=useLocation();const [skill,setSkill]=useState('Tất cả');const [selected,setSelected]=useState<string[]>([]);const [query,setQuery]=useState('');const [sort,setSort]=useState<ReviewSort>('Mới lưu');const [level,setLevel]=useState('Tất cả');const {lessons,complete}=useLessonCatalog();const items=lessons.filter(l=>prefs.review.includes(l.id)&&(skill==='Tất cả'||l.skill===skill)&&(level==='Tất cả'||l.level===level)&&`${l.title} ${l.meaning}`.toLowerCase().includes(query.toLowerCase()));const orderedItems=sortReviewItems(items,prefs.review,sort);const checked=selected.filter(id=>prefs.review.includes(id));return <><Heading eyebrow="GÓC ÔN TẬP" title="Danh sách đã lưu" sub={`${prefs.review.length} mục đang chờ bạn ôn lại.`} action={<Button disabled={!items.length} onClick={()=>navigate('/review/session')}>Bắt đầu ôn tập <ChevronRight size={16}/></Button>}/><div className="filter-panel"><div className="search-field"><Search size={17}/><Input placeholder="Tìm trong danh sách..." value={query} onChange={e=>setQuery(e.target.value)}/></div><NativeSelect value={skill} onChange={e=>setSkill(e.target.value)}><NativeSelectOption>Tất cả</NativeSelectOption>{lessonSkills.map(s=><NativeSelectOption key={s}>{s}</NativeSelectOption>)}</NativeSelect><NativeSelect value={level} onChange={e=>setLevel(e.target.value)}><NativeSelectOption>Tất cả</NativeSelectOption><NativeSelectOption>N5</NativeSelectOption><NativeSelectOption>N4</NativeSelectOption></NativeSelect><NativeSelect value={sort} onChange={e=>setSort(e.target.value as ReviewSort)}><NativeSelectOption>Mới lưu</NativeSelectOption><NativeSelectOption>A → Z</NativeSelectOption><NativeSelectOption>Cấp độ</NativeSelectOption></NativeSelect><Button variant="outline" onClick={()=>setSelected(orderedItems.map(x=>x.id))}>Chọn tất cả</Button></div>{checked.length>0&&<div className="bulkbar">Đã chọn {checked.length} mục <button onClick={()=>{removeReview(checked);setSelected([])}}>Xóa khỏi danh sách</button><button onClick={()=>navigate(reviewSessionPath(checked))}>Ôn các mục đã chọn</button></div>}{!complete&&prefs.review.length>0&&<CatalogStatus/>}{items.length?<div className="review-list">{orderedItems.map(l=><div className="review-row" key={l.id}><input type="checkbox" checked={selected.includes(l.id)} onChange={e=>setSelected(e.target.checked?[...selected,l.id]:selected.filter(x=>x!==l.id))}/><span className="review-glyph">{l.japanese.slice(0,2)}</span><div className="review-content"><b>{l.title}</b><small>{l.skill} · {l.level} · {l.meaning}</small></div><Button variant="link" onClick={()=>navigate(`/learn/${l.id}`,{state:createLessonNavigationState(location)})}>Mở</Button><Button variant="secondary" size="icon" data-save="" onClick={()=>toggleReview(l.id)} title="Xóa khỏi danh sách"><Bookmark size={17}/></Button></div>)}</div>:(complete||!prefs.review.length)&&<div className="empty-state"><Bookmark size={24}/><h3>Danh sách đang trống</h3><p>Lưu kanji, từ vựng, ngữ pháp hoặc bài nghe để ôn lại tại đây.</p><Button onClick={()=>navigate('/library')}>Khám phá thư viện</Button></div>}</>}
-function FlashcardNote({lessonId}:{lessonId:string}){
- const resource=useLearningResource(lessonId,loadFullLesson);
- if(resource.state.status!=='ready')return <LearningResourceStatus resource={resource} label="ghi nhớ và ví dụ"/>;
- const {detail,examples:[example]}=resource.state.data;
- return <><p>{detail}</p>{example&&<p>{example.jp}<br/><small>{example.vi}</small></p>}</>;
-}
-function ReviewSession({prefs,markLearned}:{prefs:Prefs;markLearned:(id:string)=>void}){const [mode,setMode]=useState('flashcard');const [count,setCount]=useState('Tất cả');const [order,setOrder]=useState('Tuần tự');const [skill,setSkill]=useState('');const [started,setStarted]=useState(false);const [index,setIndex]=useState(0);const [revealed,setRevealed]=useState(false);const [params]=useSearchParams();const {lessons,loading,complete}=useLessonCatalog();const chosen=params.get('ids');const pool=reviewSessionPool(prefs.review,chosen);const reviewSkills=lessonSkills.filter(s=>lessons.some(l=>pool.includes(l.id)&&l.skill===s));const activeSkill=skill||reviewSkills[0]||'';const items=useMemo(()=>{let list=lessons.filter(l=>pool.includes(l.id)&&l.skill===activeSkill);if(count!=='Tất cả')list=list.slice(0,Number(count));if(order==='Ngẫu nhiên')list=[...list].sort(()=>Math.random()-.5);return list},[lessons,prefs.review,chosen,count,order,activeSkill]);if(!started&&loading&&pool.length)return <><Heading eyebrow="PHIÊN ÔN TẬP" title="Sẵn sàng ghi nhớ?"/><CatalogStatus/></>;if(!started)return <><Heading eyebrow="PHIÊN ÔN TẬP" title="Sẵn sàng ghi nhớ?" sub={chosen===null?'Mỗi phiên tập trung vào một kỹ năng để bạn học sâu hơn.':`Chỉ ôn ${pool.length} mục bạn đã chọn, mỗi phiên một kỹ năng.`}/><div className="setup-card"><label>Kỹ năng<NativeSelect value={activeSkill} onChange={e=>setSkill(e.target.value)}>{reviewSkills.map(s=><NativeSelectOption key={s}>{s}</NativeSelectOption>)}</NativeSelect></label><label>Chế độ<NativeSelect value={mode} onChange={e=>setMode(e.target.value)}><NativeSelectOption value="flashcard">Flashcard</NativeSelectOption><NativeSelectOption value="quiz">Trắc nghiệm</NativeSelectOption></NativeSelect></label><label>Số lượng<NativeSelect value={count} onChange={e=>setCount(e.target.value)}>{['5','10','20','Tất cả'].map(x=><NativeSelectOption key={x}>{x}</NativeSelectOption>)}</NativeSelect></label><label>Thứ tự<NativeSelect value={order} onChange={e=>setOrder(e.target.value)}><NativeSelectOption>Tuần tự</NativeSelectOption><NativeSelectOption>Ngẫu nhiên</NativeSelectOption></NativeSelect></label><Button disabled={!items.length} onClick={()=>setStarted(true)}><Play size={16}/> Bắt đầu · {items.length} mục</Button>{!items.length&&(complete||!pool.length)&&<p>Hãy lưu nội dung từ thư viện trước.</p>}</div>{!complete&&pool.length>0&&<CatalogStatus/>}</>;if(!items.length)return <div className="empty-state">Không có nội dung trong phiên.</div>;if(mode==='quiz')return <ReviewQuiz lessonIds={items.map(l=>l.id).join(',')} onExit={()=>setStarted(false)}/>;const item=items[index%items.length];return <><Heading eyebrow={`FLASHCARD · ${index+1}/${items.length}`} title="Ôn tập" action={<Button variant="outline" onClick={()=>setStarted(false)}>Kết thúc</Button>}/><div className="session-card"><Badge variant="secondary">{item.skill} · {item.level}</Badge><div className="session-question">{item.japanese}</div>{revealed?<div className="session-answer"><b>{item.meaning}</b><FlashcardNote key={item.id} lessonId={item.id}/></div>:<Button onClick={()=>setRevealed(true)}>Hiện đáp án</Button>}</div>{revealed&&<div className="session-actions"><Button variant="outline" onClick={()=>{setIndex((index+1)%items.length);setRevealed(false)}}><RotateCcw size={16}/> Chưa nhớ</Button><Button onClick={()=>{markLearned(item.id);setIndex((index+1)%items.length);setRevealed(false)}}><Check size={16}/> Đã nhớ</Button></div>}</>}
-
 type QuizPreset = { questions: Question[]; scope: QuizScope };
 
 function QuizRetryError({message,resultId,account=false}:{message:string;resultId?:string;account?:boolean}) {
@@ -616,7 +618,7 @@ function QuizSession({prefs,lessonId,lesson,fallbackTitle,lessonQuestions=[],pre
  </div>;
 }
 
-function ProgressPage({prefs,auth}:{prefs:Prefs;auth:AuthSession}) {
+function ProgressPage({prefs,dueCount,auth}:{prefs:Prefs;dueCount:number;auth:AuthSession}) {
  const {lessons,complete}=useLessonCatalog();
  const total=prefs.history.length+prefs.quizResults.length;
  const signedIn=auth.session.status==='ready'&&Boolean(auth.session.user);
@@ -625,7 +627,7 @@ function ProgressPage({prefs,auth}:{prefs:Prefs;auth:AuthSession}) {
   <div className="stats-grid">
    <div className="stat-card"><span className="stat-icon lilac"><BookOpen/></span><div className="stat-label">Bài đã học</div><strong>{prefs.learned.length}</strong></div>
    <div className="stat-card"><span className="stat-icon blue"><Target/></span><div className="stat-label">{signedIn?'Bài đánh giá trên thiết bị':'Bài đánh giá'}</div><strong>{total}</strong></div>
-   <div className="stat-card"><span className="stat-icon peach"><Bookmark/></span><div className="stat-label">Mục chờ ôn</div><strong>{prefs.review.length}</strong></div>
+   <div className="stat-card"><span className="stat-icon peach"><Bookmark/></span><div className="stat-label">Mục cần ôn hôm nay</div><strong>{dueCount}</strong></div>
   </div>
   <div className="section-title"><div><span className="eyebrow">LỊCH SỬ GẦN ĐÂY</span><h2>Hoạt động của bạn</h2></div></div>
   {prefs.learned.length>0&&!complete&&<CatalogStatus/>}

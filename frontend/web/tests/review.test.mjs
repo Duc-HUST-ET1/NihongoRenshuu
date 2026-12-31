@@ -20,6 +20,11 @@ test('newest sort follows the order items were saved in', () => {
   assert.deepEqual(ids(sortReviewItems(items, saved, 'Mới lưu')), ['r1', 'k1', 'v1']);
 });
 
+test('the lesson due soonest comes first, after those never rated', () => {
+  const schedule = { v1: { stage: 2, dueOn: '2027-01-02' }, k1: { stage: 1, dueOn: '2026-12-30' } };
+  assert.deepEqual(ids(sortReviewItems(items, saved, 'Đến hạn trước', schedule)), ['r1', 'k1', 'v1']);
+});
+
 test('a session covers the whole list or only the chosen items', () => {
   const chosen = new URL(reviewSessionPath(['r1', 'v1']), 'http://kotoba.test').searchParams.get('ids');
   assert.deepEqual(reviewSessionPool(saved, chosen), ['v1', 'r1']);
@@ -36,7 +41,7 @@ test('review questions come only from the chosen lessons', () => {
     { lesson: lesson('v2'), questions: [] },
     { lesson: { ...lesson('r1'), passage: 'お知らせ' }, questions: [question('r1-a')] },
   ]);
-  assert.deepEqual(cards.map(card => [card.lessonId, card.question.id, card.passage]),
-    [['k2', 'k2-a', undefined], ['k2', 'k2-b', undefined], ['r1', 'r1-a', 'お知らせ']]);
+  assert.deepEqual(cards.map(card => [card.lessonId, card.question.id, card.last, card.passage]),
+    [['k2', 'k2-a', false, undefined], ['k2', 'k2-b', true, undefined], ['r1', 'r1-a', true, 'お知らせ']]);
   assert.deepEqual(withoutQuestions, [lesson('v2').title]);
 });

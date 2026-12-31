@@ -279,6 +279,16 @@ try {
   assert.deepEqual(await dark(), [false, '#ffffff']);
   await system('light');
   console.log('PASS the theme is kept, and follows the device when asked to');
+
+  await go('/progress');
+  await page.wait(`!!${q('[data-part=daily-chart] .recharts-bar-rectangle')}`, 'chart');
+  // One guest quiz yesterday and one account quiz today.
+  assert.deepEqual((await texts('[data-part=daily-chart] tbody td')).slice(-3), ['0', '1', '1']);
+  const correct = 2 * k1.filter(question => question.answer === 0).length;
+  assert.ok((await texts('[data-part=skill-accuracy] li'))[0].startsWith(`Kanji${correct}/${2 * k1.length} câu · ${Math.round(correct / (2 * k1.length) * 100)}%`));
+  assert.match((await texts('[data-part=study-calendar]'))[0], /2 ngày liên tiếp/);
+  assert.equal(await page.evaluate(`[...document.querySelectorAll('[data-part=study-calendar] td')].filter(cell => /hôm nay, 1 lượt quiz/.test(cell.ariaLabel)).length`), 1);
+  console.log('PASS Progress charts count device and account quizzes on their own days');
 } finally {
   await browser.send('Target.disposeBrowserContext', { browserContextId });
   page.socket.close();

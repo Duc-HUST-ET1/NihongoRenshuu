@@ -79,4 +79,5 @@ The controls come from [shadcn/ui](https://ui.shadcn.com) (Base UI and Tailwind 
 - Pages use Tailwind classes and the shared parts in `components/page.tsx` (`Heading`, `SectionHeading`, `BackLink`, `EmptyState`). `app.css` is the only stylesheet; keep it to colours, base rules and focus.
 - Use the colour names (`bg-card`, `text-muted-foreground`), not hex values. They change with the theme. `bg-feature` is for large coloured panels with white text.
 - The dark theme sets its own values under `.dark` in `app.css`. Its purple is lighter, so check a new pair of text and background in both themes: at least 4.5:1.
+- A chart shows one measure in the primary colour and has its numbers as text or a table for screen readers.
 - `data-part` attributes name an element for the browser tests. They carry no style.

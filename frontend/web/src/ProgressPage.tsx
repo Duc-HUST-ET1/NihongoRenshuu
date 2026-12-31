@@ -6,6 +6,7 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, 
 import { AccountProgress } from './AccountProgress';
 import { CatalogStatus, useLessonCatalog } from './lessonCatalog';
 import type { Prefs } from './prefs';
+import { ProgressInsights } from './ProgressInsights';
 import { QuizHistory } from './QuizResults';
 import type { AuthSession } from './useAuthSession';
 
@@ -25,6 +26,9 @@ export default function ProgressPage({ prefs, dueCount, auth }: { prefs: Prefs; 
       <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><Icon className="size-5"/></span>
       <div className="flex flex-col-reverse"><dt className="text-muted-foreground">{label}</dt><dd className="text-2xl font-bold tabular-nums">{value}</dd></div>
     </CardContent></Card>)}</dl>
+
+    <SectionHeading eyebrow="NHỊP HỌC" title="Hoạt động của bạn"/>
+    <ProgressInsights prefs={prefs} auth={auth}/>
 
     <SectionHeading eyebrow="LỊCH SỬ GẦN ĐÂY" title="Bài đã học"/>
     {learned.length > 0 && !complete && <CatalogStatus/>}

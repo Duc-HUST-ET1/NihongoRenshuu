@@ -25,7 +25,7 @@ npx shadcn@latest add calendar
 
 The command reads `components.json`. It never replaces a component that exists unless `--overwrite` is passed, which would drop our changes. `@/` in an import means `src/`. [Design rules](../../docs/DESIGN_SYSTEM.md#implementation)
 
-Each page is a file of its own (`src/*Page.tsx`), listed in `src/lazyPages.tsx`. The browser loads the open page first and the others when it is idle.
+Each page is a file of its own (`src/*Page.tsx`), listed in `src/lazyPages.tsx`. The browser loads the open page first and the others when it is idle. The charts load only when **Tiến độ** opens.
 
 ## Learning and Listening APIs for N5 lessons
 
@@ -58,6 +58,7 @@ One catalog (`src/lessonCatalog.tsx`) loads [Learning summaries](../../shared/ap
 - **Ôn tập** lists saved lessons with the day each comes back. **Ôn N mục** opens `/review/session?due=1` with the lessons due today. **Ôn các mục đã chọn** opens `/review/session?ids=...` with only those items, and `/review/session` offers the whole list. A flashcard answered **Chưa nhớ** returns later in the same session. **Trắc nghiệm** asks every question of the chosen lessons, with the reading passage or audio they need; a lesson counts as remembered when all its answers are correct. Every session ends with a summary. Leaving early keeps the schedule of lessons that were not finished.
 - Saved lessons follow a schedule (`src/schedule.ts`): each time a lesson is remembered on or after its day, it comes back after 1, 3, 7, 14 and then 30 days. Forgetting it starts over and leaves it due today. Remembering it before its day changes nothing. Days are calendar days on the learner's device. The dashboard and the sidebar show how many lessons are due.
 - The daily goal is a number of quizzes (lesson, mixed, custom or mock exam) submitted on this device on the learner's local calendar day. Account results are counted too: `kotoba-activity-v1` keeps the ID and submission time of the last 200 submissions. It is not synced between devices.
+- **Tiến độ** shows quizzes per day for the last 14 days, the share of correct answers per skill, and a calendar of study days and coming reviews. The numbers come from the results on the device, the activity log and, when signed in, the account's results; each attempt counts once (`src/insights.ts`). Flashcard reviews are not logged, so they do not mark a day.
 - **Cài đặt → Giao diện** offers light, dark or the device's own theme. The choice stays on the device (`kotoba-theme`). A short script in `index.html` applies it before the first paint and must follow the same rule as `src/theme.ts`.
 - Custom quizzes, section-based and full mock-test flows, results, progress, and preferences.
 - Lesson practice at `/quiz?lessonId=...`, with four questions each for N5 日, 食, 水, and 〜てください. A practice attempt fixes its questions and order when it starts.
@@ -110,7 +111,7 @@ node --experimental-strip-types tests/lesson-catalog.e2e.mjs
 node tests/study.e2e.mjs
 ```
 
-CI runs the frontend unit tests, the build and every backend service's tests on pull requests and on pushes to `master`. CI also builds the containers and runs `scripts/smoke-stack.mjs` against them. The browser suites are not part of CI yet. `review.e2e.mjs` covers the review list, review sessions, the daily goal, settings and the theme; `lesson-catalog.e2e.mjs` takes every seeded lesson through a quiz and the account history; `study.e2e.mjs` checks learned lessons, reviews and settings across two browser profiles, an outage and signing out. All three register accounts, so use temporary Auth and Progress databases.
+CI runs the frontend unit tests, the build and every backend service's tests on pull requests and on pushes to `master`. CI also builds the containers and runs `scripts/smoke-stack.mjs` against them. The browser suites are not part of CI yet. `review.e2e.mjs` covers the review list, review sessions, the daily goal, settings, the theme and the progress charts; `lesson-catalog.e2e.mjs` takes every seeded lesson through a quiz and the account history; `study.e2e.mjs` checks learned lessons, reviews and settings across two browser profiles, an outage and signing out. All three register accounts, so use temporary Auth and Progress databases.
 
 Use your Chrome/Chromium/Brave executable in the second command. `WEB_TEST_URL` and `BROWSER_CDP_URL` override the test defaults (`http://127.0.0.1:5176`, `http://127.0.0.1:9230`). Successful requests travel through Vite and the Gateway to the real APIs. Explicit fetch fault injection covers slow responses, errors, invalid payloads, and transports resolving after navigation. The suite checks quiz flows, audio playback, local results/history/retry, duplicate submit, library filters, independent request retry, and mobile loading/error layout. It blocks external Google Fonts requests to keep navigation checks independent of that service (screenshots use fallback fonts). Screenshots are written under `/tmp/learning-k1-*.png`.
 

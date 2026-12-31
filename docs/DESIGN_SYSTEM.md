@@ -76,6 +76,7 @@ The controls come from [shadcn/ui](https://ui.shadcn.com) (Base UI and Tailwind 
 
 - Use a component from `components/ui` before writing a new control. `ButtonLink` is a link that looks like a `Button`; `ModalDialog` is the confirmation dialog.
 - Default buttons, inputs and selects are 44px high. `sm` sizes are for dense, non-primary controls.
-- New pages use Tailwind classes inside an element with `data-page`, which resets browser margins for its content. The app frame and the review pages work this way.
-- The other pages still use the hand-written styles in `global.css`, `dashboard.css` and `redesign.css`. These are in the `legacy` cascade layer, below the utilities, so a component always wins over an old rule. Delete a page's old rules when it moves over.
-- There is no dark theme yet: the hand-written styles use fixed colours.
+- Pages use Tailwind classes and the shared parts in `components/page.tsx` (`Heading`, `SectionHeading`, `BackLink`, `EmptyState`). `app.css` is the only stylesheet; keep it to colours, base rules and focus.
+- Use the colour names (`bg-card`, `text-muted-foreground`), not hex values. They change with the theme. `bg-feature` is for large coloured panels with white text.
+- The dark theme sets its own values under `.dark` in `app.css`. Its purple is lighter, so check a new pair of text and background in both themes: at least 4.5:1.
+- `data-part` attributes name an element for the browser tests. They carry no style.

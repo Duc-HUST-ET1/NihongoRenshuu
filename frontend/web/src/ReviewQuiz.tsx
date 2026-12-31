@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { Heading } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
@@ -7,7 +8,6 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/u
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { questionsForLesson } from './data';
-import { Heading } from './Heading';
 import { isApiLessonId, loadQuestions } from './learningApi';
 import { loadFullLesson } from './lessonCatalog';
 import { LearningResourceStatus, useLearningResource } from './LearningResource';

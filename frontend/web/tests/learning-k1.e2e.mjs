@@ -97,7 +97,7 @@ class Connection {
     await this.evaluate(`document.documentElement.dataset.learningLeaving='yes'`);
     if (alreadyThere) await this.send('Page.reload', { ignoreCache: true });
     else await this.send('Page.navigate', { url });
-    await this.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && location.pathname===${JSON.stringify(path.split('?')[0])} && !!document.querySelector('.page-container')`);
+    await this.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && location.pathname===${JSON.stringify(path.split('?')[0])} && !!document.querySelector('#main-content') && !document.querySelector('[data-part=page-loading]')`);
   }
   async navigate(path) {
     await this.evaluate(`history.pushState(history.state, '', ${JSON.stringify(path)});
@@ -127,15 +127,15 @@ await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 100
 const observe = expression => page.evaluate(expression);
 const historyCount = () => observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')||'{}').quizResults?.length||0`);
 const calls = () => observe(`window.__learningTest.calls.reduce((sum, call) => ({...sum, [call.resource]: (sum[call.resource]||0)+1}), {})`);
-const readyQuiz = () => page.wait(`!!document.querySelector('.quiz-answer-options')`);
-const readyCatalog = () => page.wait(`!!document.querySelector('.library-page') && window.__learningTest.listCalls.length>0
-  && window.__learningTest.listeningListCalls.length>0 && !document.querySelector('.library-catalog-status')`);
-const learningCatalogStatus = '.library-catalog-status[data-catalog="learning"]';
-const listeningCatalogStatus = '.library-catalog-status[data-catalog="listening"]';
-const practiceFilter = '.library-practice-filter input';
+const readyQuiz = () => page.wait(`!!document.querySelector('[data-part=quiz-answer-options]')`);
+const readyCatalog = () => page.wait(`!!document.querySelector('[data-part=library-page]') && window.__learningTest.listCalls.length>0
+  && window.__learningTest.listeningListCalls.length>0 && !document.querySelector('[data-part=library-catalog-status]')`);
+const learningCatalogStatus = '[data-part=library-catalog-status][data-catalog="learning"]';
+const listeningCatalogStatus = '[data-part=library-catalog-status][data-catalog="listening"]';
+const practiceFilter = '[data-part=library-practice-filter] input';
 const alert = () => page.wait(`!!document.querySelector('[role=alert]')`);
 const retryResource = (resource, id = 'k1') => page.click(`section[aria-label="${resource === 'lesson' ? 'bài học' : 'câu hỏi'} ${id}"] button`);
-const clickResultButton = label => observe(`[...document.querySelectorAll('.result-actions button')]
+const clickResultButton = label => observe(`[...document.querySelectorAll('[data-part=result-actions] button')]
   .find(button => button.textContent.trim() === ${JSON.stringify(label)}).click()`);
 const cases = [];
 const passed = name => { cases.push(name); console.log(`PASS ${name}`); };
@@ -144,71 +144,71 @@ try {
   await page.go('/library?q=%E6%97%A5&level=N5&skill=Kanji&practice=1');
   await readyCatalog();
   const libraryUrl = await observe('location.pathname+location.search');
-  await page.click('.lesson-card button[aria-label="Bắt đầu bài 日 — Mặt trời, ngày"]');
-  await page.wait(`!!document.querySelector('.detail-panel')`);
-  assert.match(await observe(`document.querySelector('.detail-panel').innerText`), /日本語を勉強します。/);
+  await page.click('[data-part=lesson-card] a[aria-label="Bắt đầu bài 日 — Mặt trời, ngày"]');
+  await page.wait(`!!document.querySelector('[data-part=detail-panel]')`);
+  assert.match(await observe(`document.querySelector('[data-part=detail-panel]').innerText`), /日本語を勉強します。/);
   assert.equal((await calls()).lesson >= 1, true);
-  await page.click('.detail-japanese');
-  assert.equal(await observe(`document.querySelectorAll('.detail-panel rt').length`), 3);
-  await page.click('.detail-panel > [data-variant=default]');
-  await page.click('.practice-callout button');
+  await page.click('[data-part=detail-japanese]');
+  assert.equal(await observe(`document.querySelectorAll('[data-part=detail-panel] rt').length`), 3);
+  await page.click('[data-part=detail-panel] > [data-variant=default]');
+  await page.click('[data-part=practice-callout] a');
   await readyQuiz();
-  assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 4);
-  const attemptName = await observe(`document.querySelector('.quiz-answer-options input').name`);
-  await page.click('.quiz-answer-options input[value="0"]');
-  await page.click('.quiz-step-controls [data-variant=default]');
-  await page.click('.quiz-answer-options input[value="1"]');
-  await page.click('.quiz-step-controls [data-variant=default]');
-  await page.click('.quiz-answer-options input[value="0"]');
-  await page.click('.quiz-step-controls [data-variant=default]');
+  assert.equal(await observe(`document.querySelectorAll('[data-part=quiz-desktop-nav] [data-part=qmap] button').length`), 4);
+  const attemptName = await observe(`document.querySelector('[data-part=quiz-answer-options] input').name`);
+  await page.click('[data-part=quiz-answer-options] input[value="0"]');
+  await page.click('[data-part=quiz-step-controls] [data-variant=default]');
+  await page.click('[data-part=quiz-answer-options] input[value="1"]');
+  await page.click('[data-part=quiz-step-controls] [data-variant=default]');
+  await page.click('[data-part=quiz-answer-options] input[value="0"]');
+  await page.click('[data-part=quiz-step-controls] [data-variant=default]');
   // Leave the fourth question unanswered.
   // Re-renders, focus/visibility events and preferences must not reload a session.
   const before = await calls();
   await observe(`window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));document.querySelector('[data-slot=target-level] select').value='N4';document.querySelector('[data-slot=target-level] select').dispatchEvent(new Event('change',{bubbles:true}))`);
-  await page.click('.quiz-desktop-nav .qmap button');
-  assert.equal(await observe(`document.querySelector('.quiz-answer-options input').name`), attemptName);
-  assert.equal(await observe(`document.querySelector('.quiz-answer-options input:checked').value`), '0');
+  await page.click('[data-part=quiz-desktop-nav] [data-part=qmap] button');
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-answer-options] input').name`), attemptName);
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-answer-options] input:checked').value`), '0');
   assert.deepEqual(await calls(), before);
-  await page.click('.quiz-top > button');
+  await page.click('[data-part=quiz-top] > button');
   await page.wait(`!!document.querySelector('[role=dialog]')`);
   await observe(`(() => {const button=document.querySelector('[role=dialog] [data-variant=default]');button.click();button.click()})()`);
-  await page.wait(`!!document.querySelector('.quiz-result-score')`);
-  assert.equal(await observe(`document.querySelector('.quiz-result-score h2').innerText`), '2/4 câu đúng');
+  await page.wait(`!!document.querySelector('[data-part=quiz-result-score]')`);
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-result-score] h2').innerText`), '2/4 câu đúng');
   assert.equal(await historyCount(), 1);
   const result = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults[0]`);
   assert.deepEqual(result.questionIds, ['k1-meaning', 'k1-reading', 'k1-sunday', 'k1-example']);
   assert.deepEqual(result.answers.map(item => item.selectedOption), [0, 1, 0, null]);
-  assert.equal(await observe(`document.querySelectorAll('.answer-explanation').length`), 4);
-  assert.equal(await observe(`document.querySelector('.quiz-result-percentage strong').innerText`), '50%');
-  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-review')].map(item=>item.dataset.answerState)`), ['correct', 'correct', 'incorrect', 'skipped']);
-  await page.click('.review-filters button:nth-child(2)');
-  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-review')].map(item=>item.dataset.answerState)`), ['incorrect']);
-  await page.click('.review-filters button:nth-child(3)');
-  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-review')].map(item=>item.dataset.answerState)`), ['skipped']);
-  await page.click('.review-filters button:first-child');
-  await page.click('.result-actions a[href="/learn/k1"]');
-  await page.wait(`!!document.querySelector('.detail-panel')`);
-  await page.click('.back-link');
+  assert.equal(await observe(`document.querySelectorAll('[data-part=answer-explanation]').length`), 4);
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-result-percentage] strong').innerText`), '50%');
+  assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=answer-review]')].map(item=>item.dataset.answerState)`), ['correct', 'correct', 'incorrect', 'skipped']);
+  await page.click('[data-part=review-filters] button:nth-child(2)');
+  assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=answer-review]')].map(item=>item.dataset.answerState)`), ['incorrect']);
+  await page.click('[data-part=review-filters] button:nth-child(3)');
+  assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=answer-review]')].map(item=>item.dataset.answerState)`), ['skipped']);
+  await page.click('[data-part=review-filters] button:first-child');
+  await page.click('[data-part=result-actions] a[href="/learn/k1"]');
+  await page.wait(`!!document.querySelector('[data-part=detail-panel]')`);
+  await page.click('[data-part=back-link]');
   await page.wait(`location.pathname==='/library'`);
   assert.equal(await observe('location.pathname+location.search'), libraryUrl);
   await page.go('/progress');
-  assert.equal(await observe(`document.querySelectorAll('.quiz-history-row').length`), 1);
+  assert.equal(await observe(`document.querySelectorAll('[data-part=quiz-history-row]').length`), 1);
   await observe(`document.documentElement.dataset.learningLeaving='yes'`);
   await page.send('Page.reload', { ignoreCache: true });
-  await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && document.querySelectorAll('.quiz-history-row').length===1`);
-  assert.equal(await observe(`document.querySelector('.quiz-history-row').dataset.resultId`), result.id);
-  await page.click('.quiz-history-row a');
-  await page.wait(`!!document.querySelector('.quiz-result-score')`);
+  await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && document.querySelectorAll('[data-part=quiz-history-row]').length===1`);
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-history-row]').dataset.resultId`), result.id);
+  await page.click('[data-part=quiz-history-row] a');
+  await page.wait(`!!document.querySelector('[data-part=quiz-result-score]')`);
   // Reloaded results and retry use the saved snapshot while the API is offline.
   await page.go(`/quiz/results/${result.id}`, { lesson: { network: true }, questions: { network: true } });
-  await page.wait(`!!document.querySelector('.quiz-result-score')`);
+  await page.wait(`!!document.querySelector('[data-part=quiz-result-score]')`);
   await clickResultButton('Làm lại');
   await readyQuiz();
   assert.deepEqual(await calls(), {});
-  assert.notEqual(await observe(`document.querySelector('.quiz-answer-options input').name`), attemptName);
+  assert.notEqual(await observe(`document.querySelector('[data-part=quiz-answer-options] input').name`), attemptName);
   for (let i = 1; i <= 4; i++) {
-    await page.click(`.quiz-desktop-nav .qmap button:nth-child(${i})`);
-    assert.equal(await observe(`document.querySelectorAll('.quiz-answer-options input:checked').length`), 0);
+    await page.click(`[data-part=quiz-desktop-nav] [data-part=qmap] button:nth-child(${i})`);
+    assert.equal(await observe(`document.querySelectorAll('[data-part=quiz-answer-options] input:checked').length`), 0);
   }
   assert.equal(await historyCount(), 1);
   passed('real API flow, 4 ordered questions, snapshot, score/explanations/history, double submit, filters and offline retry');
@@ -216,7 +216,7 @@ try {
   for (const resource of ['lesson', 'questions']) {
     await page.go('/quiz?lessonId=k1', { [resource]: { delay: 1000 } });
     await page.wait(`!!document.querySelector('[role=status]')`);
-    assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+    assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options]')`), false);
     assert.equal(await historyCount(), 1);
     await readyQuiz();
     passed(`slow ${resource} waits before creating the session`);
@@ -236,7 +236,7 @@ try {
     await page.go('/quiz?lessonId=k1', { [resource]: { status: 404, body: { error: { code: 'LESSON_NOT_FOUND', message: 'Không tìm thấy bài học.', lessonId: 'k1' } } } });
     await alert();
     assert.match(await observe(`document.querySelector('[role=alert]').innerText`), /Không tìm thấy bài/);
-    assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+    assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options]')`), false);
     passed(`${resource} explicit missing k1 never falls back to mock`);
   }
 
@@ -252,7 +252,7 @@ try {
     await page.go('/quiz?lessonId=k1', rules);
     await alert();
     assert.match(await observe(`document.querySelector('[role=alert]').innerText`), message);
-    assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+    assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options]')`), false);
     assert.equal(await historyCount(), 1);
     passed(name);
   }
@@ -260,7 +260,7 @@ try {
   // The lesson screen also owns an independent request and retry action.
   await page.go('/learn/k1', { lesson: { network: true } });
   await alert();
-  assert.equal(await observe(`!!document.querySelector('.detail-panel')`), false);
+  assert.equal(await observe(`!!document.querySelector('[data-part=detail-panel]')`), false);
   await page.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: false });
   // Phones replace the sidebar with the tab bar.
   await page.wait(`!document.querySelector('[data-slot=sidebar]')&&document.querySelector('[data-slot=phone-nav]').getClientRects().length===1`);
@@ -271,7 +271,7 @@ try {
   await retryResource('lesson');
   await page.wait(`!!document.querySelector('[role=status]')`);
   await page.screenshot('mobile-loading');
-  await page.wait(`!!document.querySelector('.detail-panel')`);
+  await page.wait(`!!document.querySelector('[data-part=detail-panel]')`);
   assert.equal((await calls()).lesson, failed.lesson + 1);
   passed('lesson public network error, loading, retry and 375px layout');
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
@@ -283,7 +283,7 @@ try {
     await page.go('/learn/k1', { lesson: rule });
     await alert();
     assert.match(await observe(`document.querySelector('[role=alert]').innerText`), message);
-    assert.equal(await observe(`!!document.querySelector('.detail-panel')`), false);
+    assert.equal(await observe(`!!document.querySelector('[data-part=detail-panel]')`), false);
     passed(name);
   }
 
@@ -292,128 +292,128 @@ try {
   await page.click('[data-slot=sidebar] a[href="/library"]');
   await page.wait(`location.pathname==='/library'&&!!document.querySelector('#library-level')`);
   await observe(`document.querySelector('#library-level').value='N5';document.querySelector('#library-level').dispatchEvent(new Event('change',{bubbles:true}))`);
-  await page.wait(`!!document.querySelector('.lesson-card button[aria-label="Bắt đầu bài 日 — Mặt trời, ngày"]')`);
+  await page.wait(`!!document.querySelector('[data-part=lesson-card] a[aria-label="Bắt đầu bài 日 — Mặt trời, ngày"]')`);
   await observe(`window.__learningTest.rules={}`);
-  await page.click('.lesson-card button[aria-label="Bắt đầu bài 日 — Mặt trời, ngày"]');
-  await page.wait(`!!document.querySelector('.detail-panel')`);
+  await page.click('[data-part=lesson-card] a[aria-label="Bắt đầu bài 日 — Mặt trời, ngày"]');
+  await page.wait(`!!document.querySelector('[data-part=detail-panel]')`);
   await pause(1500);
-  assert.equal(await observe(`document.querySelector('.page-heading h1').innerText`), '日 — Mặt trời, ngày');
+  assert.equal(await observe(`document.querySelector('[data-part=page-heading] h1').innerText`), '日 — Mặt trời, ngày');
   assert.equal(await historyCount(), 1);
   passed('late lesson responses after leave/re-entry cannot overwrite the new screen');
 
   await page.go('/quiz?lessonId=k1', { questions: { delay: 1000, ignoreAbort: true } });
   await page.wait(`!!document.querySelector('[role=status]')`);
   await page.click('[data-slot=sidebar] a[href="/quiz"]');
-  await page.wait(`!!document.querySelector('.quiz-setup')`);
+  await page.wait(`!!document.querySelector('[data-part=quiz-setup]')`);
   await pause(1200);
-  assert.equal(await observe(`!!document.querySelector('.quiz-setup')`), true);
-  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  assert.equal(await observe(`!!document.querySelector('[data-part=quiz-setup]')`), true);
+  assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options]')`), false);
   assert.equal(await historyCount(), 1);
   passed('late questions after navigation cannot create a session or history entry');
 
   await page.go('/learn/k1', { lesson: { patch: { title: '日 — Nội dung API', meaning: 'Nghĩa do API trả về' } } });
-  await page.wait(`!!document.querySelector('.detail-panel')`);
-  assert.equal(await observe(`document.querySelector('.page-heading h1').innerText`), '日 — Nội dung API');
-  assert.match(await observe(`document.querySelector('.detail-panel').innerText`), /Nghĩa do API trả về/);
+  await page.wait(`!!document.querySelector('[data-part=detail-panel]')`);
+  assert.equal(await observe(`document.querySelector('[data-part=page-heading] h1').innerText`), '日 — Nội dung API');
+  assert.match(await observe(`document.querySelector('[data-part=detail-panel]').innerText`), /Nghĩa do API trả về/);
   await page.go('/quiz?lessonId=k1', { questions: { patch: { prompt: 'Câu hỏi mới từ API', answer: 1, explanation: 'Giải thích mới từ API' } } });
   await readyQuiz();
   assert.equal(await observe(`document.querySelector('#quiz-question-heading').innerText`), 'Câu hỏi mới từ API');
-  await page.click('.quiz-answer-options input[value="1"]');
-  await page.click('.quiz-top > button');
+  await page.click('[data-part=quiz-answer-options] input[value="1"]');
+  await page.click('[data-part=quiz-top] > button');
   await page.wait(`!!document.querySelector('[role=dialog]')`);
   await page.click('[role=dialog] [data-variant=default]');
-  await page.wait(`!!document.querySelector('.quiz-result-score')`);
-  assert.equal(await observe(`document.querySelector('.quiz-result-score h2').innerText`), '1/4 câu đúng');
-  assert.match(await observe(`document.querySelector('.answer-explanation').innerText`), /Giải thích mới từ API/);
+  await page.wait(`!!document.querySelector('[data-part=quiz-result-score]')`);
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-result-score] h2').innerText`), '1/4 câu đúng');
+  assert.match(await observe(`document.querySelector('[data-part=answer-explanation]').innerText`), /Giải thích mới từ API/);
   assert.equal(await historyCount(), 2);
   passed('lesson content, question prompts, answer keys and explanations come from the API response');
 
   await page.go('/library?q=%E6%B0%B4&level=N5&skill=T%E1%BB%AB+v%E1%BB%B1ng&practice=1');
   await readyCatalog();
   const v1LibraryUrl = await observe('location.pathname+location.search');
-  await page.click('.lesson-card button[aria-label="Bắt đầu bài 水（みず）"]');
-  await page.wait(`document.querySelector('.page-heading h1')?.textContent==='水（みず）'`);
-  assert.match(await observe(`document.querySelector('.detail-panel').innerText`), /水を一杯ください。/);
-  await page.click('.detail-japanese');
-  assert.deepEqual(await observe(`[...document.querySelectorAll('.detail-panel rt')].map(item=>item.textContent)`),
+  await page.click('[data-part=lesson-card] a[aria-label="Bắt đầu bài 水（みず）"]');
+  await page.wait(`document.querySelector('[data-part=page-heading] h1')?.textContent==='水（みず）'`);
+  assert.match(await observe(`document.querySelector('[data-part=detail-panel]').innerText`), /水を一杯ください。/);
+  await page.click('[data-part=detail-japanese]');
+  assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=detail-panel] rt')].map(item=>item.textContent)`),
     ['みず', 'みずをいっぱいください。']);
-  await page.click('.practice-callout button');
+  await page.click('[data-part=practice-callout] a');
   await readyQuiz();
   const v1Choices = [0, 1, 0];
   for (const choice of v1Choices) {
-    await page.click(`.quiz-answer-options input[value="${choice}"]`);
-    await page.click('.quiz-step-controls [data-variant=default]');
+    await page.click(`[data-part=quiz-answer-options] input[value="${choice}"]`);
+    await page.click('[data-part=quiz-step-controls] [data-variant=default]');
   }
   assert.match(await observe(`document.querySelector('#quiz-question-heading').textContent`), /Điền từ chỉ/);
   assert.deepEqual(await observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`),
     ['/api/lessons/v1', '/api/lessons/v1/questions']);
-  await page.click('.quiz-step-controls [data-variant=default]');
+  await page.click('[data-part=quiz-step-controls] [data-variant=default]');
   await page.wait(`!!document.querySelector('[role=dialog]')`);
   await page.click('[role=dialog] [data-variant=default]');
-  await page.wait(`!!document.querySelector('.quiz-result-score')`);
-  assert.equal(await observe(`document.querySelector('.quiz-result-score h2').innerText`), '2/4 câu đúng');
-  assert.equal(await observe(`document.querySelector('.quiz-result-percentage strong').innerText`), '50%');
+  await page.wait(`!!document.querySelector('[data-part=quiz-result-score]')`);
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-result-score] h2').innerText`), '2/4 câu đúng');
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-result-percentage] strong').innerText`), '50%');
   const waterResult = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
   assert.equal(waterResult.lessonId, 'v1');
   assert.deepEqual(waterResult.questionIds, ['v1-reading', 'v1-meaning', 'v1-request', 'v1-complete']);
   assert.deepEqual(waterResult.answers.map(item => item.selectedOption), [0, 1, 0, null]);
-  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-review')].map(item=>item.dataset.answerState)`),
+  assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=answer-review]')].map(item=>item.dataset.answerState)`),
     ['correct', 'correct', 'incorrect', 'skipped']);
-  assert.equal(await observe(`document.querySelectorAll('.answer-explanation').length`), 4);
-  await page.click('.review-filters button:nth-child(3)');
-  assert.match(await observe(`document.querySelector('.answer-explanation').textContent`), /Cho tôi một cốc nước/);
-  await page.click('.result-actions a[href="/learn/v1"]');
-  await page.wait(`!!document.querySelector('.detail-panel')`);
-  await page.click('.back-link');
+  assert.equal(await observe(`document.querySelectorAll('[data-part=answer-explanation]').length`), 4);
+  await page.click('[data-part=review-filters] button:nth-child(3)');
+  assert.match(await observe(`document.querySelector('[data-part=answer-explanation]').textContent`), /Cho tôi một cốc nước/);
+  await page.click('[data-part=result-actions] a[href="/learn/v1"]');
+  await page.wait(`!!document.querySelector('[data-part=detail-panel]')`);
+  await page.click('[data-part=back-link]');
   await page.wait(`location.pathname==='/library'`);
   assert.equal(await observe('location.pathname+location.search'), v1LibraryUrl);
   await page.go('/progress', { lesson: { network: true }, questions: { network: true } });
   await observe(`document.documentElement.dataset.learningLeaving='yes'`);
   await page.send('Page.reload', { ignoreCache: true });
-  const historyRow = `.quiz-history-row[data-result-id="${waterResult.id}"]`;
+  const historyRow = `[data-part=quiz-history-row][data-result-id="${waterResult.id}"]`;
   await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && !!document.querySelector(${JSON.stringify(historyRow)})`);
   await page.click(`${historyRow} a`);
-  await page.wait(`document.querySelector('.quiz-result-percentage strong')?.textContent==='50%'`);
+  await page.wait(`document.querySelector('[data-part=quiz-result-percentage] strong')?.textContent==='50%'`);
   await clickResultButton('Làm lại');
   await readyQuiz();
   assert.deepEqual(await calls(), {});
-  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options input:checked')`), false);
+  assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options] input:checked')`), false);
   assert.equal(await historyCount(), 3);
   passed('real v1 API, furigana, return filters, 2/4 and review, reload and saved retry');
 
   await page.go('/learn/k1');
-  await page.wait(`!!document.querySelector('.detail-panel')`);
+  await page.wait(`!!document.querySelector('[data-part=detail-panel]')`);
   await observe(`window.__learningTest.rules={v1:{lesson:{delay:1000,ignoreAbort:true,patch:{title:'STALE V1'}}}}`);
   await page.navigate('/learn/v1');
   await page.wait(`!!document.querySelector('[role=status]')&&window.__learningTest.calls.some(call=>call.lessonId==='v1')`);
-  assert.equal(await observe(`!!document.querySelector('.detail-panel')`), false);
+  assert.equal(await observe(`!!document.querySelector('[data-part=detail-panel]')`), false);
   await page.navigate('/learn/k1');
-  await page.wait(`!!document.querySelector('.detail-panel')`);
+  await page.wait(`!!document.querySelector('[data-part=detail-panel]')`);
   await pause(1100);
-  assert.equal(await observe(`document.querySelector('.page-heading h1').textContent`), '日 — Mặt trời, ngày');
+  assert.equal(await observe(`document.querySelector('[data-part=page-heading] h1').textContent`), '日 — Mặt trời, ngày');
   passed('rapid lesson ID switch clears old content and ignores a late response');
 
   await page.go('/quiz?lessonId=k1');
   await readyQuiz();
-  await page.click('.quiz-answer-options input[value="0"]');
+  await page.click('[data-part=quiz-answer-options] input[value="0"]');
   await observe(`window.__learningTest.rules={v1:{questions:{delay:1000,ignoreAbort:true}}}`);
   await page.navigate('/quiz?lessonId=v1');
   await page.wait(`!!document.querySelector('[role=status]')&&window.__learningTest.calls.some(call=>call.lessonId==='v1'&&call.resource==='questions')`);
-  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options]')`), false);
   await page.navigate('/quiz?lessonId=k1');
   await readyQuiz();
   await pause(1100);
-  assert.equal(await observe(`document.querySelector('.quiz-top h1').textContent`), '日 — Mặt trời, ngày');
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-top] h1').textContent`), '日 — Mặt trời, ngày');
   await observe(`window.__learningTest.rules={}`);
   await page.navigate('/quiz?lessonId=v1');
-  await page.wait(`document.querySelector('.quiz-top h1')?.textContent==='水（みず）'`);
+  await page.wait(`document.querySelector('[data-part=quiz-top] h1')?.textContent==='水（みず）'`);
   assert.match(await observe(`document.querySelector('#quiz-question-heading').textContent`), /読み方/);
-  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options input:checked')`), false);
+  assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options] input:checked')`), false);
   assert.equal(await historyCount(), 3);
   passed('rapid quiz ID switch ignores late questions and resets choices for the new lesson');
 
   await page.go('/learn/k1');
-  await page.wait(`!!document.querySelector('.detail-panel')`);
+  await page.wait(`!!document.querySelector('[data-part=detail-panel]')`);
   const network = offline => page.send('Network.emulateNetworkConditions', {
     offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
   });
@@ -422,20 +422,20 @@ try {
     await page.navigate('/learn/v1');
     await alert();
     assert.match(await observe(`document.querySelector('[role=alert]').textContent`), /kết nối/);
-    assert.equal(await observe(`!!document.querySelector('.detail-panel')`), false);
+    assert.equal(await observe(`!!document.querySelector('[data-part=detail-panel]')`), false);
   } finally {
     await network(false);
   }
   const offlineRequests = (await calls()).lesson;
   await retryResource('lesson', 'v1');
-  await page.wait(`document.querySelector('.page-heading h1')?.textContent==='水（みず）'&&!!document.querySelector('.detail-panel')`);
+  await page.wait(`document.querySelector('[data-part=page-heading] h1')?.textContent==='水（みず）'&&!!document.querySelector('[data-part=detail-panel]')`);
   assert.equal((await calls()).lesson, offlineRequests + 1);
   passed('v1 offline lesson uses a fresh API request after reconnect');
 
   await page.go('/quiz?lessonId=v1', { questions: { network: true } });
   await alert();
   await page.wait(`document.querySelectorAll('[role=status]').length===0`);
-  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options]')`), false);
   const beforeRetry = await calls();
   await observe(`window.__learningTest.rules={}`);
   await retryResource('questions', 'v1');
@@ -457,7 +457,7 @@ try {
     await page.go('/quiz?lessonId=v1', rules);
     await alert();
     assert.match(await observe(`document.querySelector('[role=alert]').textContent`), message);
-    assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+    assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options]')`), false);
     assert.equal(await historyCount(), 3);
     passed(name);
   }
@@ -482,11 +482,11 @@ try {
     await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     await page.go(allLessonsUrl);
     await readyCatalog();
-    const cards = await observe(`[...document.querySelectorAll('.library-grid .lesson-card')].map(card => {
+    const cards = await observe(`[...document.querySelectorAll('[data-part=library-grid] [data-part=lesson-card]')].map(card => {
       const cardRect = card.getBoundingClientRect();
-      const label = card.querySelector('.lesson-practice-label');
-      const meta = [...card.querySelector('.lesson-meta').children].map(item => item.getBoundingClientRect());
-      const controls = [...card.querySelectorAll('button')].map(item => item.getBoundingClientRect());
+      const label = card.querySelector('[data-part=lesson-practice-label]');
+      const meta = [...card.querySelector('[data-part=lesson-meta]').children].map(item => item.getBoundingClientRect());
+      const controls = [...card.querySelectorAll('a, button')].map(item => item.getBoundingClientRect());
       const contained = rect => rect.width > 0 && rect.left >= cardRect.left && rect.right <= cardRect.right;
       const disjoint = ([a, ...rest]) => !a || rest.every(b =>
         a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
@@ -500,20 +500,20 @@ try {
     assert.ok(cards.every(card => card.fits), `Card labels and controls fit at ${width}px`);
     assert.ok(await observe('document.documentElement.scrollWidth<=innerWidth'), `No page overflow at ${width}px`);
     assert.deepEqual(await calls(), {});
-    await observe(`document.querySelector('.library-grid').scrollIntoView({ behavior:'instant', block:'start' })`);
+    await observe(`document.querySelector('[data-part=library-grid]').scrollIntoView({ behavior:'instant', block:'start' })`);
     await page.screenshot(`library-practice-${width}`);
     passed(`library practice labels match all ${catalogSize} lessons and fit at ${width}px`);
   }
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await page.go(allLessonsUrl);
   await readyCatalog();
-  const openLesson = title => page.click(`.lesson-card button[aria-label=${JSON.stringify(`Bắt đầu bài ${title}`)}]`);
+  const openLesson = title => page.click(`[data-part=lesson-card] a[aria-label=${JSON.stringify(`Bắt đầu bài ${title}`)}]`);
   for (const [title, available] of Object.entries(practiceByTitle)) {
     await openLesson(title);
-    await page.wait(`!!document.querySelector('.practice-callout')`);
-    assert.equal(await observe(`!!document.querySelector('.practice-callout button')`), available, title);
-    await page.click('.back-link');
-    await page.wait(`document.querySelectorAll('.library-grid .lesson-card').length===${catalogSize}`);
+    await page.wait(`!!document.querySelector('[data-part=practice-callout]')`);
+    assert.equal(await observe(`!!document.querySelector('[data-part=practice-callout] a')`), available, title);
+    await page.click('[data-part=back-link]');
+    await page.wait(`document.querySelectorAll('[data-part=library-grid] [data-part=lesson-card]').length===${catalogSize}`);
   }
   passed('library labels and lesson practice buttons agree for all sample lessons');
 
@@ -521,54 +521,54 @@ try {
   const grammarQuestions = JSON.parse(await readFile(new URL('../../../shared/api-contracts/learning-g1/questions.json', import.meta.url), 'utf8'));
   await page.go(grammarLibrary);
   await readyCatalog();
-  assert.equal(await observe(`document.querySelectorAll('.library-grid .lesson-card').length`), 1);
-  await page.click('.lesson-card [data-save]');
-  assert.equal(await observe(`document.querySelector('.lesson-card [data-save]').getAttribute('aria-pressed')`), 'true');
+  assert.equal(await observe(`document.querySelectorAll('[data-part=library-grid] [data-part=lesson-card]').length`), 1);
+  await page.click('[data-part=lesson-card] [data-save]');
+  assert.equal(await observe(`document.querySelector('[data-part=lesson-card] [data-save]').getAttribute('aria-pressed')`), 'true');
   await openLesson('〜てください');
-  await page.wait(`!!document.querySelector('.detail-panel')`);
-  assert.match(await observe(`document.querySelector('.detail-panel').textContent`), /ゆっくり話してください。/);
-  await page.click('.practice-callout button');
+  await page.wait(`!!document.querySelector('[data-part=detail-panel]')`);
+  assert.match(await observe(`document.querySelector('[data-part=detail-panel]').textContent`), /ゆっくり話してください。/);
+  await page.click('[data-part=practice-callout] a');
   await readyQuiz();
   const grammarChoices = [0, 1, 0, null];
   for (const [index, question] of grammarQuestions.entries()) {
     assert.equal(await observe(`document.querySelector('#quiz-question-heading').textContent`), question.prompt);
-    assert.deepEqual(await observe(`[...document.querySelectorAll('.quiz-option-text')].map(option=>option.textContent)`),
+    assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=quiz-option-text]')].map(option=>option.textContent)`),
       question.options.map((option, i) => `${'ABCD'[i]}. ${option}`));
     const choice = grammarChoices[index];
-    if (choice !== null) await page.click(`.quiz-answer-options input[value="${choice}"]`);
-    await page.click('.quiz-step-controls [data-variant=default]');
+    if (choice !== null) await page.click(`[data-part=quiz-answer-options] input[value="${choice}"]`);
+    await page.click('[data-part=quiz-step-controls] [data-variant=default]');
   }
   assert.deepEqual(await observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`),
     ['/api/lessons/g1', '/api/lessons/g1/questions']);
   await page.wait(`!!document.querySelector('[role=dialog]')`);
   await page.click('[role=dialog] [data-variant=default]');
-  await page.wait(`document.querySelector('.quiz-result-percentage strong')?.textContent==='50%'`);
-  assert.equal(await observe(`document.querySelector('.quiz-result-score h2').textContent`), '2/4 câu đúng');
+  await page.wait(`document.querySelector('[data-part=quiz-result-percentage] strong')?.textContent==='50%'`);
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-result-score] h2').textContent`), '2/4 câu đúng');
   const grammarResult = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
-  const missedAction = '.result-actions a[href$="&mode=missed"]';
+  const missedAction = '[data-part=result-actions] a[href$="&mode=missed"]';
   const missedPath = resultId => `/quiz?retry=${encodeURIComponent(resultId)}&mode=missed`;
   assert.equal(grammarResult.lessonId, 'g1');
   assert.deepEqual(grammarResult.questions, grammarQuestions);
   assert.deepEqual(grammarResult.answers.map(item => item.selectedOption), grammarChoices);
-  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-review')].map(item=>item.dataset.answerState)`),
+  assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=answer-review]')].map(item=>item.dataset.answerState)`),
     ['correct', 'correct', 'incorrect', 'skipped']);
   assert.equal(await observe(`document.querySelector('${missedAction}').textContent`), 'Luyện lại câu sai và bỏ qua (2 câu)');
   assert.equal(await observe(`document.querySelector('${missedAction}').getAttribute('href')`), missedPath(grammarResult.id));
-  await page.click('.result-actions a[href="/learn/g1"]');
-  await page.wait(`!!document.querySelector('.detail-panel')`);
-  await page.click('.back-link');
-  await page.wait(`!!document.querySelector('.library-page')`);
+  await page.click('[data-part=result-actions] a[href="/learn/g1"]');
+  await page.wait(`!!document.querySelector('[data-part=detail-panel]')`);
+  await page.click('[data-part=back-link]');
+  await page.wait(`!!document.querySelector('[data-part=library-page]')`);
   await readyCatalog();
   assert.equal(await observe('location.pathname+location.search'), grammarLibrary);
-  assert.equal(await observe(`document.querySelector('.lesson-card [data-save]').getAttribute('aria-pressed')`), 'true');
+  assert.equal(await observe(`document.querySelector('[data-part=lesson-card] [data-save]').getAttribute('aria-pressed')`), 'true');
   await page.go('/progress');
-  const grammarHistory = `.quiz-history-row[data-result-id="${grammarResult.id}"]`;
+  const grammarHistory = `[data-part=quiz-history-row][data-result-id="${grammarResult.id}"]`;
   await observe(`document.documentElement.dataset.learningLeaving='yes'`);
   await page.send('Page.reload', { ignoreCache: true });
   await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && !!document.querySelector(${JSON.stringify(grammarHistory)})`);
   await page.click(`${grammarHistory} a`);
-  await page.wait(`document.querySelector('.quiz-result-percentage strong')?.textContent==='50%'`);
-  assert.ok(await observe(`[...document.querySelectorAll('.answer-explanation')].some(item=>item.textContent.includes(${JSON.stringify(grammarQuestions[1].explanation)}))`));
+  await page.wait(`document.querySelector('[data-part=quiz-result-percentage] strong')?.textContent==='50%'`);
+  assert.ok(await observe(`[...document.querySelectorAll('[data-part=answer-explanation]')].some(item=>item.textContent.includes(${JSON.stringify(grammarQuestions[1].explanation)}))`));
   passed('real g1 API, 2/4, review, reload history, saved state, and return to filtered library');
 
   await page.go('/quiz?lessonId=g1', { questions: { status: 503, raw: 'Unavailable', contentType: 'text/plain' } });
@@ -579,7 +579,7 @@ try {
   await observe(`window.__learningTest.rules={questions:{delay:800}}`);
   await retryResource('questions', 'g1');
   await page.wait(`!!document.querySelector('[role=status]')`);
-  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options]')`), false);
   await readyQuiz();
   assert.deepEqual(await calls(), { ...grammarFailed, questions: grammarFailed.questions + 1 });
   passed('g1 questions show an error and retry only the failed endpoint before starting');
@@ -587,7 +587,7 @@ try {
   await page.go('/quiz?lessonId=g1', { questions: { patch: { answer: 4 } } });
   await alert();
   assert.match(await observe(`document.querySelector('[role=alert]').textContent`), /không hợp lệ/);
-  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options]')`), false);
   passed('g1 rejects an invalid answer key without starting a quiz');
 
   await page.go('/quiz?lessonId=g1', { g1: { questions: { delay: 900, ignoreAbort: true } } });
@@ -595,36 +595,36 @@ try {
   await page.navigate('/quiz?lessonId=v1');
   await readyQuiz();
   await pause(1000);
-  assert.equal(await observe(`document.querySelector('.quiz-top h1').textContent`), '水（みず）');
-  await page.click('.quiz-answer-options input[value="0"]');
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-top] h1').textContent`), '水（みず）');
+  await page.click('[data-part=quiz-answer-options] input[value="0"]');
   await observe(`window.__learningTest.rules={}`);
   await page.navigate('/quiz?lessonId=g1');
-  await page.wait(`document.querySelector('.quiz-top h1')?.textContent==='〜てください'`);
+  await page.wait(`document.querySelector('[data-part=quiz-top] h1')?.textContent==='〜てください'`);
   assert.equal(await observe(`document.querySelector('#quiz-question-heading').textContent`), grammarQuestions[0].prompt);
-  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options input:checked')`), false);
+  assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options] input:checked')`), false);
   assert.equal(await historyCount(), 4);
   passed('switching between g1 and v1 clears stale questions and choices');
 
   const questionPrompt = () => observe(`document.querySelector('#quiz-question-heading').textContent`);
-  const checkedChoices = () => observe(`document.querySelectorAll('.quiz-answer-options input:checked').length`);
-  const visibleReview = () => observe(`[...document.querySelectorAll('.answer-review h3')].map(item=>item.textContent)`);
+  const checkedChoices = () => observe(`document.querySelectorAll('[data-part=quiz-answer-options] input:checked').length`);
+  const visibleReview = () => observe(`[...document.querySelectorAll('[data-part=answer-review] h3')].map(item=>item.textContent)`);
   const grammarResultPath = `/quiz/results/${grammarResult.id}`;
-  const perfectResult = `document.querySelector('.quiz-result-percentage strong')?.textContent==='100%'`;
+  const perfectResult = `document.querySelector('[data-part=quiz-result-percentage] strong')?.textContent==='100%'`;
   await page.go('/progress');
   await page.click(`${grammarHistory} a`);
   await page.wait(`!!document.querySelector('${missedAction}')`);
   await clickResultButton('Ôn câu sai (1)');
-  assert.equal(await observe(`document.querySelector('.review-filters button[aria-pressed="true"]').textContent`), 'Câu sai (1)');
+  assert.equal(await observe(`document.querySelector('[data-part=review-filters] button[aria-pressed="true"]').textContent`), 'Câu sai (1)');
   assert.deepEqual(await visibleReview(), [grammarQuestions[2].prompt]);
   await page.wait(`document.activeElement?.id==='quiz-review-heading'`);
   await clickResultButton('Làm lại');
   await readyQuiz();
   for (const [index, question] of grammarQuestions.entries()) {
-    await page.click(`.quiz-desktop-nav .qmap button:nth-child(${index + 1})`);
+    await page.click(`[data-part=quiz-desktop-nav] [data-part=qmap] button:nth-child(${index + 1})`);
     assert.equal(await questionPrompt(), question.prompt);
     assert.equal(await checkedChoices(), 0);
   }
-  assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 4);
+  assert.equal(await observe(`document.querySelectorAll('[data-part=quiz-desktop-nav] [data-part=qmap] button').length`), 4);
   assert.equal(await observe('location.search'), `?retry=${grammarResult.id}`);
   assert.deepEqual(await calls(), {});
   passed('g1 Ôn câu sai still focuses the wrong-answer filter and Làm lại restarts all four saved questions');
@@ -642,23 +642,23 @@ try {
   await page.click(missedAction);
   await readyQuiz();
   assert.equal(await observe('location.pathname+location.search'), missedPath(grammarResult.id));
-  assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 2);
-  assert.match(await observe(`document.querySelector('.quiz-desktop-nav p').textContent`), /0\/2 câu đã trả lời/);
+  assert.equal(await observe(`document.querySelectorAll('[data-part=quiz-desktop-nav] [data-part=qmap] button').length`), 2);
+  assert.match(await observe(`document.querySelector('[data-part=quiz-desktop-nav] p').textContent`), /0\/2 câu đã trả lời/);
   const missedQuestions = grammarQuestions.slice(2);
   for (const [index, question] of missedQuestions.entries()) {
     assert.equal(await questionPrompt(), question.prompt);
-    assert.deepEqual(await observe(`[...document.querySelectorAll('.quiz-option-text')].map(option=>option.textContent)`),
+    assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=quiz-option-text]')].map(option=>option.textContent)`),
       question.options.map((option, i) => `${'ABCD'[i]}. ${option}`));
-    assert.match(await observe(`document.querySelector('.question-card [data-slot=badge]').textContent`), new RegExp(`Câu ${index + 1}/2`));
+    assert.match(await observe(`document.querySelector('[data-part=question-card] [data-slot=badge]').textContent`), new RegExp(`Câu ${index + 1}/2`));
     assert.equal(await checkedChoices(), 0);
-    await page.click(`.quiz-answer-options input[value="${question.answer}"]`);
-    await page.click('.quiz-step-controls [data-variant=default]');
+    await page.click(`[data-part=quiz-answer-options] input[value="${question.answer}"]`);
+    await page.click('[data-part=quiz-step-controls] [data-variant=default]');
   }
   await page.wait(`!!document.querySelector('[role=dialog]')`);
   await page.click('[role=dialog] [data-variant=default]');
   await page.wait(perfectResult);
-  assert.equal(await observe(`document.querySelector('.quiz-result-score h2').textContent`), '2/2 câu đúng');
-  assert.match(await observe(`document.querySelector('.quiz-result-page header p').textContent`), /Luyện lại câu sai và bỏ qua/);
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-result-score] h2').textContent`), '2/2 câu đúng');
+  assert.match(await observe(`document.querySelector('[data-part=quiz-result-page] header p').textContent`), /Luyện lại câu sai và bỏ qua/);
   assert.equal(await observe(`!!document.querySelector('${missedAction}')`), false);
   assert.deepEqual(await visibleReview(), missedQuestions.map(question => question.prompt));
   const [originalAfterRetry, retryResult] = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.slice(-2)`);
@@ -669,20 +669,20 @@ try {
   assert.deepEqual(retryResult.answers.map(item => item.selectedOption), [2, 3]);
   assert.equal(await historyCount(), 5);
   await page.go('/progress');
-  const retryHistory = `.quiz-history-row[data-result-id="${retryResult.id}"]`;
+  const retryHistory = `[data-part=quiz-history-row][data-result-id="${retryResult.id}"]`;
   await observe(`document.documentElement.dataset.learningLeaving='yes'`);
   await page.send('Page.reload', { ignoreCache: true });
   await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && !!document.querySelector('${retryHistory}')`);
-  assert.equal(await observe(`document.querySelector('${grammarHistory} .score-tag').textContent`), '50%');
-  assert.equal(await observe(`document.querySelector('${retryHistory} .score-tag').textContent`), '100%');
+  assert.equal(await observe(`document.querySelector('${grammarHistory} [data-part=score-tag]').textContent`), '50%');
+  assert.equal(await observe(`document.querySelector('${retryHistory} [data-part=score-tag]').textContent`), '100%');
   assert.match(await observe(`document.querySelector('${retryHistory} h3').textContent`), /Luyện lại câu sai và bỏ qua/);
   await page.click(`${retryHistory} a`);
   await page.wait(perfectResult);
   assert.deepEqual(await visibleReview(), missedQuestions.map(question => question.prompt));
   await page.go('/progress');
   await page.click(`${grammarHistory} a`);
-  await page.wait(`location.pathname===${JSON.stringify(grammarResultPath)} && !!document.querySelector('.quiz-result-score')`);
-  assert.equal(await observe(`document.querySelector('.quiz-result-score h2').textContent`), '2/4 câu đúng');
+  await page.wait(`location.pathname===${JSON.stringify(grammarResultPath)} && !!document.querySelector('[data-part=quiz-result-score]')`);
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-result-score] h2').textContent`), '2/4 câu đúng');
   assert.deepEqual(await visibleReview(), grammarQuestions.map(question => question.prompt));
   passed('g1 missed retry opens two blank ordered questions and saves separate 2/2 and 2/4 rows that reopen after reload');
 
@@ -691,7 +691,7 @@ try {
     list: { network: true }, listeningList: { network: true } };
   await page.go('/quiz?lessonId=g1', learningOffline);
   await alert();
-  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options]')`), false);
   await page.go('/progress', learningOffline);
   await page.click(`${grammarHistory} a`);
   await page.wait(`!!document.querySelector('${missedAction}')`);
@@ -718,7 +718,7 @@ try {
     await page.go(missedPath(resultId));
     await alert();
     assert.match(await observe(`document.querySelector('[role=alert]').textContent`), message);
-    assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+    assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options]')`), false);
     assert.equal(await observe(`document.querySelector('[role=alert] a').getAttribute('href')`), backPath);
     await page.click('[role=alert] a');
     await page.wait(`location.pathname===${JSON.stringify(backPath)}`);
@@ -728,11 +728,16 @@ try {
   assert.deepEqual(await visibleReview(), grammarQuestions.map(question => question.prompt));
   await clickResultButton('Làm lại');
   await readyQuiz();
-  assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 4);
+  assert.equal(await observe(`document.querySelectorAll('[data-part=quiz-desktop-nav] [data-part=qmap] button').length`), 4);
   assert.deepEqual(await calls(), {});
   passed('missed retry links handle missing, incomplete and perfect results with working return links and preserve legacy full retry');
 
-  const libraryTitles = () => observe(`[...document.querySelectorAll('.library-grid h3')].map(item=>item.textContent)`);
+  const libraryTitles = () => observe(`[...document.querySelectorAll('[data-part=library-grid] h3')].map(item=>item.textContent)`);
+  // The list follows the address a few frames later, so wait for it before comparing.
+  const expectLibraryTitles = async expected => {
+    await page.wait(`JSON.stringify([...document.querySelectorAll('[data-part=library-grid] h3')].map(item=>item.textContent)) === ${JSON.stringify(JSON.stringify(expected))}`).catch(() => {});
+    assert.deepEqual(await libraryTitles(), expected);
+  };
   const selectLibraryFilter = async (key, value) => {
     await observe(`(() => {
       const select = document.querySelector('#library-${key}');
@@ -756,18 +761,18 @@ try {
   await observe(`document.querySelector('#library-search').focus()`);
   await page.send('Input.insertText', { text: '食' });
   await page.wait(`new URLSearchParams(location.search).get('q')==='食'
-    && document.querySelector('.library-results-toolbar .result-count span')?.textContent.includes('“食”')`);
-  assert.deepEqual(await libraryTitles(), [k2Lesson.title]);
-  assert.equal(await observe(`document.querySelector('.lesson-practice-label').textContent`), 'Có bài luyện');
+    && document.querySelector('[data-part=library-results-toolbar] [data-part=result-count] span')?.textContent.includes('“食”')`);
+  await expectLibraryTitles([k2Lesson.title]);
+  assert.equal(await observe(`document.querySelector('[data-part=lesson-practice-label]').textContent`), 'Có bài luyện');
   const k2LibraryUrl = await observe('location.pathname+location.search');
   await openLesson(k2Lesson.title);
-  await page.wait(`!!document.querySelector('.detail-panel')`);
-  assert.match(await observe(`document.querySelector('.detail-panel').textContent`), /朝ご飯を食べます。/);
+  await page.wait(`!!document.querySelector('[data-part=detail-panel]')`);
+  assert.match(await observe(`document.querySelector('[data-part=detail-panel]').textContent`), /朝ご飯を食べます。/);
   assert.deepEqual(Object.keys(await calls()), ['lesson']);
-  await page.click('.back-link');
+  await page.click('[data-part=back-link]');
   await readyCatalog();
   assert.equal(await observe('location.pathname+location.search'), k2LibraryUrl);
-  assert.deepEqual(await libraryTitles(), [k2Lesson.title]);
+  await expectLibraryTitles([k2Lesson.title]);
   assert.deepEqual(await observe(`['search', 'level', 'skill'].map(key=>document.querySelector('#library-'+key).value)`),
     ['食', 'N5', 'Kanji']);
   assert.equal(await observe(`document.querySelector('${practiceFilter}').checked`), true);
@@ -776,31 +781,31 @@ try {
 
   const checkBlankQuestion = async (question, index, total) => {
     assert.equal(await questionPrompt(), question.prompt);
-    assert.equal(await observe(`document.querySelector('.question-card [data-slot=badge]').textContent`),
+    assert.equal(await observe(`document.querySelector('[data-part=question-card] [data-slot=badge]').textContent`),
       `Câu ${index + 1}/${total} · ${question.level} · ${question.skill}`);
-    assert.deepEqual(await observe(`[...document.querySelectorAll('.quiz-option-text')].map(option=>option.textContent)`),
+    assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=quiz-option-text]')].map(option=>option.textContent)`),
       question.options.map((option, i) => `${'ABCD'[i]}. ${option}`));
     assert.equal(await checkedChoices(), 0);
   };
   const submitQuestions = async (orderedQuestions, choices, activate = selector => page.click(selector)) => {
-    assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), orderedQuestions.length);
+    assert.equal(await observe(`document.querySelectorAll('[data-part=quiz-desktop-nav] [data-part=qmap] button').length`), orderedQuestions.length);
     for (const [index, question] of orderedQuestions.entries()) {
       await checkBlankQuestion(question, index, orderedQuestions.length);
-      if (choices[index] !== null) await activate(`.quiz-answer-options input[value="${choices[index]}"]`);
-      await activate('.quiz-step-controls [data-variant=default]');
+      if (choices[index] !== null) await activate(`[data-part=quiz-answer-options] input[value="${choices[index]}"]`);
+      await activate('[data-part=quiz-step-controls] [data-variant=default]');
     }
     await page.wait(`!!document.querySelector('[role=dialog]')`);
     await activate('[role=dialog] [data-variant=default]');
-    await page.wait(`!!document.querySelector('.quiz-result-score')`);
+    await page.wait(`!!document.querySelector('[data-part=quiz-result-score]')`);
   };
   const readK2Results = () => observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.filter(item=>item.lessonId==='k2')`);
-  const scoreText = () => observe(`document.querySelector('.quiz-result-score h2').textContent`);
-  const rateText = () => observe(`document.querySelector('.quiz-result-percentage strong').textContent`);
-  const answerStates = () => observe(`[...document.querySelectorAll('.answer-review')].map(item=>item.dataset.answerState)`);
+  const scoreText = () => observe(`document.querySelector('[data-part=quiz-result-score] h2').textContent`);
+  const rateText = () => observe(`document.querySelector('[data-part=quiz-result-percentage] strong').textContent`);
+  const answerStates = () => observe(`[...document.querySelectorAll('[data-part=answer-review]')].map(item=>item.dataset.answerState)`);
 
   await openLesson(k2Lesson.title);
-  await page.wait(`!!document.querySelector('.practice-callout button')`);
-  await page.click('.practice-callout button');
+  await page.wait(`!!document.querySelector('[data-part=practice-callout] a')`);
+  await page.click('[data-part=practice-callout] a');
   await readyQuiz();
   assert.deepEqual(await observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`),
     ['/api/lessons/k2', '/api/lessons/k2/questions']);
@@ -809,7 +814,7 @@ try {
   assert.equal(await scoreText(), '2/4 câu đúng');
   assert.equal(await rateText(), '50%');
   assert.deepEqual(await answerStates(), ['correct', 'correct', 'incorrect', 'skipped']);
-  assert.equal(await observe(`!!document.querySelector('#quiz-skill-results-title, .answer-lesson-link')`), false);
+  assert.equal(await observe(`!!document.querySelector('#quiz-skill-results-title, [data-part=answer-lesson-link]')`), false);
   assert.equal(await observe(`document.querySelector('${missedAction}').textContent`), 'Luyện lại câu sai và bỏ qua (2 câu)');
   const [k2Original] = await readK2Results();
   assert.deepEqual(k2Original.questions, k2Questions);
@@ -840,20 +845,20 @@ try {
   await observe(`document.documentElement.dataset.learningLeaving='yes'`);
   await page.send('Page.reload', { ignoreCache: true });
   await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving
-    && !!document.querySelector('.quiz-history-row[data-result-id="${k2Retry.id}"]')`);
+    && !!document.querySelector('[data-part=quiz-history-row][data-result-id="${k2Retry.id}"]')`);
   for (const [result, expectedQuestions, expectedStates, score, rate] of [
     [k2Original, k2Questions, ['correct', 'correct', 'incorrect', 'skipped'], '2/4 câu đúng', '50%'],
     [k2Retry, k2Missed, ['correct', 'correct'], '2/2 câu đúng', '100%'],
   ]) {
-    const row = `.quiz-history-row[data-result-id="${result.id}"]`;
-    assert.equal(await observe(`document.querySelector('${row} .score-tag').textContent`), rate);
+    const row = `[data-part=quiz-history-row][data-result-id="${result.id}"]`;
+    assert.equal(await observe(`document.querySelector('${row} [data-part=score-tag]').textContent`), rate);
     await page.click(`${row} a`);
-    await page.wait(`location.pathname==='/quiz/results/${result.id}' && !!document.querySelector('.quiz-result-score')`);
+    await page.wait(`location.pathname==='/quiz/results/${result.id}' && !!document.querySelector('[data-part=quiz-result-score]')`);
     assert.equal(await scoreText(), score);
     assert.equal(await rateText(), rate);
     assert.deepEqual(await visibleReview(), expectedQuestions.map(question => question.prompt));
     assert.deepEqual(await answerStates(), expectedStates);
-    const explanations = await observe(`[...document.querySelectorAll('.answer-explanation')].map(item=>item.textContent)`);
+    const explanations = await observe(`[...document.querySelectorAll('[data-part=answer-explanation]')].map(item=>item.textContent)`);
     assert.deepEqual(explanations, expectedQuestions.map(question => `Giải thích: ${question.explanation}`));
     await page.click(progressLink);
     await page.wait(`location.pathname==='/progress' && !!document.querySelector('${row}')`);
@@ -863,13 +868,13 @@ try {
 
   await page.go('/learn/k2', { lesson: { network: true } });
   await alert();
-  assert.equal(await observe(`!!document.querySelector('.detail-panel')`), false);
-  assert.equal(await observe(`document.querySelector('.back-link').getAttribute('href')`), '/library');
+  assert.equal(await observe(`!!document.querySelector('[data-part=detail-panel]')`), false);
+  assert.equal(await observe(`document.querySelector('[data-part=back-link]').getAttribute('href')`), '/library');
   const k2LessonCalls = await calls();
   await observe('window.__learningTest.rules={}');
   await retryResource('lesson', 'k2');
-  await page.wait(`!!document.querySelector('.practice-callout button')`);
-  assert.equal(await observe(`document.querySelector('.page-heading h1').textContent`), k2Lesson.title);
+  await page.wait(`!!document.querySelector('[data-part=practice-callout] a')`);
+  assert.equal(await observe(`document.querySelector('[data-part=page-heading] h1').textContent`), k2Lesson.title);
   assert.deepEqual(await calls(), { lesson: k2LessonCalls.lesson + 1 });
   passed('direct /learn/k2 shows API errors and retries into the real lesson');
 
@@ -877,7 +882,7 @@ try {
   await page.wait(`!!document.querySelector('section[aria-label="câu hỏi k2"] [role=status]')`);
   await alert();
   assert.match(await observe(`document.querySelector('[role=alert]').textContent`), /HTTP 503/);
-  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options]')`), false);
   await page.wait(`!document.querySelector('[role=status]')`);
   const k2FailedQuizCalls = await calls();
   await observe('window.__learningTest.rules={}');
@@ -885,7 +890,7 @@ try {
   await readyQuiz();
   assert.deepEqual(await calls(), { ...k2FailedQuizCalls, questions: k2FailedQuizCalls.questions + 1 });
   assert.equal(await questionPrompt(), k2Questions[0].prompt);
-  assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 4);
+  assert.equal(await observe(`document.querySelectorAll('[data-part=quiz-desktop-nav] [data-part=qmap] button').length`), 4);
   passed('direct /quiz?lessonId=k2 waits for the real API and retries only the failed questions request');
 
   await page.go('/library');
@@ -894,8 +899,8 @@ try {
   await togglePractice(true);
   await readyCatalog();
   assert.equal(await observe(`new URLSearchParams(location.search).get('level')`), 'N5');
-  assert.deepEqual(await libraryTitles(), n5PracticeTitles);
-  assert.equal(await observe(`document.querySelectorAll('.library-grid .lesson-practice-label').length`), n5PracticeTitles.length);
+  await expectLibraryTitles(n5PracticeTitles);
+  assert.equal(await observe(`document.querySelectorAll('[data-part=library-grid] [data-part=lesson-practice-label]').length`), n5PracticeTitles.length);
   assert.deepEqual(await observe(`[...new Set(window.__learningTest.listCalls)]`), ['/api/lessons?level=N5']);
   assert.deepEqual(await observe(`[...new Set(window.__learningTest.listeningListCalls)]`), ['/api/listening/lessons?level=N5']);
   await selectLibraryFilter('skill', 'Từ vựng');
@@ -904,20 +909,20 @@ try {
   await observe(`document.querySelector('#library-search').focus()`);
   await page.send('Input.insertText', { text: 'みず' });
   await page.wait(`new URLSearchParams(location.search).get('q')==='みず'`);
-  assert.deepEqual(await libraryTitles(), ['水（みず）']);
+  await expectLibraryTitles(['水（みず）']);
   const practiceUrl = await observe('location.search');
   await observe(`document.documentElement.dataset.learningLeaving='yes'`);
   await page.send('Page.reload', { ignoreCache: true });
-  await page.wait(`document.documentElement&&!document.documentElement.dataset.learningLeaving&&!!document.querySelector('.library-page')`);
+  await page.wait(`document.documentElement&&!document.documentElement.dataset.learningLeaving&&!!document.querySelector('[data-part=library-page]')`);
   await readyCatalog();
   assert.equal(await observe('location.search'), practiceUrl);
-  assert.deepEqual(await libraryTitles(), ['水（みず）']);
+  await expectLibraryTitles(['水（みず）']);
   assert.equal(await observe(`document.querySelector('#library-search').value`), 'みず');
   assert.equal(await observe(`document.querySelector('${practiceFilter}').checked`), true);
   await togglePractice(false);
   assert.equal(await observe(`new URLSearchParams(location.search).has('practice')`), false);
   await togglePractice(true);
-  await page.click('.library-reset');
+  await page.click('[data-part=library-reset]');
   await page.wait(`location.search===''&&document.querySelector('#library-level').value==='N4'`);
   assert.equal(await observe('location.search'), '');
   assert.equal(await observe(`document.querySelector('#library-level').value`), 'N4');
@@ -927,16 +932,16 @@ try {
   const zeroCountUrl = '/library?' + new URLSearchParams({ level: 'N5', skill: 'Ngữ pháp', topic: 'Chủ đề từ API' });
   await page.go(zeroCountUrl, { list: { patchId: 'g1', patch: { title: 'Ngữ pháp từ API', topic: 'Chủ đề từ API', questionCount: 0 } } });
   await readyCatalog();
-  assert.deepEqual(await libraryTitles(), ['Ngữ pháp từ API']);
-  assert.equal(await observe(`!!document.querySelector('.lesson-practice-label')`), false);
+  await expectLibraryTitles(['Ngữ pháp từ API']);
+  assert.equal(await observe(`!!document.querySelector('[data-part=lesson-practice-label]')`), false);
   await openLesson('Ngữ pháp từ API');
-  await page.wait(`!!document.querySelector('.practice-callout')`);
-  assert.equal(await observe(`!!document.querySelector('.practice-callout button')`), false);
-  await page.click('.back-link');
+  await page.wait(`!!document.querySelector('[data-part=practice-callout]')`);
+  assert.equal(await observe(`!!document.querySelector('[data-part=practice-callout] a')`), false);
+  await page.click('[data-part=back-link]');
   await readyCatalog();
   await togglePractice(true);
-  assert.deepEqual(await libraryTitles(), []);
-  assert.match(await observe(`document.querySelector('.library-empty h2').textContent`), /Không tìm thấy bài học phù hợp/);
+  await expectLibraryTitles([]);
+  assert.match(await observe(`document.querySelector('[data-part=library-empty] h2').textContent`), /Không tìm thấy bài học phù hợp/);
   passed('API metadata replaces local cards and a server zero count hides practice and shows an empty filtered result');
 
   const extraLesson = { id: 'catalog-extra', title: 'Bài mới từ danh sách', level: 'N5', skill: 'Ngữ pháp',
@@ -949,12 +954,12 @@ try {
     },
   });
   await readyCatalog();
-  assert.deepEqual(await libraryTitles(), [extraLesson.title]);
+  await expectLibraryTitles([extraLesson.title]);
   await openLesson(extraLesson.title);
-  await page.wait(`!!document.querySelector('.practice-callout button')`);
-  await page.click('.practice-callout button');
+  await page.wait(`!!document.querySelector('[data-part=practice-callout] a')`);
+  await page.click('[data-part=practice-callout] a');
   await readyQuiz();
-  assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 1);
+  assert.equal(await observe(`document.querySelectorAll('[data-part=quiz-desktop-nav] [data-part=qmap] button').length`), 1);
   assert.deepEqual(await observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`),
     ['/api/lessons/catalog-extra', '/api/lessons/catalog-extra/questions']);
   passed('an API-only catalog row opens a lesson and quiz through the existing routes');
@@ -965,7 +970,7 @@ try {
   await page.wait(`!!document.querySelector('${learningCatalogStatus} [role=status]')`);
   await page.wait(`!!document.querySelector('${learningCatalogStatus} [role=alert]') && !document.querySelector('${listeningCatalogStatus}')`);
   assert.match(await observe(`document.querySelector('${learningCatalogStatus} [role=alert]').textContent`), /HTTP 503/);
-  assert.deepEqual(await libraryTitles(), ['Ở quán cà phê']);
+  await expectLibraryTitles(['Ở quán cà phê']);
   const selectedFilters = await observe('location.search');
   const failedListCalls = await observe('window.__learningTest.listCalls.length');
   const successfulListeningListCalls = await observe('window.__learningTest.listeningListCalls.length');
@@ -976,7 +981,7 @@ try {
   assert.equal(await observe('window.__learningTest.listCalls.length'), failedListCalls + 1);
   assert.equal(await observe('window.__learningTest.listeningListCalls.length'), successfulListeningListCalls);
   assert.equal(await observe('location.search'), selectedFilters);
-  assert.deepEqual(await libraryTitles(), n5PracticeTitles);
+  await expectLibraryTitles(n5PracticeTitles);
   assert.ok(await observe('document.documentElement.scrollWidth<=innerWidth'));
   assert.equal(await observe(`document.querySelector('${practiceFilter}').checked`), true);
   await page.screenshot('library-filter-320');
@@ -986,7 +991,7 @@ try {
   const mixedQuestions = await mixedFixture('questions');
   const mixedUnavailable = await mixedFixture('unavailable');
   const mixedPath = '/quiz?practice=n5-mixed';
-  const mixedAction = `.page-heading a[href="${mixedPath}"]`;
+  const mixedAction = `[data-part=page-heading] a[href="${mixedPath}"]`;
   const mixedTitle = 'Luyện tổng hợp N5';
   await page.go('/quiz');
   assert.equal(await observe(`document.querySelector('${mixedAction}').textContent`), mixedTitle);
@@ -999,9 +1004,9 @@ try {
   await page.click(mixedAction);
   await page.wait(`!!document.querySelector('section[aria-label="bộ luyện tổng hợp N5"] [role=status]')`);
   assert.equal(await observe('location.pathname+location.search'), mixedPath);
-  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options]')`), false);
   await alert();
-  assert.equal(await observe(`document.querySelector('[role=alert] p').textContent`), mixedUnavailable.error.message);
+  assert.equal(await observe(`document.querySelector('[role=alert] :is(p, [data-slot=empty-description])').textContent`), mixedUnavailable.error.message);
   assert.equal(await historyCount(), beforeMixed);
   const failedMixedCalls = await calls();
   await observe('window.__learningTest.rules={}');
@@ -1009,12 +1014,12 @@ try {
   await readyQuiz();
   assert.deepEqual(await calls(), { mixed: failedMixedCalls.mixed + 1 });
   assert.deepEqual(await observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`), ['/api/practice/n5-mixed']);
-  assert.equal(await observe(`document.querySelector('.quiz-top h1').textContent`), mixedTitle);
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-top] h1').textContent`), mixedTitle);
   passed('mixed practice starts from Kiểm tra, shows loading and the 503 reason, then retries against the real API');
 
   const mixedChoices = mixedQuestions.map(({ id, answer }) => id === 'v1-request' ? (answer === 0 ? 1 : 0) : id === 'g1-write' ? null : answer);
   const mixedAnswerStates = mixedQuestions.map(({ id }) => id === 'v1-request' ? 'incorrect' : id === 'g1-write' ? 'skipped' : 'correct');
-  const skillsSection = 'section[aria-labelledby="quiz-skill-results-title"]';
+  const skillsSection = '[aria-labelledby="quiz-skill-results-title"]';
   const readBreakdown = section => observe(`[...document.querySelectorAll(${JSON.stringify(`${section} dl > div`)})]
     .map(row => ['dt', 'strong', 'span'].map(tag => row.querySelector(tag).textContent))`);
   const expectedSkills = [
@@ -1023,26 +1028,26 @@ try {
     ['Ngữ pháp', '1/2 câu đúng', '0 sai · 1 bỏ qua'],
   ];
   const skillRetryPath = (resultId, skill) => `/quiz?retry=${encodeURIComponent(resultId)}&mode=missed&skill=${skill}`;
-  const skillRetryLink = (resultId, skill) => `.skill-retry-link[href="${skillRetryPath(resultId, skill)}"]`;
-  const skillRetryActions = () => observe(`[...document.querySelectorAll(${JSON.stringify(`${skillsSection} .skill-retry-link`)})]
+  const skillRetryLink = (resultId, skill) => `[data-part=skill-retry-link][href="${skillRetryPath(resultId, skill)}"]`;
+  const skillRetryActions = () => observe(`[...document.querySelectorAll(${JSON.stringify(`${skillsSection} [data-part=skill-retry-link]`)})]
     .map(link => [link.closest('dd').previousElementSibling.textContent, link.textContent, link.getAttribute('aria-label'), link.getAttribute('href')])`);
   const checkAttemptTitle = async (skill) => {
-    assert.equal(await observe(`document.querySelector('.quiz-top h1').textContent`), `Luyện lại · ${skill}`);
+    assert.equal(await observe(`document.querySelector('[data-part=quiz-top] h1').textContent`), `Luyện lại · ${skill}`);
   };
   const vocabularyQuestion = mixedQuestions.find(question => question.id === 'v1-request');
   const grammarQuestion = mixedQuestions.find(question => question.id === 'g1-write');
-  const lessonLinks = () => observe(`Object.fromEntries([...document.querySelectorAll('.answer-lesson-link')]
-    .map(link => [link.closest('article').dataset.questionId, link.getAttribute('href')]))`);
+  const lessonLinks = () => observe(`Object.fromEntries([...document.querySelectorAll('[data-part=answer-lesson-link]')]
+    .map(link => [link.closest('[data-part=answer-review]').dataset.questionId, link.getAttribute('href')]))`);
   const expectedLinks = { 'v1-request': '/learn/v1', 'g1-write': '/learn/g1' };
-  const filterButtons = '.review-filters button';
-  const lessonLink = id => `.answer-review[data-question-id="${id}"] .answer-lesson-link`;
+  const filterButtons = '[data-part=review-filters] button';
+  const lessonLink = id => `[data-part=answer-review][data-question-id="${id}"] [data-part=answer-lesson-link]`;
   await submitQuestions(mixedQuestions, mixedChoices);
   assert.equal(await scoreText(), '4/6 câu đúng');
   assert.equal(await rateText(), '67%');
   assert.deepEqual(await answerStates(), mixedAnswerStates);
   assert.equal(await observe(`document.querySelector('#quiz-skill-results-title').textContent`), 'Kết quả theo kỹ năng');
   assert.deepEqual(await readBreakdown(skillsSection), expectedSkills);
-  assert.deepEqual(await observe(`[...document.querySelectorAll('.quiz-result-counts dd')].map(item=>item.textContent)`), ['1', '1']);
+  assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=quiz-result-counts] dd')].map(item=>item.textContent)`), ['1', '1']);
   assert.deepEqual(await lessonLinks(), expectedLinks);
   const mixedResult = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
   assert.equal(mixedResult.type, 'mixed');
@@ -1063,8 +1068,8 @@ try {
   assert.deepEqual(await lessonLinks(), { 'v1-request': '/learn/v1' });
   assert.deepEqual(await readBreakdown(skillsSection), expectedSkills);
   await page.click(lessonLink('v1-request'));
-  await page.wait(`location.pathname==='/learn/v1' && !!document.querySelector('.detail-panel')`);
-  assert.equal(await observe(`document.querySelector('.page-heading h1').textContent`), '水（みず）');
+  await page.wait(`location.pathname==='/learn/v1' && !!document.querySelector('[data-part=detail-panel]')`);
+  assert.equal(await observe(`document.querySelector('[data-part=page-heading] h1').textContent`), '水（みず）');
   assert.ok(await observe(`window.__learningTest.calls.some(call => call.path === '/api/lessons/v1')`));
   passed('the incorrect v1-request under Câu sai opens the real v1 lesson');
 
@@ -1088,7 +1093,7 @@ try {
       && bounds.top - ${inset} >= Math.max(0, bar.bottom) && bounds.bottom + ${inset} <= nav.top
       && active.scrollWidth <= active.clientWidth;
   })()`);
-  await observe(`document.querySelector('.result-actions a:last-child').focus()`);
+  await observe(`document.querySelector('[data-part=result-actions] a:last-child').focus()`);
   for (const skill of ['vocabulary', 'grammar']) {
     await pressKey('Tab', 9);
     await page.wait(`document.activeElement.matches(${JSON.stringify(skillRetryLink(mixedResult.id, skill))})`);
@@ -1119,50 +1124,50 @@ try {
       && document.documentElement.scrollWidth <= document.documentElement.clientWidth;
   })()`));
   await pressKey('Enter', 13);
-  await page.wait(`location.pathname==='/learn/g1' && !!document.querySelector('.detail-panel')`);
-  assert.equal(await observe(`document.querySelector('.page-heading h1').textContent`), '〜てください');
+  await page.wait(`location.pathname==='/learn/g1' && !!document.querySelector('[data-part=detail-panel]')`);
+  assert.equal(await observe(`document.querySelector('[data-part=page-heading] h1').textContent`), '〜てください');
   assert.ok(await observe(`window.__learningTest.calls.some(call => call.path === '/api/lessons/g1')`));
   passed('at 320px the skill breakdown fits, and Tab and Enter filter Bỏ qua and open the real g1 lesson');
 
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   const mixedOffline = { ...learningOffline, mixed: { network: true } };
-  const historyRowFor = id => `.quiz-history-row[data-result-id="${id}"]`;
-  const historyDetailsLink = id => `${historyRowFor(id)} > .quiz-history-actions > a`;
+  const historyRowFor = id => `[data-part=quiz-history-row][data-result-id="${id}"]`;
+  const historyDetailsLink = id => `${historyRowFor(id)} > [data-part=quiz-history-actions] > a`;
   const savedResultIds = () => observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.map(result => result.id)`);
   const displayedResultIds = selector => observe(`[...document.querySelectorAll(${JSON.stringify(selector)})].map(row => row.dataset.resultId)`);
-  const topLevelResults = '.quiz-history-list > .quiz-history-row[data-result-id]';
-  const childResults = id => `${historyRowFor(id)} > .quiz-history-retries > .quiz-history-row[data-result-id]`;
+  const topLevelResults = '[data-part=quiz-history-list] > [data-part=quiz-history-row][data-result-id]';
+  const childResults = id => `${historyRowFor(id)} > [data-part=quiz-history-retries] > [data-part=quiz-history-row][data-result-id]`;
   const checkSavedReview = async (result, title) => {
-    await page.wait(`location.pathname===${JSON.stringify(`/quiz/results/${result.id}`)} && !!document.querySelector('.quiz-result-score')`);
+    await page.wait(`location.pathname===${JSON.stringify(`/quiz/results/${result.id}`)} && !!document.querySelector('[data-part=quiz-result-score]')`);
     assert.equal(await scoreText(), `${result.correctCount}/${result.totalCount} câu đúng`);
-    assert.equal(await observe(`document.querySelector('.quiz-result-page .page-heading p').textContent`), title);
-    assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-review')].map(item=>item.dataset.questionId)`), result.questionIds);
+    assert.equal(await observe(`document.querySelector('[data-part=quiz-result-page] [data-part=page-heading] p').textContent`), title);
+    assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=answer-review]')].map(item=>item.dataset.questionId)`), result.questionIds);
     assert.deepEqual(await visibleReview(), result.questions.map(question => question.prompt));
-    assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-explanation')].map(item=>item.textContent)`),
+    assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=answer-explanation]')].map(item=>item.textContent)`),
       result.questions.map(question => `Giải thích: ${question.explanation}`));
     assert.deepEqual(await calls(), {});
   };
   await page.go(mixedPath, mixedOffline);
   await alert();
-  assert.match(await observe(`document.querySelector('[role=alert] p').textContent`), /Không thể kết nối/);
+  assert.match(await observe(`document.querySelector('[role=alert] :is(p, [data-slot=empty-description])').textContent`), /Không thể kết nối/);
   await page.go('/progress', mixedOffline);
   const mixedRow = historyRowFor(mixedResult.id);
   await observe(`document.documentElement.dataset.learningLeaving='yes'`);
   await page.send('Page.reload', { ignoreCache: true });
   await page.wait(`document.documentElement && !document.documentElement.dataset.learningLeaving && !!document.querySelector('${mixedRow}')`);
   assert.equal(await observe(`document.querySelector('${mixedRow} h3').textContent`), mixedTitle);
-  assert.equal(await observe(`document.querySelector('${mixedRow} .score-tag').textContent`), '67%');
+  assert.equal(await observe(`document.querySelector('${mixedRow} [data-part=score-tag]').textContent`), '67%');
   await page.click(historyDetailsLink(mixedResult.id));
-  await page.wait(`!!document.querySelector('.quiz-result-score')`);
+  await page.wait(`!!document.querySelector('[data-part=quiz-result-score]')`);
   assert.equal(await scoreText(), '4/6 câu đúng');
   assert.equal(await rateText(), '67%');
   assert.deepEqual(await readBreakdown(skillsSection), expectedSkills);
   assert.deepEqual(await lessonLinks(), expectedLinks);
   assert.deepEqual(await visibleReview(), mixedQuestions.map(question => question.prompt));
   assert.deepEqual(await answerStates(), mixedAnswerStates);
-  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-choices div:nth-child(2) dd')].map(item=>item.textContent)`),
+  assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=answer-choices] div:nth-child(2) dd')].map(item=>item.textContent)`),
     mixedQuestions.map(question => `${'ABCD'[question.answer]}. ${question.options[question.answer]}`));
-  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-explanation')].map(item=>item.textContent)`),
+  assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=answer-explanation]')].map(item=>item.textContent)`),
     mixedQuestions.map(question => `Giải thích: ${question.explanation}`));
   await page.click(skillRetryLink(mixedResult.id, 'vocabulary'));
   await readyQuiz();
@@ -1175,7 +1180,7 @@ try {
   await submitQuestions([vocabularyQuestion], [vocabularyQuestion.answer]);
   assert.equal(await scoreText(), '1/1 câu đúng');
   assert.equal(await rateText(), '100%');
-  assert.equal(await observe(`document.querySelector('.quiz-result-page .page-heading p').textContent`), 'Luyện lại · Từ vựng');
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-result-page] [data-part=page-heading] p').textContent`), 'Luyện lại · Từ vựng');
   const [mixedAfterRetry, vocabularyResult] = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.slice(-2)`);
   assert.deepEqual(mixedAfterRetry, mixedResult);
   assert.notEqual(vocabularyResult.id, mixedResult.id);
@@ -1216,7 +1221,7 @@ try {
   assert.deepEqual(await displayedResultIds(topLevelResults), latestFirst.filter(id => !retryIds.includes(id)));
   assert.deepEqual(await displayedResultIds(childResults(mixedResult.id)), retryIds);
   assert.deepEqual(await displayedResultIds(childResults(perfectMixed.id)), []);
-  assert.deepEqual((await displayedResultIds('.quiz-history-row[data-result-id]')).sort(), [...latestFirst].sort());
+  assert.deepEqual((await displayedResultIds('[data-part=quiz-history-row][data-result-id]')).sort(), [...latestFirst].sort());
   const groupedReviewCases = [
     [mixedResult, mixedTitle, '4/6 câu đúng', '67%'],
     [grammarSkillResult, 'Luyện lại · Ngữ pháp', '1/1 câu đúng', '100%'],
@@ -1224,9 +1229,9 @@ try {
   ];
   for (const [result, title, score, rate] of [...groupedReviewCases, [perfectMixed, mixedTitle, '6/6 câu đúng', '100%']]) {
     const row = historyRowFor(result.id);
-    assert.equal(await observe(`document.querySelector('${row} > .quiz-history-copy :is(h3,h4)').textContent`), title);
-    assert.equal(await observe(`document.querySelector('${row} > .quiz-history-copy p').textContent`), `${score} · N5`);
-    assert.equal(await observe(`document.querySelector('${row} > .quiz-history-actions .score-tag').textContent`), rate);
+    assert.equal(await observe(`document.querySelector('${row} > [data-part=quiz-history-copy] :is(h3,h4)').textContent`), title);
+    assert.equal(await observe(`document.querySelector('${row} > [data-part=quiz-history-copy] p').textContent`), `${score} · N5`);
+    assert.equal(await observe(`document.querySelector('${row} > [data-part=quiz-history-actions] [data-part=score-tag]').textContent`), rate);
     assert.equal(await observe(`document.querySelector('${historyDetailsLink(result.id)}').getAttribute('href')`), `/quiz/results/${result.id}`);
   }
   passed('reloaded Progress groups both 1/1 skill retries under the 4/6 mixed result, newest first, with the separate 6/6 and every other result shown once');
@@ -1240,7 +1245,7 @@ try {
   passed('all three grouped links reopen the saved scores, questions, and explanations with the Learning API offline');
 
   await page.go('/quiz', mixedOffline);
-  assert.equal(await observe(`document.querySelectorAll('.quiz-history-retries').length`), 0);
+  assert.equal(await observe(`document.querySelectorAll('[data-part=quiz-history-retries]').length`), 0);
   assert.deepEqual(await displayedResultIds(topLevelResults), latestFirst);
   passed('Kiểm tra keeps the flat quiz history in reverse save order');
 
@@ -1266,19 +1271,19 @@ try {
   await checkBlankQuestion(vocabularyQuestion, 0, 1);
   await page.go('/progress', mixedOffline);
   await page.click(historyDetailsLink(mixedResult.id));
-  await page.wait(`!!document.querySelector('.quiz-result-score')`);
+  await page.wait(`!!document.querySelector('[data-part=quiz-result-score]')`);
   assert.equal(await scoreText(), '4/6 câu đúng');
   assert.deepEqual(await visibleReview(), mixedQuestions.map(question => question.prompt));
-  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-explanation')].map(item=>item.textContent)`),
+  assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=answer-explanation]')].map(item=>item.textContent)`),
     mixedQuestions.map(question => `Giải thích: ${question.explanation}`));
   await clickResultButton('Làm lại');
   await readyQuiz();
   assert.equal(await observe('location.search'), `?retry=${mixedResult.id}`);
-  assert.equal(await observe(`document.querySelector('.quiz-top h1').textContent`), mixedTitle);
-  assert.equal(await observe(`document.querySelectorAll('.quiz-desktop-nav .qmap button').length`), 6);
-  assert.ok(await observe(`!document.querySelector('.quiz-answer-options input').name.includes('${mixedResult.id}')`));
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-top] h1').textContent`), mixedTitle);
+  assert.equal(await observe(`document.querySelectorAll('[data-part=quiz-desktop-nav] [data-part=qmap] button').length`), 6);
+  assert.ok(await observe(`!document.querySelector('[data-part=quiz-answer-options] input').name.includes('${mixedResult.id}')`));
   for (const [index, question] of mixedQuestions.entries()) {
-    await page.click(`.quiz-desktop-nav .qmap button:nth-child(${index + 1})`);
+    await page.click(`[data-part=quiz-desktop-nav] [data-part=qmap] button:nth-child(${index + 1})`);
     await checkBlankQuestion(question, index, mixedQuestions.length);
   }
   assert.deepEqual(await calls(), {});
@@ -1315,10 +1320,10 @@ try {
   passed('skill retries with a missing parent or a lesson parent remain standalone and open their saved reviews offline');
   for (const id of ['mixed-without-snapshot', 'mixed-incomplete-snapshot']) {
     await page.go('/progress', mixedOffline);
-    const historyLink = `.quiz-history-row[data-result-id="${id}"] a`;
+    const historyLink = `[data-part=quiz-history-row][data-result-id="${id}"] a`;
     assert.equal(await observe(`document.querySelector('${historyLink}').textContent`), 'Xem tóm tắt');
     await page.click(historyLink);
-    await page.wait(`!!document.querySelector('.result-summary-only')`);
+    await page.wait(`!!document.querySelector('[data-part=result-summary-only]')`);
     assert.equal(await scoreText(), '4/6 câu đúng');
     assert.equal(await rateText(), '67%');
     assert.deepEqual(await readBreakdown(skillsSection), []);
@@ -1328,7 +1333,7 @@ try {
   assert.deepEqual(await readBreakdown(skillsSection), expectedSkills);
   assert.deepEqual(await lessonLinks(), {});
   assert.deepEqual(await visibleReview(), mixedQuestions.map(question => question.prompt));
-  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-explanation')].map(item=>item.textContent)`),
+  assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=answer-explanation]')].map(item=>item.textContent)`),
     mixedQuestions.map(question => `Giải thích: ${question.explanation}`));
   passed('missing or invalid snapshots keep the saved summary and unknown sources keep explanations without lesson links');
 
@@ -1348,7 +1353,7 @@ try {
   await checkAttemptTitle('Kanji');
   await submitQuestions(kanjiQuestions, kanjiQuestions.map(question => question.answer));
   assert.equal(await scoreText(), '2/2 câu đúng');
-  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-review')].map(item=>item.dataset.questionId)`),
+  assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=answer-review]')].map(item=>item.dataset.questionId)`),
     kanjiQuestions.map(question => question.id));
   assert.deepEqual(await calls(), callsBeforeKanjiRetry);
   passed('a wrong and skipped Kanji produce one two-question retry in original order, blank and independently graded 2/2');
@@ -1367,8 +1372,8 @@ try {
   ]) {
     await page.go(path, mixedOffline);
     await alert();
-    assert.match(await observe(`document.querySelector('[role=alert] p').textContent`), message);
-    assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+    assert.match(await observe(`document.querySelector('[role=alert] :is(p, [data-slot=empty-description])').textContent`), message);
+    assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options]')`), false);
     assert.equal(await observe(`document.querySelector('[role=alert] a').getAttribute('href')`), backPath);
     await page.click('[role=alert] a');
     await page.wait(`location.pathname===${JSON.stringify(backPath)}`);
@@ -1379,15 +1384,15 @@ try {
 
   await page.go('/quiz', mixedOffline);
   await observe(`(() => {
-    const [level, skill] = document.querySelectorAll('.quiz-setup select');
+    const [level, skill] = document.querySelectorAll('[data-part=quiz-setup] select');
     level.value = 'N5';
     level.dispatchEvent(new Event('change', { bubbles: true }));
     skill.value = 'Kanji';
     skill.dispatchEvent(new Event('change', { bubbles: true }));
   })()`);
-  await page.click('.quiz-setup [data-variant=default]');
+  await page.click('[data-part=quiz-setup] [data-variant=default]');
   await readyQuiz();
-  assert.equal(await observe(`document.querySelector('.quiz-top h1').textContent`), 'Bài kiểm tra tự chọn');
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-top] h1').textContent`), 'Bài kiểm tra tự chọn');
   const customQuestions = JSON.parse(await readFile(new URL('../../../shared/api-contracts/learning-k1/questions.json', import.meta.url), 'utf8'));
   await submitQuestions(customQuestions, [0, null, null, null]);
   assert.equal(await scoreText(), '1/4 câu đúng');
@@ -1399,7 +1404,7 @@ try {
 
   const readingQuestions = await readingFixture('questions');
   const readingQuizPath = '/quiz?lessonId=r1';
-  const readingPassage = '.reading-passage [lang=ja]';
+  const readingPassage = '[data-part=reading-passage] [lang=ja]';
   const readingApiPaths = () => observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`);
   const checkReadingPassage = async (width = 1440) => {
     assert.deepEqual(await observe(`[...document.querySelectorAll('${readingPassage}')].map(item=>item.textContent)`), [readingLesson.passage]);
@@ -1425,8 +1430,8 @@ try {
   await togglePractice(true);
   const readingTitles = seededLessons.filter(lesson => lesson.skill === readingLesson.skill).map(lesson => lesson.title);
   const readingLibraryUrl = await observe('location.pathname+location.search');
-  assert.deepEqual(await libraryTitles(), readingTitles);
-  assert.equal(await observe(`document.querySelector('.lesson-practice-label').textContent`), 'Có bài luyện');
+  await expectLibraryTitles(readingTitles);
+  assert.equal(await observe(`document.querySelector('[data-part=lesson-practice-label]').textContent`), 'Có bài luyện');
   assert.deepEqual(await observe(`fetch('/api/lessons?level=N5').then(response=>response.json()).then(rows=>rows
     .filter(row=>row.id==='r1').map(({id,skill,questionCount})=>({id,skill,questionCount})))`),
     [{ id: 'r1', skill: 'Đọc hiểu', questionCount: 3 }]);
@@ -1434,13 +1439,13 @@ try {
   await page.wait(`location.pathname==='/learn/r1' && !!document.querySelector('${readingPassage}')`);
   await checkReadingPassage();
   await page.screenshot('r1-lesson-desktop');
-  await page.click('.back-link');
+  await page.click('[data-part=back-link]');
   await readyCatalog();
   assert.equal(await observe('location.pathname+location.search'), readingLibraryUrl);
-  assert.deepEqual(await libraryTitles(), readingTitles);
+  await expectLibraryTitles(readingTitles);
   await openLesson(readingLesson.title);
-  await page.wait(`!!document.querySelector('.practice-callout button')`);
-  await page.click('.practice-callout button');
+  await page.wait(`!!document.querySelector('[data-part=practice-callout] a')`);
+  await page.click('[data-part=practice-callout] a');
   await readyQuiz();
   assert.equal(await observe('location.pathname+location.search'), readingQuizPath);
   assert.deepEqual(await readingApiPaths(), ['/api/lessons/r1', '/api/lessons/r1/questions']);
@@ -1471,7 +1476,7 @@ try {
   await page.go(readingQuizPath);
   await readyQuiz();
   assert.deepEqual(await readingApiPaths(), ['/api/lessons/r1', '/api/lessons/r1/questions']);
-  assert.equal(await observe(`document.querySelector('.quiz-top h1').textContent`), readingLesson.title);
+  assert.equal(await observe(`document.querySelector('[data-part=quiz-top] h1').textContent`), readingLesson.title);
   await checkBlankQuestion(readingQuestions[0], 0, 3);
   await checkReadingPassage(320);
   await page.screenshot('r1-quiz-320');
@@ -1479,8 +1484,8 @@ try {
 
   await page.go(readingQuizPath, learningOffline);
   await alert();
-  assert.match(await observe(`document.querySelector('[role=alert] p').textContent`), /Không thể kết nối/);
-  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  assert.match(await observe(`document.querySelector('[role=alert] :is(p, [data-slot=empty-description])').textContent`), /Không thể kết nối/);
+  assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options]')`), false);
   await page.go('/progress', learningOffline);
   await page.click(historyDetailsLink(readingOriginal.id));
   await checkSavedReview(readingOriginal, `Luyện bài: ${readingLesson.title}`);
@@ -1515,7 +1520,7 @@ try {
     const row = historyRowFor(result.id);
     assert.equal(await observe(`document.querySelectorAll('${row}').length`), 1);
     assert.equal(await observe(`document.querySelector('${row} h3').textContent`), title);
-    assert.equal(await observe(`document.querySelector('${row} .score-tag').textContent`), rate);
+    assert.equal(await observe(`document.querySelector('${row} [data-part=score-tag]').textContent`), rate);
     await page.click(historyDetailsLink(result.id));
     await checkSavedReview(result, title);
     assert.equal(await rateText(), rate);
@@ -1527,7 +1532,7 @@ try {
     await checkReadingPassage(320);
     for (const [index, question] of result.questions.entries()) {
       await checkBlankQuestion(question, index, result.questions.length);
-      if (index < result.questions.length - 1) await page.click('.quiz-step-controls [data-variant=default]');
+      if (index < result.questions.length - 1) await page.click('[data-part=quiz-step-controls] [data-variant=default]');
     }
     assert.deepEqual(await calls(), {});
     await page.go('/progress', learningOffline);
@@ -1569,8 +1574,8 @@ try {
     prefs.quizResults.push(${JSON.stringify(legacyListeningResult)});
     localStorage.setItem(key, JSON.stringify(prefs));
   })()`);
-  const audio = `document.querySelector('.listening-player audio')`;
-  const listeningControl = name => `[...document.querySelectorAll('.listening-player button')]
+  const audio = `document.querySelector('[data-part=listening-player] audio')`;
+  const listeningControl = name => `[...document.querySelectorAll('[data-part=listening-player] button')]
     .find(button => (button.getAttribute('aria-label') ?? button.textContent.trim()) === ${JSON.stringify(name)})`;
   const readyListeningAudio = async () => {
     await page.wait(`${audio}?.readyState >= 1 && Number.isFinite(${audio}.duration) && ${audio}.duration > 2`);
@@ -1585,12 +1590,12 @@ try {
     await pressKey('Enter', 13);
   };
   const checkTranscript = async () => {
-    assert.deepEqual(await observe(`[...document.querySelectorAll('.listening-transcript > div')].map(line => ({
+    assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=listening-transcript] > div')].map(line => ({
       speaker: line.querySelector('dt[lang=ja]').textContent, text: line.querySelector('dd[lang=ja]').textContent,
     }))`), transcript);
   };
   const checkNoTranscript = async () => {
-    assert.equal(await observe(`!!document.querySelector('.listening-transcript')`), false);
+    assert.equal(await observe(`!!document.querySelector('[data-part=listening-transcript]')`), false);
   };
 
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
@@ -1600,8 +1605,8 @@ try {
   await selectLibraryFilter('skill', listeningLesson.skill);
   await togglePractice(true);
   await readyCatalog();
-  assert.deepEqual(await libraryTitles(), [listeningLesson.title]);
-  assert.equal(await observe(`document.querySelector('.lesson-practice-label').textContent`), 'Có bài luyện');
+  await expectLibraryTitles([listeningLesson.title]);
+  assert.equal(await observe(`document.querySelector('[data-part=lesson-practice-label]').textContent`), 'Có bài luyện');
   assert.deepEqual(await observe(`fetch('${listeningListPath}').then(response=>response.json()).then(rows=>rows
     .filter(row=>row.id==='l1').map(({id,skill,questionCount})=>({id,skill,questionCount})))`),
     [{ id: 'l1', skill: 'Nghe hiểu', questionCount: 3 }]);
@@ -1609,7 +1614,7 @@ try {
   await page.wait(`location.pathname==='/learn/l1' && !!(${audio})`);
   assert.deepEqual(await attemptedApiPaths(), [listeningDetailPath]);
   await readyListeningAudio();
-  const disclosure = '.listening-transcript-disclosure';
+  const disclosure = '[data-part=listening-transcript-disclosure]';
   assert.equal(await observe(`document.querySelector('${disclosure}').open`), false);
   await observe(`document.querySelector('${disclosure} > summary').focus()`);
   await pressKey('Enter', 13);
@@ -1623,16 +1628,16 @@ try {
   await pause(250);
   assert.equal(await observe(`${audio}.currentTime`), pausedTime);
   assert.ok(await observe(`(() => {
-    const progress = document.querySelector('.listening-player-progress');
-    const time = document.querySelector('.listening-player-time').textContent;
-    return Math.abs(progress.value - ${audio}.currentTime) < 0.1 && progress.max === ${audio}.duration
+    const progress = document.querySelector('[data-part=listening-player-progress]');
+    const time = document.querySelector('[data-part=listening-player-time]').textContent;
+    return Math.abs(Number(progress.getAttribute('aria-valuenow')) - ${audio}.currentTime) < 0.1 && Number(progress.getAttribute('aria-valuemax')) === ${audio}.duration
       && !time.startsWith('0:00');
   })()`));
   await activateAudio('Nghe lại');
   await page.wait(`!${audio}.paused && ${audio}.currentTime < ${pausedTime - 0.4}`);
   await activateAudio('Tạm dừng');
   await page.screenshot('l1-lesson-desktop');
-  await page.click('.practice-callout button');
+  await page.click('[data-part=practice-callout] a');
   await readyQuiz();
   assert.equal(await observe('location.pathname+location.search'), listeningQuizPath);
   await readyListeningAudio();
@@ -1654,15 +1659,15 @@ try {
   const combinedCatalog = '/library?level=N5&practice=1';
   await page.go(combinedCatalog, { ...listeningOffline, list: { append: staleLearningL1 } });
   const readyLearningWhileListeningFails = () => page.wait(`!!document.querySelector('${listeningCatalogStatus} [role=alert]')
-    && !document.querySelector('${learningCatalogStatus}') && !!document.querySelector('.library-grid .lesson-card')`);
+    && !document.querySelector('${learningCatalogStatus}') && !!document.querySelector('[data-part=library-grid] [data-part=lesson-card]')`);
   await readyLearningWhileListeningFails();
-  assert.match(await observe(`document.querySelector('${listeningCatalogStatus} [role=alert] p').textContent`), /Không thể kết nối/);
-  assert.deepEqual(await libraryTitles(), n5PracticeTitles.filter(title => title !== listeningLesson.title));
+  assert.match(await observe(`document.querySelector('${listeningCatalogStatus} [role=alert] :is(p, [data-slot=empty-description])').textContent`), /Không thể kết nối/);
+  await expectLibraryTitles(n5PracticeTitles.filter(title => title !== listeningLesson.title));
   await openLesson(k2Lesson.title);
-  await page.wait(`location.pathname==='/learn/k2' && !!document.querySelector('.detail-panel')`);
+  await page.wait(`location.pathname==='/learn/k2' && !!document.querySelector('[data-part=detail-panel]')`);
   assert.deepEqual(await attemptedApiPaths(), ['/api/lessons/k2']);
   const callsBeforeReturn = await observe('window.__learningTest.listeningListCalls.length');
-  await page.click('.back-link');
+  await page.click('[data-part=back-link]');
   // The page retries a failed list when it opens; until then it still shows the old error.
   await page.wait(`window.__learningTest.listeningListCalls.length>${callsBeforeReturn}`);
   await readyLearningWhileListeningFails();
@@ -1674,12 +1679,12 @@ try {
   assert.equal(await observe('window.__learningTest.listeningListCalls.length'), failedListeningListCalls + 1);
   assert.equal(await observe('window.__learningTest.listCalls.length'), successfulLearningListCalls);
   assert.equal(await observe('location.pathname+location.search'), combinedCatalog);
-  assert.deepEqual(await libraryTitles(), n5PracticeTitles);
+  await expectLibraryTitles(n5PracticeTitles);
   passed('a Listening catalog outage preserves Learning lessons and one catalog retry restores the Listening-owned l1');
 
   await page.go('/learn/l1', listeningOffline);
   await page.wait(`!!document.querySelector('section[aria-label="bài học l1"] [role=alert]')`);
-  assert.match(await observe(`document.querySelector('section[aria-label="bài học l1"] [role=alert] p').textContent`), /Không thể kết nối/);
+  assert.match(await observe(`document.querySelector('section[aria-label="bài học l1"] [role=alert] :is(p, [data-slot=empty-description])').textContent`), /Không thể kết nối/);
   assert.equal(await observe(`!!(${audio})`), false);
   assert.deepEqual(await attemptedApiPaths(), [listeningDetailPath]);
   const failedListeningDetail = await calls();
@@ -1691,8 +1696,8 @@ try {
   await page.go(listeningQuizPath, { listeningQuestions: { network: true } });
   await page.wait(`!!document.querySelector('section[aria-label="câu hỏi l1"] [role=alert]')
     && !document.querySelector('section[aria-label="bài học l1"] [role=status]')`);
-  assert.match(await observe(`document.querySelector('section[aria-label="câu hỏi l1"] [role=alert] p').textContent`), /Không thể kết nối/);
-  assert.equal(await observe(`!!document.querySelector('.quiz-answer-options')`), false);
+  assert.match(await observe(`document.querySelector('section[aria-label="câu hỏi l1"] [role=alert] :is(p, [data-slot=empty-description])').textContent`), /Không thể kết nối/);
+  assert.equal(await observe(`!!document.querySelector('[data-part=quiz-answer-options]')`), false);
   assert.deepEqual(await attemptedApiPaths(), [listeningDetailPath, listeningQuestionsPath]);
   const failedListeningQuiz = await calls();
   await observe('delete window.__learningTest.rules.listeningQuestions');
@@ -1705,7 +1710,7 @@ try {
   await page.send('Network.setBlockedURLs', { urls: [...blockedFonts, `*${audioPath}*`] });
   try {
     await page.go('/learn/l1');
-    await page.wait(`!!document.querySelector('.listening-player [role=alert]') && !!(${listeningControl('Thử lại')})`);
+    await page.wait(`!!document.querySelector('[data-part=listening-player] [role=alert]') && !!(${listeningControl('Thử lại')})`);
     assert.ok(await observe(`!!${audio}.error`));
   } finally {
     await page.send('Network.setBlockedURLs', { urls: blockedFonts });
@@ -1714,7 +1719,7 @@ try {
   await readyListeningAudio();
   await activateAudio('Phát');
   await page.wait(`!${audio}.paused && ${audio}.currentTime > 0.25`);
-  assert.equal(await observe(`!!document.querySelector('.listening-player [role=alert]')`), false);
+  assert.equal(await observe(`!!document.querySelector('[data-part=listening-player] [role=alert]')`), false);
   passed('direct l1 lesson reports a blocked WAV and Thử lại reloads the restored recording');
 
   await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 780, deviceScaleFactor: 1, mobile: false });
@@ -1724,7 +1729,7 @@ try {
   await readyListeningAudio();
   assert.deepEqual(await attemptedApiPaths(), [listeningDetailPath, listeningQuestionsPath]);
   assert.ok(await observe(`(() => {
-    const bounds = document.querySelector('.listening-player').getBoundingClientRect();
+    const bounds = document.querySelector('[data-part=listening-player]').getBoundingClientRect();
     return innerWidth === 320 && document.documentElement.scrollWidth <= innerWidth
       && bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth;
   })()`));
@@ -1733,14 +1738,14 @@ try {
   await page.wait(`!${audio}.paused && ${audio}.currentTime > 0.6`);
   await pressKey('Tab', 9);
   assert.equal(await observe(`document.activeElement === (${listeningControl('Nghe lại')})`), true);
-  assert.equal(await mobileLinkIsFocused('.listening-player button'), true);
+  assert.equal(await mobileLinkIsFocused('[data-part=listening-player] button'), true);
   await pressKey('Enter', 13);
   await page.wait(`!${audio}.paused && ${audio}.currentTime < 0.4`);
   await activateAudio('Tạm dừng');
   await page.screenshot('l1-quiz-320');
   const keyboardQuizControl = async selector => {
     await observe(`document.querySelector(${JSON.stringify(selector)}).focus()`);
-    if (selector.startsWith('.quiz-answer-options')) await pressKey(' ', 32);
+    if (selector.startsWith('[data-part=quiz-answer-options]')) await pressKey(' ', 32);
     else await pressKey('Enter', 13);
   };
   await submitQuestions(listeningQuestions, listeningChoices, keyboardQuizControl);
@@ -1748,7 +1753,7 @@ try {
   assert.equal(await rateText(), '33%');
   const listeningStates = ['correct', 'incorrect', 'skipped'];
   assert.deepEqual(await answerStates(), listeningStates);
-  assert.deepEqual(await observe(`[...document.querySelectorAll('.answer-choices > div:last-child dd')].map(answer => answer.textContent)`),
+  assert.deepEqual(await observe(`[...document.querySelectorAll('[data-part=answer-choices] > div:last-child dd')].map(answer => answer.textContent)`),
     listeningQuestions.map(({ options, answer }) => `${'ABCD'[answer]}. ${options[answer]}`));
   await checkTranscript();
   const listeningOriginal = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
@@ -1790,7 +1795,7 @@ try {
   ]) {
     const row = historyRowFor(result.id);
     assert.equal(await observe(`document.querySelectorAll('${row}').length`), 1);
-    assert.equal(await observe(`document.querySelector('${row} .score-tag').textContent`), rate);
+    assert.equal(await observe(`document.querySelector('${row} [data-part=score-tag]').textContent`), rate);
     await page.click(historyDetailsLink(result.id));
     await checkSavedReview(result, title);
     await checkTranscript();
@@ -1803,7 +1808,7 @@ try {
     await checkNoTranscript();
     for (const [index, question] of result.questions.entries()) {
       await checkBlankQuestion(question, index, result.questions.length);
-      if (index < result.questions.length - 1) await page.click('.quiz-step-controls [data-variant=default]');
+      if (index < result.questions.length - 1) await page.click('[data-part=quiz-step-controls] [data-variant=default]');
     }
     assert.deepEqual(await calls(), {});
     await page.go('/progress', savedListeningOffline);
@@ -1817,7 +1822,7 @@ try {
   assert.equal(await observe('location.pathname+location.search'), missedPath(legacyListeningResult.id));
   for (const [index, question] of listeningMissed.entries()) {
     await checkBlankQuestion(question, index, listeningMissed.length);
-    if (index < listeningMissed.length - 1) await page.click('.quiz-step-controls [data-variant=default]');
+    if (index < listeningMissed.length - 1) await page.click('[data-part=quiz-step-controls] [data-variant=default]');
   }
   assert.deepEqual(await calls(), {});
   assert.equal(await historyCount(), beforeListening + 2);
@@ -1827,26 +1832,26 @@ try {
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await page.go('/mock');
   await observe(`(() => {
-    const level = document.querySelector('.mock-level-label select');
+    const level = document.querySelector('[data-part=mock-level-label] select');
     level.value = 'N5';
     level.dispatchEvent(new Event('change', { bubbles: true }));
   })()`);
-  await page.wait(`!document.querySelector('.mock-config-bottom button').disabled`);
-  await page.click('.mock-config-bottom button');
+  await page.wait(`!document.querySelector('[data-part=mock-config-bottom] button').disabled`);
+  await page.click('[data-part=mock-config-bottom] button');
   await readyQuiz();
-  await page.click('.quiz-answer-options input[value="0"]');
-  await page.click('.mock-exam-sections button:nth-of-type(2)');
-  assert.equal(await observe(`document.querySelector('.mock-exam-sections [aria-current=step]').textContent`), 'Đọc hiểu (3)');
+  await page.click('[data-part=quiz-answer-options] input[value="0"]');
+  await page.click('[data-part=mock-exam-sections] button:nth-of-type(2)');
+  assert.equal(await observe(`document.querySelector('[data-part=mock-exam-sections] [aria-current=step]').textContent`), 'Đọc hiểu (3)');
   assert.equal(await questionPrompt(), `Đọc thông báo sau:\n${readingLesson.passage}\n\n図書館はいつ休みですか。`);
-  await page.click('.quiz-step-controls [data-variant=default]');
+  await page.click('[data-part=quiz-step-controls] [data-variant=default]');
   assert.equal(await questionPrompt(), `Đọc thông báo sau:\n${readingLesson.passage}\n\n月曜日、図書館は何時まで開いていますか。`);
-  await page.click('.mock-exam-toolbar button');
+  await page.click('[data-part=mock-exam-toolbar] button');
   await page.wait(`!!document.querySelector('[role=dialog]')`);
   await page.click('[role=dialog] [data-variant=default]');
   await page.wait(`!!document.querySelector('#mock-section-results-title')`);
   assert.equal(await scoreText(), '1/9 câu đúng');
   assert.equal(await observe(`document.querySelector('#mock-section-results-title').textContent`), 'Kết quả theo phần');
-  assert.deepEqual(await readBreakdown('.mock-section-results'), [
+  assert.deepEqual(await readBreakdown('[data-part=mock-section-results]'), [
     ['Kiến thức ngôn ngữ', '1/4 câu đúng', '0 sai · 3 bỏ qua'],
     ['Đọc hiểu', '0/3 câu đúng', '0 sai · 3 bỏ qua'],
     ['Hội thoại mẫu', '0/2 câu đúng', '0 sai · 2 bỏ qua'],
@@ -1857,10 +1862,10 @@ try {
 
   const mockResult = await observe(`JSON.parse(localStorage.getItem('kotoba-prototype-v1')).quizResults.at(-1)`);
   await page.go('/progress', mixedOffline);
-  const legacyRow = '.quiz-history-list > .quiz-history-row:not([data-result-id])';
+  const legacyRow = '[data-part=quiz-history-list] > [data-part=quiz-history-row]:not([data-result-id])';
   assert.equal(await observe(`document.querySelector('${legacyRow} h3').textContent`), 'Kết quả đã lưu trước đây / thi thử');
   assert.equal(await observe(`document.querySelector('${legacyRow} p').textContent`), '3 câu đúng');
-  assert.equal(await observe(`document.querySelectorAll('${legacyRow} :is(.score-tag,a)').length`), 0);
+  assert.equal(await observe(`document.querySelectorAll('${legacyRow} :is([data-part=score-tag],a)').length`), 0);
   for (const [result, title] of [
     [grammarResult, 'Luyện bài: 〜てください'],
     [retryResult, 'Luyện lại câu sai và bỏ qua · 〜てください'],

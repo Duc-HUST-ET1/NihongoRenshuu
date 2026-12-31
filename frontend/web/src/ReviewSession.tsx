@@ -4,13 +4,13 @@ import { Check, PartyPopper, Play, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/button-link';
+import { Heading } from '@/components/page';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from '@/components/ui/item';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Progress } from '@/components/ui/progress';
 import { lessonSkills } from './data';
-import { Heading } from './Heading';
 import { CatalogStatus, loadFullLesson, useLessonCatalog } from './lessonCatalog';
 import { LearningResourceStatus, useLearningResource } from './LearningResource';
 import type { LessonSummary } from './learningApi';
@@ -116,7 +116,7 @@ function SessionSummary({ result: { total, rated, forgotten }, lessons, prefs, o
   </Card>;
 }
 
-export function ReviewSession({ prefs, onRate }: { prefs: StudyView; onRate: RateReview }) {
+export default function ReviewSession({ prefs, onRate }: { prefs: StudyView; onRate: RateReview }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { lessons, loading, complete } = useLessonCatalog();
@@ -142,7 +142,7 @@ export function ReviewSession({ prefs, onRate }: { prefs: StudyView; onRate: Rat
   const ready = onlyDue && !loading && !playing && !result && available.length > 0;
   useEffect(() => { if (ready) start(available); }, [ready]);
 
-  if (result) return <div data-page=""><SessionSummary result={result} lessons={lessons} prefs={prefs}
+  if (result) return <div><SessionSummary result={result} lessons={lessons} prefs={prefs}
     onAgain={() => { setPlaying(null); setResult(null); setParams({ due: '1' }); }}/></div>;
   if (playing) {
     const finish = (next: SessionResult) => {
@@ -150,12 +150,12 @@ export function ReviewSession({ prefs, onRate }: { prefs: StudyView; onRate: Rat
       if (next.rated.length) setResult(next);
       else if (onlyDue) navigate('/review');
     };
-    return <div data-page="">{mode === 'quiz' && !onlyDue
+    return <div>{mode === 'quiz' && !onlyDue
       ? <ReviewQuiz lessonIds={playing.map(lesson => lesson.id).join(',')} onRate={onRate} onFinish={finish}/>
       : <Flashcards lessons={playing} schedule={prefs.schedule} onRate={onRate} onFinish={finish}/>}</div>;
   }
 
-  if (!pool.length || (onlyDue && complete && !available.length)) return <div data-page="">
+  if (!pool.length || (onlyDue && complete && !available.length)) return <div>
     <Heading eyebrow="PHIÊN ÔN TẬP" title="Sẵn sàng ghi nhớ?"/>
     <Empty className="border border-dashed bg-card">
       <EmptyHeader>
@@ -166,12 +166,12 @@ export function ReviewSession({ prefs, onRate }: { prefs: StudyView; onRate: Rat
     </Empty>
   </div>;
 
-  if (onlyDue || (loading && !available.length)) return <div data-page="">
+  if (onlyDue || (loading && !available.length)) return <div>
     <Heading eyebrow="PHIÊN ÔN TẬP" title="Sẵn sàng ghi nhớ?"/><CatalogStatus/>
   </div>;
 
   const field = 'grid gap-2 text-sm font-semibold';
-  return <div data-page="">
+  return <div>
     <Heading eyebrow="PHIÊN ÔN TẬP" title="Sẵn sàng ghi nhớ?" sub={chosen === null ? 'Tự chọn nội dung và cách ôn.' : `Chỉ ôn ${pool.length} mục bạn đã chọn.`}/>
     <Card data-session-setup="">
       <CardContent className="grid gap-5 py-2 sm:grid-cols-2">

@@ -13,9 +13,9 @@ const cookieName = 'nihongo_session';
 const email = `sprint12-${randomUUID()}@example.test`;
 const name = 'Người học Sprint 12';
 const password = 'Local sprint 12 test phrase';
-const form = '.auth-form form';
-const account = '.auth-account';
-const alert = '.auth-form [role="alert"]';
+const form = '[data-part=auth-form] form';
+const account = '[data-part=auth-account]';
+const alert = '[data-part=auth-form] [role="alert"]';
 
 const { webSocketDebuggerUrl } = await (await fetch(new URL('/json/version', cdp))).json();
 const browser = await CdpConnection.open(webSocketDebuggerUrl);
@@ -42,7 +42,7 @@ async function go(path) {
   await page.evaluate(`document.documentElement.dataset.authTestLeaving = '1'`);
   await page.send('Page.navigate', { url: new URL(path, web).href });
   await page.wait(`document.documentElement && !document.documentElement.dataset.authTestLeaving
-    && location.pathname+location.search === ${JSON.stringify(path)} && !!document.querySelector('.page-container')`, path);
+    && location.pathname+location.search === ${JSON.stringify(path)} && !!document.querySelector('#main-content') && !document.querySelector('[data-part=page-loading]')`, path);
 }
 
 async function reloadAuth() {
@@ -106,13 +106,13 @@ try {
 
   // Produce history through the real Learning flow before creating an account.
   await go('/learn/r1');
-  await page.wait(`!!${query('.reading-passage')}`, 'guest reading lesson');
-  await click('.practice-callout button');
-  await page.wait(`!!${query('.quiz-answer-options')} && location.search === '?lessonId=r1'`, 'guest r1 quiz');
-  await click('.quiz-answer-options input[value="0"]');
-  await click('.quiz-top > button');
+  await page.wait(`!!${query('[data-part=reading-passage]')}`, 'guest reading lesson');
+  await click('[data-part=practice-callout] a');
+  await page.wait(`!!${query('[data-part=quiz-answer-options]')} && location.search === '?lessonId=r1'`, 'guest r1 quiz');
+  await click('[data-part=quiz-answer-options] input[value="0"]');
+  await click('[data-part=quiz-top] > button');
   await click('[role=dialog] [data-variant=default]');
-  await page.wait(`!!${query('.quiz-result-score')}`, 'guest r1 result');
+  await page.wait(`!!${query('[data-part=quiz-result-score]')}`, 'guest r1 result');
   const saved = await page.evaluate(`(() => {
     const key = ${JSON.stringify(prefsKey)};
     const prefs = JSON.parse(localStorage.getItem(key));
@@ -128,7 +128,7 @@ try {
   await go('/auth');
   assert.deepEqual(await authResponse(mark, 'GET', 'session', 200), { user: null });
   await waitForGuest();
-  await clickText('.auth-form button[type="button"]', 'Đăng ký');
+  await clickText('[data-part=auth-form] button[type="button"]', 'Đăng ký');
   mark = page.responses.length;
   await submit({ name, email, password });
   const { user } = await authResponse(mark, 'POST', 'register', 201);
@@ -161,14 +161,14 @@ try {
   assert.equal(revoked.status, 200);
   assert.deepEqual(await revoked.json(), { user: null });
 
-  await clickText('.auth-form button[type="button"]', 'Đăng ký');
+  await clickText('[data-part=auth-form] button[type="button"]', 'Đăng ký');
   mark = page.responses.length;
   await submit({ name, email, password });
   const { error: duplicate } = await authResponse(mark, 'POST', 'register', 409);
   assert.equal(duplicate.code, 'EMAIL_TAKEN');
   await page.wait(`${query(alert)}?.textContent.includes(${JSON.stringify(duplicate.message)})`, 'duplicate email message');
 
-  await clickText('.auth-form button[type="button"]', 'Đăng nhập');
+  await clickText('[data-part=auth-form] button[type="button"]', 'Đăng nhập');
   mark = page.responses.length;
   await submit({ email, password: 'Wrong local test password' });
   const { error: incorrect } = await authResponse(mark, 'POST', 'login', 401);
@@ -199,19 +199,19 @@ try {
   await waitForGuest();
   assert.equal(Boolean(await sessionCookie()), false);
   await go('/progress');
-  await click(`.quiz-history-row[data-result-id="${saved.id}"] a`);
+  await click(`[data-part=quiz-history-row][data-result-id="${saved.id}"] a`);
   await page.wait(`location.pathname === ${JSON.stringify(`/quiz/results/${saved.id}`)}
-    && ${query('.quiz-result-score h2')}?.textContent === '1/3 câu đúng'`, 'original result after logout');
+    && ${query('[data-part=quiz-result-score] h2')}?.textContent === '1/3 câu đúng'`, 'original result after logout');
   assert.deepEqual(await page.evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(prefsKey)})).quizResults[0]`), saved);
   const browserStorage = await page.evaluate('[...Object.values(localStorage), ...Object.values(sessionStorage)]');
   assert.equal(browserStorage.some(value => value.includes(password) || value.includes(loginCookie.value)), false);
   console.log('PASS logout revokes the server session, reload remains guest and saved result reopens');
 
   await go('/quiz?lessonId=l1');
-  const audio = query('.listening-player audio');
-  await page.wait(`!!${query('.quiz-answer-options')} && ${audio}?.readyState >= 1`, 'guest Listening quiz');
+  const audio = query('[data-part=listening-player] audio');
+  await page.wait(`!!${query('[data-part=quiz-answer-options]')} && ${audio}?.readyState >= 1`, 'guest Listening quiz');
   assert.equal(await page.evaluate(`new URL(${audio}.currentSrc).href`), new URL('/audio/n5/l1-cafe.wav', web).href);
-  await clickText('.listening-player button', 'Phát');
+  await clickText('[data-part=listening-player] button', 'Phát');
   await page.wait(`!${audio}.paused && ${audio}.currentTime > 0.2`, 'guest audio playback');
   console.log('PASS guest Listening quiz plays the l1 audio asset from the web origin');
 } finally {

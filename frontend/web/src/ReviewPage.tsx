@@ -4,6 +4,7 @@ import { Bookmark, CalendarCheck2, ChevronRight, Play, Search, Trash2 } from 'lu
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/button-link';
+import { Heading } from '@/components/page';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -12,7 +13,6 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, 
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { lessonSkills } from './data';
-import { Heading } from './Heading';
 import { CatalogStatus, useLessonCatalog } from './lessonCatalog';
 import { createLessonNavigationState } from './lessonNavigation';
 import { DUE_SESSION_PATH, reviewSessionPath, sortReviewItems, type ReviewSort } from './review';
@@ -40,7 +40,7 @@ function DueCard({ review, schedule }: Pick<StudyView, 'review' | 'schedule'>) {
   </Card>;
 }
 
-export function ReviewPage({ prefs, toggleReview, removeReview }: {
+export default function ReviewPage({ prefs, toggleReview, removeReview }: {
   prefs: StudyView; toggleReview: (id: string) => void; removeReview: (ids: string[]) => void;
 }) {
   const navigate = useNavigate();
@@ -65,7 +65,7 @@ export function ReviewPage({ prefs, toggleReview, removeReview }: {
   const items = sortReviewItems(groups.find(group => group.value === tab)!.items, review, sort, schedule);
   const checked = selected.filter(id => review.includes(id));
 
-  if (!review.length) return <div data-page="">
+  if (!review.length) return <div>
     <Heading eyebrow="GÓC ÔN TẬP" title="Danh sách đã lưu"/>
     <Empty className="border border-dashed bg-card py-14">
       <EmptyHeader>
@@ -77,7 +77,7 @@ export function ReviewPage({ prefs, toggleReview, removeReview }: {
     </Empty>
   </div>;
 
-  return <div data-page="">
+  return <div>
     <Heading eyebrow="GÓC ÔN TẬP" title="Danh sách đã lưu" sub="Ôn đúng lúc sắp quên để nhớ lâu hơn."
       action={<ButtonLink variant="outline" to="/review/session">Tự chọn phiên ôn <ChevronRight aria-hidden="true"/></ButtonLink>}/>
     <DueCard review={review} schedule={schedule}/>

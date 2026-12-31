@@ -120,7 +120,7 @@ function PhoneNav({ dueCount }: { dueCount: number }) {
 function Topbar({ profile: { name, level }, onLevel }: { profile: Profile; onLevel: (level: string) => void }) {
   const { pathname } = useLocation();
   return <header data-slot="topbar"
-    className="sticky top-0 z-30 flex h-(--app-topbar-height) items-center justify-between gap-3 border-b border-border bg-card/90 px-4 backdrop-blur-lg md:px-[clamp(20px,3.2vw,46px)]">
+    className="sticky top-0 z-30 flex h-17 items-center justify-between gap-3 border-b border-border bg-card/90 px-4 backdrop-blur-lg md:px-[clamp(20px,3.2vw,46px)]">
     <Link to="/" aria-label="Kotoba — về tổng quan" className="flex items-center gap-2.5 text-sm font-bold tracking-wider md:hidden"><BrandMark/>KOTOBA</Link>
     <Breadcrumb aria-label="Vị trí hiện tại" className="hidden md:block">
       <BreadcrumbList className="text-[13px]">
@@ -150,12 +150,12 @@ export function AppShell({ profile, dueCount, onLevel, notice, children }: {
   useEffect(() => { document.getElementById('main-content')?.focus({ preventScroll: true }); }, [pathname]);
   return <TooltipProvider>
     <SidebarProvider open={open} onOpenChange={setOpen}>
-      <a className="skip-link" href="#main-content">Bỏ qua điều hướng</a>
+      <a href="#main-content" className="fixed top-3 left-4 z-50 -translate-y-20 rounded-lg border-2 border-ring bg-card px-4 py-3 font-semibold focus:translate-y-0">Bỏ qua điều hướng</a>
       <AppSidebar profile={profile} dueCount={dueCount}/>
       <SidebarInset className="min-w-0">
         <Topbar profile={profile} onLevel={onLevel}/>
         {notice}
-        <div className="page-container w-full" id="main-content" tabIndex={-1}>{children}</div>
+        <div id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1200px] px-4 pt-7 pb-28 outline-none md:px-[clamp(20px,3.2vw,46px)] md:py-10">{children}</div>
         <PhoneNav dueCount={dueCount}/>
       </SidebarInset>
     </SidebarProvider>

@@ -40,7 +40,7 @@ async function go(path) {
   await page.evaluate("document.documentElement.dataset.qaLeaving = '1'");
   await page.send('Page.navigate', { url: new URL(path, web).href });
   await page.wait(`document.documentElement && !document.documentElement.dataset.qaLeaving
-    && !!document.querySelector('.page-container')`, path);
+    && !!document.querySelector('#main-content') && !document.querySelector('[data-part=page-loading]')`, path);
 }
 
 async function click(selector) {
@@ -84,7 +84,7 @@ async function startSession(skill, mode) {
 async function playReviewQuiz(questions, inspect = async () => {}) {
   for (const [index, question] of questions.entries()) {
     await page.wait(`${q('[data-question]')}?.textContent === ${js(question.prompt)}`, question.id);
-    assert.equal((await texts('.page-heading .eyebrow'))[0], `TRẮC NGHIỆM · ${index + 1}/${questions.length}`);
+    assert.equal((await texts('[data-part=page-heading] [data-part=eyebrow]'))[0], `TRẮC NGHIỆM · ${index + 1}/${questions.length}`);
     await inspect(question);
     await click(`[data-session-card] [data-option]:nth-child(${question.answer + 1})`);
     await clickText('[data-session-actions] button', 'Kiểm tra đáp án');
@@ -97,18 +97,18 @@ async function playReviewQuiz(questions, inspect = async () => {}) {
 async function takeQuiz(lessonId, count) {
   await go(`/quiz?lessonId=${lessonId}`);
   for (let index = 0; index < count; index += 1) {
-    await click('.quiz-answer-options input[value="0"]');
-    if (index < count - 1) await click('.quiz-step-controls [data-variant=default]');
+    await click('[data-part=quiz-answer-options] input[value="0"]');
+    if (index < count - 1) await click('[data-part=quiz-step-controls] [data-variant=default]');
   }
-  await click('.quiz-top > button');
+  await click('[data-part=quiz-top] > button');
   await click('[role=dialog] [data-variant=default]');
-  await page.wait(`!!${q('.quiz-result-summary')}`, `${lessonId} result`);
+  await page.wait(`!!${q('[data-part=quiz-result-summary]')}`, `${lessonId} result`);
 }
 
 async function assertGoal(done) {
   await go('/');
-  await page.wait(`!!${q('.goal-total')}`, 'daily goal');
-  assert.equal(await page.evaluate(`${q('.goal-total')}.textContent`), `${done} / 2 lượt quiz`);
+  await page.wait(`!!${q('[data-part=goal-total]')}`, 'daily goal');
+  assert.equal(await page.evaluate(`${q('[data-part=goal-total]')}.textContent`), `${done} / 2 lượt quiz`);
 }
 
 try {
@@ -139,14 +139,14 @@ try {
   await go('/review/session?ids=r1,k2');
   await startSession('Đọc hiểu', 'quiz');
   await playReviewQuiz(r1, async () => {
-    assert.deepEqual(await texts('[data-session-card] .reading-passage-text'), [r1Lesson.passage.trim()]);
+    assert.deepEqual(await texts('[data-session-card] [data-part=reading-passage-text]'), [r1Lesson.passage.trim()]);
   });
   console.log('PASS r1 review shows its passage and questions');
 
   await go('/review/session?ids=l1');
   await startSession('Nghe hiểu', 'quiz');
   await playReviewQuiz(l1, async () => {
-    const source = await page.evaluate(`${q('[data-session-card] .listening-player audio')}?.getAttribute('src')`);
+    const source = await page.evaluate(`${q('[data-session-card] [data-part=listening-player] audio')}?.getAttribute('src')`);
     assert.equal(source, l1Lesson.listening.audioPath);
   });
   console.log('PASS l1 review plays its audio');
@@ -171,7 +171,7 @@ try {
   await clickText('a', 'Ôn 3 mục đến hạn');
   const card = async total => {
     await page.wait(`!!${q('[data-session-card] [lang=ja]')}`, 'flashcard');
-    return [(await texts('.page-heading .eyebrow'))[0].replace(`/${total}`, ''), (await texts('[data-session-card] [lang=ja]'))[0]];
+    return [(await texts('[data-part=page-heading] [data-part=eyebrow]'))[0].replace(`/${total}`, ''), (await texts('[data-session-card] [lang=ja]'))[0]];
   };
   const answer = async label => {
     await clickText('[data-session-card] button', 'Hiện đáp án');
@@ -243,11 +243,11 @@ try {
   console.log('PASS a guest quiz counts today and not the next day');
 
   await go('/auth');
-  await clickText('.auth-form button[type=button]', 'Đăng ký');
+  await clickText('[data-part=auth-form] button[type=button]', 'Đăng ký');
   const fields = { name: 'Người học ôn tập', email: `review-${randomUUID()}@example.test`, password: 'Local review test phrase' };
-  for (const [name, value] of Object.entries(fields)) await setValue(`.auth-form input[name=${name}]`, 0, value);
-  await click('.auth-form button[type=submit]');
-  await page.wait(`${q('.auth-account')}?.textContent.includes(${js(fields.email)})`, 'signed in');
+  for (const [name, value] of Object.entries(fields)) await setValue(`[data-part=auth-form] input[name=${name}]`, 0, value);
+  await click('[data-part=auth-form] button[type=submit]');
+  await page.wait(`${q('[data-part=auth-account]')}?.textContent.includes(${js(fields.email)})`, 'signed in');
   const local = (await prefs()).quizResults.length;
   await takeQuiz('k1', k1.length);
   assert.ok((await page.evaluate('location.pathname')).startsWith('/progress/attempts/'));
@@ -256,12 +256,29 @@ try {
   console.log('PASS an account quiz counts toward the goal');
 
   await go('/settings');
-  const settings = (await texts('.settings-panels label')).join(' | ');
+  const settings = (await texts('[data-part=settings-panels] label')).join(' | ');
   assert.ok(settings.includes('Hiện furigana'), settings);
   assert.ok(!/Ngôn ngữ|Nhắc nhở|Thông báo/.test(settings), settings);
   assert.deepEqual(await texts('#learning label:last-child option'),
     [1, 2, 3, 5].map(count => `${count} lượt quiz mỗi ngày`));
   console.log('PASS settings hold only options that do something');
+
+  const dark = () => page.evaluate(`[document.documentElement.classList.contains('dark'), document.querySelector('meta[name=theme-color]').content]`);
+  const system = value => page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+  await system('light');
+  await clickText('[data-part=theme-choices] button', 'Tối');
+  assert.deepEqual(await dark(), [true, '#1e1b2b']);
+  await go('/progress');
+  assert.deepEqual(await dark(), [true, '#1e1b2b'], 'the choice is kept');
+  await go('/settings');
+  await clickText('[data-part=theme-choices] button', 'Theo máy');
+  assert.deepEqual(await dark(), [false, '#ffffff']);
+  await system('dark');
+  await page.wait(`document.documentElement.classList.contains('dark')`, 'the device theme');
+  await clickText('[data-part=theme-choices] button', 'Sáng');
+  assert.deepEqual(await dark(), [false, '#ffffff']);
+  await system('light');
+  console.log('PASS the theme is kept, and follows the device when asked to');
 } finally {
   await browser.send('Target.disposeBrowserContext', { browserContextId });
   page.socket.close();

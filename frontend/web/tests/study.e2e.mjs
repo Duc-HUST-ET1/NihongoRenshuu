@@ -38,7 +38,7 @@ async function openProfile() {
       await page.evaluate("document.documentElement.dataset.qaLeaving = '1'");
       await page.send('Page.navigate', { url: new URL(path, web).href });
       await page.wait(`document.documentElement && !document.documentElement.dataset.qaLeaving
-        && !!document.querySelector('.page-container')`, path);
+        && !!document.querySelector('#main-content') && !document.querySelector('[data-part=page-loading]')`, path);
     },
     async clickText(selector, label) {
       const node = `[...document.querySelectorAll(${js(selector)})].find(item => item.textContent.trim().startsWith(${js(label)}))`;
@@ -59,13 +59,13 @@ async function openProfile() {
     server: () => page.evaluate("fetch('/api/progress/study').then(response => response.json()).then(body => body.study)"),
     async learn(id) {
       await profile.go(`/learn/${id}`);
-      await profile.clickText('.practice-callout ~ button, .detail-panel button', 'Đánh dấu đã học');
-      await page.wait(`${q('.aside-number')}?.textContent.startsWith('100')`, `${id} learned`);
+      await profile.clickText('[data-part=practice-callout] ~ button, [data-part=detail-panel] button', 'Đánh dấu đã học');
+      await page.wait(`${q('[data-part=aside-number]')}?.textContent.startsWith('100')`, `${id} learned`);
     },
     async toggleReview(id, saved) {
       await profile.go(`/learn/${id}`);
-      await profile.clickText('.page-heading button', saved ? 'Lưu ôn tập' : 'Đã lưu');
-      await page.wait(`${q('.page-heading button')}.textContent.trim() === ${js(saved ? 'Đã lưu' : 'Lưu ôn tập')}`, `${id} review state`);
+      await profile.clickText('[data-part=page-heading] button', saved ? 'Lưu ôn tập' : 'Đã lưu');
+      await page.wait(`${q('[data-part=page-heading] button')}.textContent.trim() === ${js(saved ? 'Đã lưu' : 'Lưu ôn tập')}`, `${id} review state`);
     },
     // Reviews the lessons that are due with these answers, then leaves the session.
     async reviewDue(answers) {
@@ -74,7 +74,7 @@ async function openProfile() {
         await profile.clickText('[data-session-card] button', 'Hiện đáp án');
         await profile.clickText('[data-session-actions] button', answer);
       }
-      await profile.clickText('.page-heading button', 'Kết thúc');
+      await profile.clickText('[data-part=page-heading] button', 'Kết thúc');
       await page.wait(`!!${q('[data-session-summary]')}`, 'session summary');
     },
     async reviewCount(count) {
@@ -83,10 +83,10 @@ async function openProfile() {
     },
     async sign(fields) {
       await profile.go('/auth');
-      if (fields.name) await profile.clickText('.auth-form button[type=button]', 'Đăng ký');
-      for (const [name, value] of Object.entries(fields)) await profile.setValue(`.auth-form input[name=${name}]`, value);
-      await profile.clickText('.auth-form button[type=submit]', fields.name ? 'Tạo tài khoản' : 'Đăng nhập');
-      await page.wait(`${q('.auth-account')}?.textContent.includes(${js(fields.email)})`, 'signed in');
+      if (fields.name) await profile.clickText('[data-part=auth-form] button[type=button]', 'Đăng ký');
+      for (const [name, value] of Object.entries(fields)) await profile.setValue(`[data-part=auth-form] input[name=${name}]`, value);
+      await profile.clickText('[data-part=auth-form] button[type=submit]', fields.name ? 'Tạo tài khoản' : 'Đăng nhập');
+      await page.wait(`${q('[data-part=auth-account]')}?.textContent.includes(${js(fields.email)})`, 'signed in');
     },
     async synced() {
       await waitFor(async () => {
@@ -123,9 +123,9 @@ try {
   await second.go('/review');
   await second.reviewCount(2);
   await second.go('/');
-  await second.page.wait(`${q('.ledger-facts dd')}?.textContent.startsWith('2')`, 'two learned lessons');
+  await second.page.wait(`${q('[data-part=ledger-facts] dd')}?.textContent.startsWith('2')`, 'two learned lessons');
   await second.page.wait(`${q('[data-due-count]')}?.textContent === '1 / 2 mục'`, 'one lesson due');
-  await second.page.wait(`${q('.goal-total')}?.textContent === '0 / 5 lượt quiz'`, 'daily goal from the account');
+  await second.page.wait(`${q('[data-part=goal-total]')}?.textContent === '0 / 5 lượt quiz'`, 'daily goal from the account');
   await second.page.wait(`${q('[data-profile]')}?.getAttribute('aria-label').includes(${js(account.name)})`, 'account name');
   console.log('PASS a second device shows the same lessons, reviews and settings');
 
@@ -157,20 +157,20 @@ try {
   await second.learn('k4');
   // r1 is forgotten and k2 remembered; g1 is not reached.
   await second.reviewDue(['Chưa nhớ', 'Đã nhớ']);
-  await second.page.wait(`${q('.sync-notice')}?.textContent.includes('Chưa lưu được thay đổi')`, 'unsent notice');
+  await second.page.wait(`${q('[data-part=sync-notice]')}?.textContent.includes('Chưa lưu được thay đổi')`, 'unsent notice');
   await second.page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 720, deviceScaleFactor: 1, mobile: true });
   assert.equal(await second.page.evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
   await second.page.send('Emulation.clearDeviceMetricsOverride');
   await second.go('/progress');
-  await second.page.wait(`${q('.stat-card strong')}?.textContent === '4'`, 'unsent lessons after reload');
+  await second.page.wait(`${q('[data-part=stat-card] dd')}?.textContent === '4'`, 'unsent lessons after reload');
   const before = await first.server();
   assert.deepEqual([before.learned, before.schedule], [['k1', 'v1'], {}]);
-  await second.page.wait(`!!${q('.sync-notice')}`, 'notice after reload');
+  await second.page.wait(`!!${q('[data-part=sync-notice]')}`, 'notice after reload');
   await second.page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
   await second.page.evaluate('window.studyOnline = true');
-  await second.clickText('.sync-notice button', 'Đồng bộ lại');
+  await second.clickText('[data-part=sync-notice] button', 'Đồng bộ lại');
   await second.synced();
-  await second.page.wait(`!${q('.sync-notice')}`, 'notice gone');
+  await second.page.wait(`!${q('[data-part=sync-notice]')}`, 'notice gone');
   const after = await first.server();
   assert.deepEqual([after.learned, after.schedule], [['k1', 'v1', 'k4', 'k2'], { r1: { stage: 0, dueOn: dayKey(new Date()) }, k2: tomorrow }]);
   await first.go('/review');
@@ -180,7 +180,7 @@ try {
   await first.go('/settings');
   await first.setValue('#profile input', 'Tên mới');
   // Straight to signing out, before the change had time to go out on its own.
-  await first.clickText('.auth-account button', 'Đăng xuất');
+  await first.clickText('[data-part=auth-account] button', 'Đăng xuất');
   await first.page.wait(`${q('#account')}?.textContent.includes('tư cách khách')`, 'signed out');
   await second.focus();
   await second.page.wait(`${q('[data-profile]')}?.getAttribute('aria-label').includes('Tên mới')`, 'renamed on the second device');

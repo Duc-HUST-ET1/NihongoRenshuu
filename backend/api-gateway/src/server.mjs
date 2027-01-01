@@ -1,3 +1,4 @@
+import { lookup as lookupName } from 'node:dns';
 import { createServer, request as requestHttp } from 'node:http';
 import { request as requestHttps } from 'node:https';
 
@@ -31,8 +32,30 @@ function sendError(response, status, code, message) {
   response.end(JSON.stringify({ error: { code, message } }));
 }
 
+// Docker drops the name of a stopped container, and looking it up can then hang for seconds. Node runs
+// only a few lookups at once, so one per request would soon block the running services as well.
+// Requests for the same name share the lookup that is already under way.
+function shareLookups(lookup) {
+  const waiting = new Map();
+  return (hostname, options, callback) => {
+    const key = JSON.stringify([hostname, options]);
+    if (waiting.has(key)) {
+      waiting.get(key).push(callback);
+      return;
+    }
+    const callbacks = [callback];
+    waiting.set(key, callbacks);
+    lookup(hostname, options, (...result) => {
+      waiting.delete(key);
+      for (const done of callbacks) done(...result);
+    });
+  };
+}
+
 export function createGateway({ learningTarget = 'http://127.0.0.1:3001', listeningTarget = 'http://127.0.0.1:3002',
-  authTarget = 'http://127.0.0.1:3003', progressTarget = 'http://127.0.0.1:3004', upstreamTimeoutMs = 5000 } = {}) {
+  authTarget = 'http://127.0.0.1:3003', progressTarget = 'http://127.0.0.1:3004', upstreamTimeoutMs = 5000,
+  lookup = lookupName } = {}) {
+  const sharedLookup = shareLookups(lookup);
   const learning = { name: 'Learning', origin: configuredOrigin(learningTarget, 'LEARNING_API_TARGET') };
   const listening = { name: 'Listening', origin: configuredOrigin(listeningTarget, 'LISTENING_API_TARGET') };
   const auth = { name: 'Auth', origin: configuredOrigin(authTarget, 'AUTH_API_TARGET') };
@@ -65,6 +88,7 @@ export function createGateway({ learningTarget = 'http://127.0.0.1:3001', listen
       method: request.method,
       path: request.url,
       headers: { ...endToEndHeaders(request.headers), host: origin.host },
+      lookup: sharedLookup,
     }, upstreamResponse => {
       upstreamResponse.on('error', unavailable);
       response.writeHead(upstreamResponse.statusCode, endToEndHeaders(upstreamResponse.headers));

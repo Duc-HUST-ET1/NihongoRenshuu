@@ -1,7 +1,8 @@
 # Build from the repository root: docker build -f backend/api-gateway/Dockerfile .
 FROM node:24.24.0-alpine3.25
 
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
+# Name lookups may use half of these threads: one for each of the four services.
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 UV_THREADPOOL_SIZE=8
 # The same layout as in the repository.
 WORKDIR /app/backend/api-gateway
 COPY backend/api-gateway/package.json ./

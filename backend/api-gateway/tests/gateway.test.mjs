@@ -223,6 +223,30 @@ test('an upstream without headers returns 504 and the abandoned request is close
   assert.equal((await other.json()).service, 'Listening');
 });
 
+test('requests to a stopped service share one name lookup, and the next request after it ends looks again', async t => {
+  const lookups = [];
+  const gateway = createGateway({ learningTarget: 'http://learning:3001', lookup: (...call) => lookups.push(call) });
+  t.after(() => stop(gateway));
+  const base = await listen(gateway);
+  const failNext = async count => {
+    const arrived = Array.from({ length: count }, () => once(gateway, 'request'));
+    const answers = Array.from({ length: count }, () => fetch(`${base}/api/lessons`));
+    await Promise.all(arrived);
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const [hostname, , done] = lookups.at(-1);
+    assert.equal(hostname, 'learning');
+    done(Object.assign(new Error('getaddrinfo EAI_AGAIN learning'), { code: 'EAI_AGAIN' }));
+    for (const answer of await Promise.all(answers)) {
+      assert.equal(answer.status, 502);
+      assert.equal((await answer.json()).error.code, 'UPSTREAM_UNAVAILABLE');
+    }
+  };
+  await failNext(5);
+  assert.equal(lookups.length, 1);
+  await failNext(1);
+  assert.equal(lookups.length, 2);
+});
+
 test('checks upstream origins and timeout at startup', () => {
   for (const target of ['example.test', 'file:///tmp/example', 'http://example.test/extra', 'http://example.test/?q=',
     'http://user@example.test', 'http://example.test/#foo']) {

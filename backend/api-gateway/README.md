@@ -50,6 +50,8 @@ curl -i http://127.0.0.1:3000/api/lessons/missing
 
 Yêu cầu Progress của khách trả `401 AUTH_REQUIRED`, và lệnh cuối trả `404 LESSON_NOT_FOUND` từ Learning. Khi dừng một dịch vụ, yêu cầu tới dịch vụ đó nhận `502 UPSTREAM_UNAVAILABLE` nếu mất kết nối hoặc `504 UPSTREAM_TIMEOUT` nếu quá hạn. Gateway trả các lỗi này dưới dạng JSON `{"error":{"code":"...","message":"..."}}`, để frontend hiển thị thông báo và nút **Thử lại**. Nếu kết nối đứt sau khi Gateway đã gửi header, Gateway đóng phản hồi đang dang dở.
 
+Trong Docker, tên của container đã dừng bị xóa khỏi DNS và lần tra tên có thể treo nhiều giây. Node chỉ chạy được ít lần tra tên cùng lúc, nên các yêu cầu tới cùng một service dùng chung một lần tra. Image đặt `UV_THREADPOOL_SIZE=8` để mỗi service có một chỗ riêng. Nhờ vậy một service dừng không làm nghẽn các service còn lại.
+
 ## Test
 
 Chạy `npm test` trong `backend/api-gateway`. Bộ test tạo các máy chủ HTTP loopback tạm để kiểm tra định tuyến, path và query, phản hồi nguyên vẹn, hai chiều cookie Auth, lỗi kết nối, thời gian chờ và phục hồi của từng đích.

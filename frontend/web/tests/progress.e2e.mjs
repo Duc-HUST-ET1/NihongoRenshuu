@@ -78,11 +78,11 @@ async function clickText(page, selector, label) {
   await page.evaluate(`(${button}).click()`, true);
 }
 
-async function responseSince(page, mark, method, path, status) {
+async function responseSince(page, mark, method, path, ...statuses) {
   const url = new URL(path, web).href;
   const response = await waitFor(() => page.responses.slice(mark).find(entry =>
     entry.method === method && entry.url === url && page.finished.has(entry.requestId)), `${method} ${url}`);
-  assert.equal(response.status, status, path);
+  assert.ok(statuses.includes(response.status), `${path} returned ${response.status}, expected ${statuses.join(' or ')}`);
   const { body, base64Encoded } = await page.send('Network.getResponseBody', { requestId: response.requestId });
   return { requestId: response.requestId, value: JSON.parse(base64Encoded ? Buffer.from(body, 'base64') : body) };
 }
@@ -289,6 +289,15 @@ async function api(page, path, options = {}) {
 
 async function requestService(action, service) {
   await writeFile(join(control, `${action}-${service}`), '', { flag: 'wx' });
+}
+
+// The name of a stopped container can fail at once or hang in DNS, so Gateway answers 502 or 504.
+async function waitStopped(page, path) {
+  const body = await waitFor(async () => {
+    const response = await api(page, path);
+    return [502, 504].includes(response.status) && response.body;
+  }, `${path} to fail while its service is stopped`);
+  assert.match(body.error.code, /^UPSTREAM_(UNAVAILABLE|TIMEOUT)$/);
 }
 
 async function waitStatus(page, path, status) {
@@ -588,7 +597,7 @@ try {
   let restore;
   if (control) {
     await requestService('stop', 'progress');
-    assert.equal((await waitStatus(first, listPath, 502)).error.code, 'UPSTREAM_UNAVAILABLE');
+    await waitStopped(first, listPath);
     restore = async () => {
       await requestService('start', 'progress');
       assert.deepEqual(await waitStatus(first, listPath, 200), { attempts: [] });
@@ -596,7 +605,7 @@ try {
   } else restore = await injectSaveFailure(first);
   let mark = first.responses.length;
   await click(first, '[role=dialog] [data-variant=default]');
-  const failed = await responseSince(first, mark, 'POST', attemptsPath, 502);
+  const failed = await responseSince(first, mark, 'POST', attemptsPath, 502, ...(control ? [504] : []));
   const originalBody = JSON.parse((await first.send('Network.getRequestPostData', { requestId: failed.requestId })).postData);
   await first.wait(`document.querySelector('[role=dialog] [role="alert"]')?.textContent.includes('Chưa lưu')`, 'unsaved attempt');
   await restore();
@@ -675,7 +684,7 @@ try {
 
   if (control) {
     await requestService('stop', 'learning');
-    assert.equal((await waitStatus(second, mixedApiPath, 502)).error.code, 'UPSTREAM_UNAVAILABLE');
+    await waitStopped(second, mixedApiPath);
   } else {
     await second.send('Network.setBlockedURLs', { urls: [...blockedFonts, `*${mixedApiPath}`] });
   }

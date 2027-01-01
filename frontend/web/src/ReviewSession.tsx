@@ -18,6 +18,7 @@ import { reviewSessionPool } from './review';
 import { ReviewQuiz } from './ReviewQuiz';
 import { answerSession, dayKey, describeDue, dueLessons, isDue, rateReview, startSession, type ReviewSchedules } from './schedule';
 import type { StudyView } from './study';
+import { WordList } from './WordList';
 
 export type RateReview = (id: string, remembered: boolean) => void;
 // `rated` holds the lessons in the order they were finished; `forgotten` the ones missed at least once.
@@ -28,9 +29,10 @@ const allSkills = 'Tất cả kỹ năng';
 function FlashcardNote({ lessonId }: { lessonId: string }) {
   const resource = useLearningResource(lessonId, loadFullLesson);
   if (resource.state.status !== 'ready') return <LearningResourceStatus resource={resource} label="ghi nhớ và ví dụ"/>;
-  const { detail, examples: [example] } = resource.state.data;
+  const { detail, words, examples: [example] } = resource.state.data;
   return <>
     <p className="text-muted-foreground">{detail}</p>
+    {words && <WordList words={words}/>}
     {example && <p className="rounded-lg bg-muted px-4 py-3"><span lang="ja" className="font-jp text-lg">{example.jp}</span><br/><span className="text-muted-foreground">{example.vi}</span></p>}
   </>;
 }

@@ -166,10 +166,13 @@ test('ID-based loaders select the right paths and the requested contract', async
   }));
 });
 
-test('N5 mixed practice validates content, IDs, lesson sources, level, skill and order', () => {
+test('N5 mixed practice accepts any set with every skill and validates content, IDs, lesson sources, level and skill', () => {
   const questions = mixedFixture('questions');
   assert.deepEqual(parseN5MixedQuestions(questions), questions);
-  for (const value of [questions.slice(1), questions.toReversed(),
+  const drawn = questions.flatMap((question, index) => [question, { ...question, id: `${question.lessonId}-${index + 20}` }]);
+  assert.deepEqual(parseN5MixedQuestions(drawn), drawn);
+  for (const value of [{}, [], questions.slice(0, 4), [...questions, questions[0]],
+    [...questions, { ...questions[0], id: 'r1-1', lessonId: 'r1', skill: 'Đọc hiểu' }],
     ...[{ id: questions[1].id }, { lessonId: 'k2' }, { level: 'N4' }, { skill: 'Ngữ pháp' },
       { options: ['only option'] }, { answer: 4 }, { explanation: '' }]
       .map(change => [{ ...questions[0], ...change }, ...questions.slice(1)])]) {

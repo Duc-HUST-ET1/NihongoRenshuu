@@ -1,0 +1,202 @@
+{
+  "lesson": {
+    "id": "g8",
+    "title": "〜ました・〜ませんでした — Quá khứ",
+    "skill": "Ngữ pháp",
+    "level": "N5",
+    "topic": "Thì của động từ",
+    "japanese": "昨日、映画を見ました。",
+    "reading": "きのう、えいがをみました。",
+    "meaning": "Hôm qua tôi đã xem phim.",
+    "detail": "Đổi ます thành ました để nói đã làm, đổi thành ませんでした để nói đã không làm. Bốn dạng cần nhớ: 食べます, 食べません, 食べました, 食べませんでした.",
+    "examples": [
+      {
+        "jp": "昨日、八時間寝ました。",
+        "reading": "きのう、はちじかんねました。",
+        "vi": "Hôm qua tôi đã ngủ tám tiếng."
+      },
+      {
+        "jp": "今朝、朝ご飯を食べませんでした。",
+        "reading": "けさ、あさごはんをたべませんでした。",
+        "vi": "Sáng nay tôi đã không ăn sáng."
+      },
+      {
+        "jp": "先週、どこへ行きましたか。",
+        "reading": "せんしゅう、どこへいきましたか。",
+        "vi": "Tuần trước bạn đã đi đâu?"
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "g8-1",
+      "lessonId": "g8",
+      "position": 1,
+      "prompt": "Dạng quá khứ của 「飲みます」 là gì?",
+      "options": [
+        "飲みません",
+        "飲みました",
+        "飲みませんでした",
+        "飲みでした"
+      ],
+      "answer": 1,
+      "explanation": "Đổi ます thành ました: 飲みました.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thì của động từ"
+    },
+    {
+      "id": "g8-2",
+      "lessonId": "g8",
+      "position": 2,
+      "prompt": "「昨日、勉強しませんでした。」 có nghĩa là gì?",
+      "options": [
+        "Hôm qua tôi đã học.",
+        "Hôm nay tôi không học.",
+        "Ngày mai tôi sẽ không học.",
+        "Hôm qua tôi đã không học."
+      ],
+      "answer": 3,
+      "explanation": "ませんでした là phủ định trong quá khứ.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thì của động từ"
+    },
+    {
+      "id": "g8-3",
+      "lessonId": "g8",
+      "position": 3,
+      "prompt": "Chọn từ đúng: 「昨日、デパートで靴を（　）。」",
+      "options": [
+        "買いました",
+        "買います",
+        "買いません",
+        "買いましょう"
+      ],
+      "answer": 0,
+      "explanation": "昨日 là hôm qua, nên dùng quá khứ 買いました.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thì của động từ"
+    },
+    {
+      "id": "g8-4",
+      "lessonId": "g8",
+      "position": 4,
+      "prompt": "Chọn từ đúng: 「明日、東京へ（　）。」",
+      "options": [
+        "行きました",
+        "行きませんでした",
+        "行きます",
+        "行きでした"
+      ],
+      "answer": 2,
+      "explanation": "明日 là ngày mai. Việc sắp tới dùng 行きます.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thì của động từ"
+    },
+    {
+      "id": "g8-5",
+      "lessonId": "g8",
+      "position": 5,
+      "prompt": "Chọn phần để câu 「今朝、コーヒーを（　）。」 có nghĩa “Sáng nay tôi đã không uống cà phê.”",
+      "options": [
+        "飲みませんでした",
+        "飲みません",
+        "飲みました",
+        "飲みます"
+      ],
+      "answer": 0,
+      "explanation": "Không làm trong quá khứ: 飲みませんでした.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thì của động từ"
+    },
+    {
+      "id": "g8-6",
+      "lessonId": "g8",
+      "position": 6,
+      "prompt": "「週末、何をしましたか。」 Câu trả lời nào phù hợp?",
+      "options": [
+        "うちで本を読みます。",
+        "うちで本を読みましょう。",
+        "うちで本を読みました。",
+        "うちで本を読んでください。"
+      ],
+      "answer": 2,
+      "explanation": "Câu hỏi dùng しましたか (đã làm), nên trả lời bằng quá khứ.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thì của động từ"
+    },
+    {
+      "id": "g8-7",
+      "lessonId": "g8",
+      "position": 7,
+      "prompt": "「昨日、テレビを見ましたか。」「いいえ、（　）。」",
+      "options": [
+        "見ました",
+        "見ませんでした",
+        "見ます",
+        "見ましょう"
+      ],
+      "answer": 1,
+      "explanation": "いいえ đi với phủ định, và câu hỏi ở quá khứ: 見ませんでした.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thì của động từ"
+    },
+    {
+      "id": "g8-8",
+      "lessonId": "g8",
+      "position": 8,
+      "prompt": "「先週、友だちに会いました。」 có nghĩa là gì?",
+      "options": [
+        "Tuần trước tôi đã không gặp bạn.",
+        "Tuần sau tôi sẽ gặp bạn.",
+        "Tuần này tôi gặp bạn.",
+        "Tuần trước tôi đã gặp bạn."
+      ],
+      "answer": 3,
+      "explanation": "先週 là tuần trước, 会いました là đã gặp.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thì của động từ"
+    },
+    {
+      "id": "g8-9",
+      "lessonId": "g8",
+      "position": 9,
+      "prompt": "Câu nào sai?",
+      "options": [
+        "昨日、早く寝ました。",
+        "今日、早く寝ます。",
+        "昨日、早く寝ます。",
+        "毎日、早く寝ます。"
+      ],
+      "answer": 2,
+      "explanation": "昨日 là hôm qua nên phải dùng 寝ました, không dùng 寝ます.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thì của động từ"
+    },
+    {
+      "id": "g8-10",
+      "lessonId": "g8",
+      "position": 10,
+      "prompt": "“Bạn đã ăn trưa chưa?” Câu nào đúng?",
+      "options": [
+        "昼ご飯を食べましたか。",
+        "昼ご飯を食べますか。",
+        "昼ご飯を食べませんか。",
+        "昼ご飯を食べましょうか。"
+      ],
+      "answer": 0,
+      "explanation": "Hỏi việc đã làm hay chưa dùng ましたか. 食べませんか là lời mời.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thì của động từ"
+    }
+  ]
+}

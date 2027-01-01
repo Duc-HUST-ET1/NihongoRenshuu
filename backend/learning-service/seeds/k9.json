@@ -1,0 +1,239 @@
+{
+  "lesson": {
+    "id": "k9",
+    "title": "父・母・友 — Con người",
+    "skill": "Kanji",
+    "level": "N5",
+    "topic": "Con người",
+    "japanese": "父 母 男 女 子 友 先 生",
+    "reading": "ちち はは おとこ おんな こ とも せん せい",
+    "meaning": "bố, mẹ, nam, nữ, con, bạn, trước, sinh (sống)",
+    "detail": "父 và 母 đọc là ちち, はは khi nói về bố mẹ mình. Khi gọi hoặc nói về bố mẹ người khác thì dùng お父さん (おとうさん), お母さん (おかあさん).",
+    "words": [
+      {
+        "jp": "父",
+        "reading": "ちち",
+        "vi": "bố (của tôi)"
+      },
+      {
+        "jp": "母",
+        "reading": "はは",
+        "vi": "mẹ (của tôi)"
+      },
+      {
+        "jp": "男の人",
+        "reading": "おとこのひと",
+        "vi": "người đàn ông"
+      },
+      {
+        "jp": "女の人",
+        "reading": "おんなのひと",
+        "vi": "người phụ nữ"
+      },
+      {
+        "jp": "子ども",
+        "reading": "こども",
+        "vi": "trẻ con; con cái"
+      },
+      {
+        "jp": "友だち",
+        "reading": "ともだち",
+        "vi": "bạn bè"
+      },
+      {
+        "jp": "先生",
+        "reading": "せんせい",
+        "vi": "thầy cô giáo"
+      },
+      {
+        "jp": "先週",
+        "reading": "せんしゅう",
+        "vi": "tuần trước"
+      }
+    ],
+    "examples": [
+      {
+        "jp": "母は先生です。",
+        "reading": "はははせんせいです。",
+        "vi": "Mẹ tôi là giáo viên."
+      },
+      {
+        "jp": "あの女の人は友だちのお母さんです。",
+        "reading": "あのおんなのひとはともだちのおかあさんです。",
+        "vi": "Người phụ nữ kia là mẹ của bạn tôi."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "k9-1",
+      "lessonId": "k9",
+      "position": 1,
+      "prompt": "「父は会社員です。」の「父」の読み方はどれですか。",
+      "options": [
+        "はは",
+        "ちち",
+        "あに",
+        "おとうと"
+      ],
+      "answer": 1,
+      "explanation": "父 đọc là ちち, nghĩa là bố của mình.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con người"
+    },
+    {
+      "id": "k9-2",
+      "lessonId": "k9",
+      "position": 2,
+      "prompt": "「田中さんのお母さんは先生です。」の「お母さん」の読み方はどれですか。",
+      "options": [
+        "おかあさん",
+        "おはさん",
+        "おばあさん",
+        "おとうさん"
+      ],
+      "answer": 0,
+      "explanation": "お母さん đọc là おかあさん. おばあさん là bà.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con người"
+    },
+    {
+      "id": "k9-3",
+      "lessonId": "k9",
+      "position": 3,
+      "prompt": "「先生」の読み方はどれですか。",
+      "options": [
+        "せんせ",
+        "さきせい",
+        "がくせい",
+        "せんせい"
+      ],
+      "answer": 3,
+      "explanation": "先生 đọc là せんせい, nghĩa là thầy cô giáo.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con người"
+    },
+    {
+      "id": "k9-4",
+      "lessonId": "k9",
+      "position": 4,
+      "prompt": "「男の人」 có nghĩa là gì?",
+      "options": [
+        "Người phụ nữ",
+        "Bé trai",
+        "Người đàn ông",
+        "Người lớn tuổi"
+      ],
+      "answer": 2,
+      "explanation": "男 (おとこ) là nam, 人 (ひと) là người.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con người"
+    },
+    {
+      "id": "k9-5",
+      "lessonId": "k9",
+      "position": 5,
+      "prompt": "「女の子」の読み方はどれですか。",
+      "options": [
+        "おとこのこ",
+        "おんなのひと",
+        "おんなのこ",
+        "おんなのし"
+      ],
+      "answer": 2,
+      "explanation": "女の子 đọc là おんなのこ, nghĩa là bé gái.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con người"
+    },
+    {
+      "id": "k9-6",
+      "lessonId": "k9",
+      "position": 6,
+      "prompt": "「友だちと遊びます。」の「友だち」の読み方はどれですか。",
+      "options": [
+        "ともだち",
+        "ゆうだち",
+        "こどもたち",
+        "どもだち"
+      ],
+      "answer": 0,
+      "explanation": "友だち đọc là ともだち, nghĩa là bạn bè.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con người"
+    },
+    {
+      "id": "k9-7",
+      "lessonId": "k9",
+      "position": 7,
+      "prompt": "「こども」 viết như thế nào cho đúng?",
+      "options": [
+        "小ども",
+        "友ども",
+        "女ども",
+        "子ども"
+      ],
+      "answer": 3,
+      "explanation": "こども viết với chữ 子 (con): 子ども.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con người"
+    },
+    {
+      "id": "k9-8",
+      "lessonId": "k9",
+      "position": 8,
+      "prompt": "Chữ Kanji nào có nghĩa là “bố”?",
+      "options": [
+        "母",
+        "父",
+        "友",
+        "男"
+      ],
+      "answer": 1,
+      "explanation": "父 là bố; 母 là mẹ, 友 là bạn, 男 là nam.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con người"
+    },
+    {
+      "id": "k9-9",
+      "lessonId": "k9",
+      "position": 9,
+      "prompt": "「先週」の読み方はどれですか。",
+      "options": [
+        "せんしゅう",
+        "こんしゅう",
+        "らいしゅう",
+        "せんしゅ"
+      ],
+      "answer": 0,
+      "explanation": "先週 đọc là せんしゅう, nghĩa là tuần trước.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con người"
+    },
+    {
+      "id": "k9-10",
+      "lessonId": "k9",
+      "position": 10,
+      "prompt": "「母は日本語の先生です。」 có nghĩa là gì?",
+      "options": [
+        "Mẹ tôi đang học tiếng Nhật.",
+        "Bố tôi là giáo viên tiếng Nhật.",
+        "Mẹ tôi là giáo viên tiếng Nhật.",
+        "Cô giáo tiếng Nhật đã có con."
+      ],
+      "answer": 2,
+      "explanation": "母 là mẹ tôi, 日本語の先生 là giáo viên tiếng Nhật.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con người"
+    }
+  ]
+}

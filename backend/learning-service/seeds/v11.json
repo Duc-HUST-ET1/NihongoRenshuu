@@ -1,0 +1,249 @@
+{
+  "lesson": {
+    "id": "v11",
+    "title": "天気と季節 — Thời tiết và mùa",
+    "skill": "Từ vựng",
+    "level": "N5",
+    "topic": "Thời tiết",
+    "japanese": "天気・季節",
+    "reading": "てんき・きせつ",
+    "meaning": "thời tiết, mùa",
+    "detail": "Mưa rơi, tuyết rơi dùng 降ります (ふります): 雨が降ります. Gió thổi dùng 吹きます (ふきます): 風が吹きます.",
+    "words": [
+      {
+        "jp": "天気",
+        "reading": "てんき",
+        "vi": "thời tiết"
+      },
+      {
+        "jp": "雨",
+        "reading": "あめ",
+        "vi": "mưa"
+      },
+      {
+        "jp": "雪",
+        "reading": "ゆき",
+        "vi": "tuyết"
+      },
+      {
+        "jp": "風",
+        "reading": "かぜ",
+        "vi": "gió"
+      },
+      {
+        "jp": "春",
+        "reading": "はる",
+        "vi": "mùa xuân"
+      },
+      {
+        "jp": "夏",
+        "reading": "なつ",
+        "vi": "mùa hè"
+      },
+      {
+        "jp": "秋",
+        "reading": "あき",
+        "vi": "mùa thu"
+      },
+      {
+        "jp": "冬",
+        "reading": "ふゆ",
+        "vi": "mùa đông"
+      },
+      {
+        "jp": "暖かい",
+        "reading": "あたたかい",
+        "vi": "ấm áp"
+      },
+      {
+        "jp": "涼しい",
+        "reading": "すずしい",
+        "vi": "mát mẻ"
+      }
+    ],
+    "examples": [
+      {
+        "jp": "今日はいい天気です。",
+        "reading": "きょうはいいてんきです。",
+        "vi": "Hôm nay thời tiết đẹp."
+      },
+      {
+        "jp": "冬は雪が降ります。",
+        "reading": "ふゆはゆきがふります。",
+        "vi": "Mùa đông có tuyết rơi."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "v11-1",
+      "lessonId": "v11",
+      "position": 1,
+      "prompt": "「雪（ゆき）」 có nghĩa là gì?",
+      "options": [
+        "Mưa",
+        "Gió",
+        "Mây",
+        "Tuyết"
+      ],
+      "answer": 3,
+      "explanation": "雪 (ゆき) là tuyết.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời tiết"
+    },
+    {
+      "id": "v11-2",
+      "lessonId": "v11",
+      "position": 2,
+      "prompt": "“Mùa thu” trong tiếng Nhật là từ nào?",
+      "options": [
+        "春（はる）",
+        "秋（あき）",
+        "夏（なつ）",
+        "冬（ふゆ）"
+      ],
+      "answer": 1,
+      "explanation": "秋 (あき) là mùa thu.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời tiết"
+    },
+    {
+      "id": "v11-3",
+      "lessonId": "v11",
+      "position": 3,
+      "prompt": "「春」の読み方はどれですか。",
+      "options": [
+        "なつ",
+        "あき",
+        "はる",
+        "ふゆ"
+      ],
+      "answer": 2,
+      "explanation": "春 đọc là はる, nghĩa là mùa xuân.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời tiết"
+    },
+    {
+      "id": "v11-4",
+      "lessonId": "v11",
+      "position": 4,
+      "prompt": "Chọn từ để câu 「今日は（　）が強いです。」 có nghĩa “Hôm nay gió mạnh.”",
+      "options": [
+        "風",
+        "雨",
+        "雪",
+        "天気"
+      ],
+      "answer": 0,
+      "explanation": "Gió là 風 (かぜ).",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời tiết"
+    },
+    {
+      "id": "v11-5",
+      "lessonId": "v11",
+      "position": 5,
+      "prompt": "「雨が（　）。」 Động từ nào đúng?",
+      "options": [
+        "吹きます",
+        "降ります",
+        "乗ります",
+        "入ります"
+      ],
+      "answer": 1,
+      "explanation": "Mưa và tuyết rơi dùng 降ります (ふります).",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời tiết"
+    },
+    {
+      "id": "v11-6",
+      "lessonId": "v11",
+      "position": 6,
+      "prompt": "「夏」の次の季節はどれですか。",
+      "options": [
+        "秋",
+        "春",
+        "冬",
+        "夏"
+      ],
+      "answer": 0,
+      "explanation": "Sau mùa hè là mùa thu: 秋.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời tiết"
+    },
+    {
+      "id": "v11-7",
+      "lessonId": "v11",
+      "position": 7,
+      "prompt": "「涼しい（すずしい）」 có nghĩa là gì?",
+      "options": [
+        "Ấm áp",
+        "Nóng nực",
+        "Lạnh giá",
+        "Mát mẻ"
+      ],
+      "answer": 3,
+      "explanation": "涼しい là mát mẻ; 暖かい là ấm áp.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời tiết"
+    },
+    {
+      "id": "v11-8",
+      "lessonId": "v11",
+      "position": 8,
+      "prompt": "「今日の天気はどうですか。」 Câu trả lời nào phù hợp?",
+      "options": [
+        "日曜日です。",
+        "三時です。",
+        "いい天気です。",
+        "元気です。"
+      ],
+      "answer": 2,
+      "explanation": "天気 là thời tiết, nên trả lời về thời tiết.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời tiết"
+    },
+    {
+      "id": "v11-9",
+      "lessonId": "v11",
+      "position": 9,
+      "prompt": "Chọn từ để câu 「春は（　）です。」 có nghĩa “Mùa xuân ấm áp.”",
+      "options": [
+        "寒い",
+        "暖かい",
+        "涼しい",
+        "暑い"
+      ],
+      "answer": 1,
+      "explanation": "暖かい (あたたかい) là ấm áp.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời tiết"
+    },
+    {
+      "id": "v11-10",
+      "lessonId": "v11",
+      "position": 10,
+      "prompt": "「天気」の読み方はどれですか。",
+      "options": [
+        "でんき",
+        "げんき",
+        "てんぎ",
+        "てんき"
+      ],
+      "answer": 3,
+      "explanation": "天気 đọc là てんき. でんき là điện, げんき là khoẻ.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời tiết"
+    }
+  ]
+}

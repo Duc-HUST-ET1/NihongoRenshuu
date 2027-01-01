@@ -171,7 +171,7 @@ test('progress rejects an incomplete mixed run or an invalid retry relationship'
   t.mock.method(globalThis, 'fetch', async () => json({ attempt }));
   for (const invalid of [
     { ...parent, lessonId: 'k1' },
-    { ...parent, questionIds: [...parent.questionIds].reverse() },
+    gradeQuiz(createQuizAttempt(mixedQuestions.slice(0, 4), mixedScope), [0, 1, 0, 3]),
     { ...retry, missedRetryOf: undefined, retrySkill: undefined },
     { ...retry, missedRetryOf: undefined },
     { ...retry, retrySkill: undefined },

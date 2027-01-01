@@ -62,13 +62,14 @@ function questionCounts(db) {
   return Object.fromEntries(rows.map(({ id, count }) => [id, count]));
 }
 
-// Read from seeds/ so that adding a lesson needs no test change either.
-const seeds = await Promise.all((await readdir(new URL('../seeds/', import.meta.url))).sort().map(name => seedFixture(name.slice(0, -5))));
+// Read from seeds/ so that adding a lesson needs no test change either. k2 comes before k10.
+const seeds = await Promise.all((await readdir(new URL('../seeds/', import.meta.url))).map(name => name.slice(0, -5))
+  .sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).map(seedFixture));
 const seededCounts = Object.fromEntries(seeds.map(({ lesson, questions }) => [lesson.id, questions.length]));
 
 test('N5 lesson list matches all seeded lesson summaries and question counts', async t => {
   const { base } = await context(t, { serve: true });
-  const expected = seeds.map(({ lesson: { detail, examples, passage, ...summary }, questions }) =>
+  const expected = seeds.map(({ lesson: { detail, examples, passage, words, ...summary }, questions }) =>
     ({ ...summary, questionCount: questions.length }));
   assert.deepEqual(await jsonResponse(base, '/api/lessons?level=N5'), expected);
 });
@@ -102,46 +103,55 @@ test('lesson list returns an empty array or existing JSON errors as appropriate'
   assert.equal((await response.json()).error.code, 'METHOD_NOT_ALLOWED');
 });
 
-test('N5 mixed practice returns six distinct questions in contract order using current SQLite content', async t => {
+const mixedPath = '/api/practice/n5-mixed';
+const mixedOrder = ['Kanji', 'Từ vựng', 'Ngữ pháp'].flatMap(skill => Array(4).fill(skill));
+
+test('N5 mixed practice draws four questions per skill from different lessons, and a new set each time', async t => {
   const { base, db } = await context(t, { serve: true });
-  const path = '/api/practice/n5-mixed';
-  const expected = await mixedFixture('questions.json');
-  const questions = await jsonResponse(base, path);
-  assert.deepEqual(questions, expected);
-  assert.equal(new Set(questions.map(question => question.id)).size, 6);
-  assert.deepEqual(questions.map(({ lessonId, skill, answer }) => [lessonId, skill, answer]), [
-    ['k1', 'Kanji', 0], ['k2', 'Kanji', 1],
-    ['v1', 'Từ vựng', 2], ['v1', 'Từ vựng', 3],
-    ['g1', 'Ngữ pháp', 1], ['g1', 'Ngữ pháp', 2],
-  ]);
+  const seeded = new Map(seeds.flatMap(({ questions }) => questions.map(({ position, ...question }) => [question.id, question])));
+  const sets = [];
+  for (let i = 0; i < 5; i += 1) {
+    const questions = await jsonResponse(base, mixedPath);
+    assert.deepEqual(questions.map(question => question.skill), mixedOrder);
+    assert.equal(new Set(questions.map(question => question.lessonId)).size, 12);
+    for (const question of questions) assert.deepEqual(question, seeded.get(question.id));
+    sets.push(questions.map(question => question.id).join());
+  }
+  assert.ok(new Set(sets).size > 1, 'Five draws returned the same set.');
 
-  const prompt = 'Câu hỏi tổng hợp đã cập nhật trong SQLite.';
-  db.prepare('UPDATE questions SET prompt = ?, answer = ? WHERE id = ?').run(prompt, 1, 'k1-meaning');
-  assert.deepEqual(await jsonResponse(base, path), [{ ...expected[0], prompt, answer: 1 }, ...expected.slice(1)]);
+  db.prepare('UPDATE questions SET prompt = ?').run('Câu hỏi đã cập nhật trong SQLite.');
+  assert.ok((await jsonResponse(base, mixedPath)).every(question => question.prompt === 'Câu hỏi đã cập nhật trong SQLite.'));
 
-  const response = await fetch(`${base}${path}`, { method: 'POST' });
+  const response = await fetch(`${base}${mixedPath}`, { method: 'POST' });
   assert.equal(response.status, 405);
   assert.equal(response.headers.get('allow'), 'GET');
 });
 
-test('N5 mixed practice returns a retryable 503 for missing questions or mismatched scope', async t => {
+test('N5 mixed practice repeats a lesson only when needed and returns a retryable 503 when a skill runs short', async t => {
   const { base, db } = await context(t, { serve: true });
-  const path = '/api/practice/n5-mixed';
-  db.prepare('DELETE FROM questions WHERE id = ?').run('k2-reading');
-  assert.deepEqual(await jsonResponse(base, path, 503), await mixedFixture('unavailable.json'));
-  seedDatabase(db, await seedFixture('k2'));
+  const keepLessons = (prefix, ...ids) => db.prepare(`DELETE FROM lessons WHERE id LIKE ? AND id NOT IN (${ids.map(() => '?').join()})`).run(`${prefix}%`, ...ids);
+  keepLessons('k', 'k1', 'k2');
+  const kanji = (await jsonResponse(base, mixedPath)).slice(0, 4);
+  assert.deepEqual(new Set(kanji.slice(0, 2).map(question => question.lessonId)), new Set(['k1', 'k2']));
+  assert.equal(new Set(kanji.map(question => question.id)).size, 4);
 
-  for (const update of [
-    "UPDATE lessons SET skill = 'Ngữ pháp' WHERE id = 'v1'",
-    "UPDATE lessons SET level = 'N4' WHERE id = 'v1'",
-  ]) {
-    db.exec(update);
-    const { error } = await jsonResponse(base, path, 503);
-    assert.equal(error.code, 'PRACTICE_UNAVAILABLE');
-    assert.match(error.message, /cấp độ.*cơ cấu kỹ năng/);
-    seedDatabase(db, await seedFixture('v1'));
+  keepLessons('k', 'k1');
+  assert.equal((await jsonResponse(base, mixedPath)).length, 12);
+  db.prepare("DELETE FROM questions WHERE id = 'k1-meaning'").run();
+  assert.deepEqual(await jsonResponse(base, mixedPath, 503), await mixedFixture('unavailable.json'));
+  seedDatabase(db, await seedFixture('k1'));
+  db.exec("UPDATE lessons SET level = 'N4' WHERE id = 'k1'");
+  assert.deepEqual(await jsonResponse(base, mixedPath, 503), await mixedFixture('unavailable.json'));
+});
+
+test('a word list is served only for lessons that have one and is checked when seeding', async t => {
+  const { base, db } = await context(t, { serve: true });
+  const seed = await seedFixture('k5');
+  assert.deepEqual((await jsonResponse(base, '/api/lessons/k5')).words, seed.lesson.words);
+  assert.equal(Object.hasOwn(await jsonResponse(base, '/api/lessons/k1'), 'words'), false);
+  for (const words of [[], 'words', [{ jp: '一', reading: 'いち' }], [null]]) {
+    assert.throws(() => seedDatabase(db, { ...seed, lesson: { ...seed.lesson, words } }), /word list of k5/);
   }
-  assert.deepEqual(await jsonResponse(base, path), await mixedFixture('questions.json'));
 });
 
 test('HTTP lesson and ordered questions exactly match the shared k1 contracts', async t => {
@@ -284,10 +294,10 @@ test('the passage migration upgrades the original schema and repeated seeding ad
   const oldQuestion = app.db.prepare('SELECT * FROM questions WHERE id = ?').get(question.id);
 
   app.reopen();
-  assert.deepEqual(migrateDatabase(app.db), ['002_lesson_passage.sql', '003_lesson_listening.sql', '004_move_l1_to_listening.sql']);
+  assert.deepEqual(migrateDatabase(app.db), ['002_lesson_passage.sql', '003_lesson_listening.sql', '004_move_l1_to_listening.sql', '005_lesson_words.sql']);
   assert.deepEqual(migrateDatabase(app.db), []);
   assert.deepEqual({ ...app.db.prepare('SELECT * FROM lessons WHERE id = ?').get('k1') }, {
-    ...oldLesson, passage: null, listening_json: null,
+    ...oldLesson, passage: null, listening_json: null, words_json: null,
   });
   assert.deepEqual(app.db.prepare('SELECT * FROM questions WHERE id = ?').get(question.id), oldQuestion);
 
@@ -301,6 +311,19 @@ test('the passage migration upgrades the original schema and repeated seeding ad
     .map(({ position, answer }) => [position, answer]), [[1, 0], [2, 1], [3, 2]]);
 });
 
+// Today's seeding code needs the newest schema, so this writes what Sprint 10 stored.
+function saveOldLesson(db, lesson, questions) {
+  db.prepare(`INSERT INTO lessons (id, title, skill, level, topic, japanese, reading, meaning, detail, examples_json, passage, listening_json)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(lesson.id, lesson.title, lesson.skill, lesson.level,
+    lesson.topic, lesson.japanese, lesson.reading, lesson.meaning, lesson.detail, JSON.stringify(lesson.examples),
+    lesson.passage ?? null, lesson.listening ? JSON.stringify(lesson.listening) : null);
+  const insertQuestion = db.prepare('INSERT INTO questions VALUES (?, ?, ?, ?, ?, ?, ?)');
+  for (const [index, question] of questions.entries()) {
+    insertQuestion.run(question.id, lesson.id, index + 1, question.prompt, JSON.stringify(question.options),
+      question.answer, question.explanation);
+  }
+}
+
 test('a Sprint 10 Learning database drops l1 in place and keeps every other row', async t => {
   const app = await context(t, { seed: false, migrate: false });
   const { db } = app;
@@ -310,32 +333,24 @@ test('a Sprint 10 Learning database drops l1 in place and keeps every other row'
     db.exec(await readFile(new URL(`../migrations/${version}`, import.meta.url), 'utf8'));
     record.run(version, new Date().toISOString());
   }
-  seedDatabase(db);
+  for (const { lesson, questions } of seeds) saveOldLesson(db, lesson, questions);
   db.prepare('UPDATE lessons SET passage = passage || ? WHERE id = ?').run('\n学習者のメモ。', 'r1');
   db.prepare('UPDATE questions SET explanation = ? WHERE id = ?').run('Giải thích lưu cục bộ.', 'k1-meaning');
   const snapshots = () => ({
-    lessons: app.db.prepare('SELECT * FROM lessons ORDER BY id').all().filter(lesson => lesson.id !== 'l1'),
+    lessons: app.db.prepare('SELECT * FROM lessons ORDER BY id').all().filter(lesson => lesson.id !== 'l1').map(lesson => ({ ...lesson })),
     questions: app.db.prepare('SELECT * FROM questions ORDER BY id').all().filter(question => question.lesson_id !== 'l1'),
   });
   const otherRows = snapshots();
 
   const lesson = JSON.parse(await readFile(new URL('listening-l1/lesson.json', contracts), 'utf8'));
   const questions = JSON.parse(await readFile(new URL('listening-l1/questions.json', contracts), 'utf8'));
-  db.prepare(`INSERT INTO lessons (id, title, skill, level, topic, japanese, reading, meaning, detail, examples_json, listening_json)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(lesson.id, lesson.title, lesson.skill, lesson.level,
-    lesson.topic, lesson.japanese, lesson.reading, lesson.meaning, lesson.detail, JSON.stringify(lesson.examples),
-    JSON.stringify(lesson.listening));
-  const insertQuestion = db.prepare('INSERT INTO questions VALUES (?, ?, ?, ?, ?, ?, ?)');
-  for (const [index, question] of questions.entries()) {
-    insertQuestion.run(question.id, lesson.id, index + 1, question.prompt, JSON.stringify(question.options),
-      question.answer, question.explanation);
-  }
+  saveOldLesson(db, lesson, questions);
   assert.equal(questionCounts(db).l1, 3);
 
   app.reopen();
-  assert.deepEqual(migrateDatabase(app.db), ['004_move_l1_to_listening.sql']);
+  assert.deepEqual(migrateDatabase(app.db), ['004_move_l1_to_listening.sql', '005_lesson_words.sql']);
   assert.deepEqual(migrateDatabase(app.db), []);
-  assert.deepEqual(snapshots(), otherRows);
+  assert.deepEqual(snapshots(), { ...otherRows, lessons: otherRows.lessons.map(lesson => ({ ...lesson, words_json: null })) });
   assert.deepEqual(questionCounts(app.db), seededCounts);
   assert.equal(app.db.prepare('SELECT id FROM questions WHERE lesson_id = ?').all('l1').length, 0);
   assert.throws(() => seedDatabase(app.db, { lesson, questions }), /k, v, g or r ID/);
@@ -347,10 +362,7 @@ test('a Sprint 10 Learning database drops l1 in place and keeps every other row'
   const expected = { ...template, error: { ...template.error, lessonId: 'l1' } };
   assert.deepEqual(await jsonResponse(base, '/api/lessons/l1', 404), expected);
   assert.deepEqual(await jsonResponse(base, '/api/lessons/l1/questions', 404), expected);
-  const mixed = await mixedFixture('questions.json');
-  const expectedMixed = mixed.map(question => question.id === 'k1-meaning'
-    ? { ...question, explanation: 'Giải thích lưu cục bộ.' } : question);
-  assert.deepEqual(await jsonResponse(base, '/api/practice/n5-mixed'), expectedMixed);
+  assert.equal((await jsonResponse(base, '/api/lessons/k1/questions'))[0].explanation, 'Giải thích lưu cục bộ.');
 });
 
 test('repeated seeding in a database that already has only k1 adds the missing lessons without duplicates', async t => {

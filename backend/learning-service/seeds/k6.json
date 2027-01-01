@@ -1,0 +1,239 @@
+{
+  "lesson": {
+    "id": "k6",
+    "title": "百・千・万・円 — Tiền và mua sắm",
+    "skill": "Kanji",
+    "level": "N5",
+    "topic": "Mua sắm",
+    "japanese": "百 千 万 円 何 高 安 買",
+    "reading": "ひゃく せん まん えん なに たか(い) やす(い) か(う)",
+    "meaning": "trăm, nghìn, vạn, yên, cái gì, đắt, rẻ, mua",
+    "detail": "Âm của 百 và 千 thay đổi sau một số chữ số: 三百 (さんびゃく), 六百 (ろっぴゃく), 八百 (はっぴゃく), 三千 (さんぜん), 八千 (はっせん). Mười nghìn là 一万.",
+    "words": [
+      {
+        "jp": "百",
+        "reading": "ひゃく",
+        "vi": "một trăm"
+      },
+      {
+        "jp": "千",
+        "reading": "せん",
+        "vi": "một nghìn"
+      },
+      {
+        "jp": "一万",
+        "reading": "いちまん",
+        "vi": "mười nghìn"
+      },
+      {
+        "jp": "円",
+        "reading": "えん",
+        "vi": "yên"
+      },
+      {
+        "jp": "何",
+        "reading": "なに・なん",
+        "vi": "cái gì"
+      },
+      {
+        "jp": "高い",
+        "reading": "たかい",
+        "vi": "đắt; cao"
+      },
+      {
+        "jp": "安い",
+        "reading": "やすい",
+        "vi": "rẻ"
+      },
+      {
+        "jp": "買う",
+        "reading": "かう",
+        "vi": "mua"
+      }
+    ],
+    "examples": [
+      {
+        "jp": "このかばんは五千円です。",
+        "reading": "このかばんはごせんえんです。",
+        "vi": "Cái túi này giá 5.000 yên."
+      },
+      {
+        "jp": "安いくつを買いました。",
+        "reading": "やすいくつをかいました。",
+        "vi": "Tôi đã mua đôi giày rẻ."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "k6-1",
+      "lessonId": "k6",
+      "position": 1,
+      "prompt": "「三百円」の読み方はどれですか。",
+      "options": [
+        "さんひゃくえん",
+        "さんびゃくえん",
+        "さんぴゃくえん",
+        "さんせんえん"
+      ],
+      "answer": 1,
+      "explanation": "Sau さん, 百 đổi âm thành びゃく: さんびゃくえん.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "k6-2",
+      "lessonId": "k6",
+      "position": 2,
+      "prompt": "「三千」の読み方はどれですか。",
+      "options": [
+        "さんせん",
+        "さんまん",
+        "さんびゃく",
+        "さんぜん"
+      ],
+      "answer": 3,
+      "explanation": "Sau さん, 千 đổi âm thành ぜん: さんぜん.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "k6-3",
+      "lessonId": "k6",
+      "position": 3,
+      "prompt": "“10.000 yên” viết bằng Kanji như thế nào?",
+      "options": [
+        "一万円",
+        "千円",
+        "百円",
+        "十円"
+      ],
+      "answer": 0,
+      "explanation": "Tiếng Nhật có đơn vị 万 (vạn), nên 10.000 yên là 一万円.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "k6-4",
+      "lessonId": "k6",
+      "position": 4,
+      "prompt": "「この時計は高いです。」の「高い」の読み方はどれですか。",
+      "options": [
+        "やすい",
+        "ながい",
+        "たかい",
+        "ひろい"
+      ],
+      "answer": 2,
+      "explanation": "高い đọc là たかい. Khi nói về giá, nó nghĩa là đắt.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "k6-5",
+      "lessonId": "k6",
+      "position": 5,
+      "prompt": "「安い」 có nghĩa là gì?",
+      "options": [
+        "Rẻ",
+        "Đắt",
+        "Mới",
+        "Cũ"
+      ],
+      "answer": 0,
+      "explanation": "安い (やすい) nghĩa là rẻ.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "k6-6",
+      "lessonId": "k6",
+      "position": 6,
+      "prompt": "「パンを買いました。」の「買いました」の読み方はどれですか。",
+      "options": [
+        "あいました",
+        "いいました",
+        "かいました",
+        "つかいました"
+      ],
+      "answer": 2,
+      "explanation": "買います đọc là かいます, nghĩa là mua.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "k6-7",
+      "lessonId": "k6",
+      "position": 7,
+      "prompt": "「これは何ですか。」の「何」の読み方はどれですか。",
+      "options": [
+        "なに",
+        "なん",
+        "だれ",
+        "どこ"
+      ],
+      "answer": 1,
+      "explanation": "Trước です, 何 đọc là なん: なんですか.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "k6-8",
+      "lessonId": "k6",
+      "position": 8,
+      "prompt": "「六百」の読み方はどれですか。",
+      "options": [
+        "ろくひゃく",
+        "ろくびゃく",
+        "ろっびゃく",
+        "ろっぴゃく"
+      ],
+      "answer": 3,
+      "explanation": "六百 đọc là ろっぴゃく.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "k6-9",
+      "lessonId": "k6",
+      "position": 9,
+      "prompt": "Từ nào trái nghĩa với 「高い」 khi nói về giá?",
+      "options": [
+        "大きい",
+        "新しい",
+        "安い",
+        "少ない"
+      ],
+      "answer": 2,
+      "explanation": "高い là đắt, 安い là rẻ.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "k6-10",
+      "lessonId": "k6",
+      "position": 10,
+      "prompt": "「スーパーでたまごをかいます。」 Từ 「かいます」 viết bằng Kanji như thế nào?",
+      "options": [
+        "買います",
+        "会います",
+        "行きます",
+        "言います"
+      ],
+      "answer": 0,
+      "explanation": "Mua là 買います. 会います là gặp, 行きます là đi, 言います là nói.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Mua sắm"
+    }
+  ]
+}

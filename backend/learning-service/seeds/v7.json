@@ -1,0 +1,249 @@
+{
+  "lesson": {
+    "id": "v7",
+    "title": "家の中 — Trong nhà",
+    "skill": "Từ vựng",
+    "level": "N5",
+    "topic": "Nhà ở",
+    "japanese": "家の中",
+    "reading": "いえのなか",
+    "meaning": "trong nhà",
+    "detail": "Đồ vật dùng あります: 部屋に机があります. Bật điện là 電気をつけます, tắt điện là 電気を消します (けします). Mở cửa là 開けます (あけます), đóng cửa là 閉めます (しめます).",
+    "words": [
+      {
+        "jp": "部屋",
+        "reading": "へや",
+        "vi": "phòng"
+      },
+      {
+        "jp": "台所",
+        "reading": "だいどころ",
+        "vi": "nhà bếp"
+      },
+      {
+        "jp": "お風呂",
+        "reading": "おふろ",
+        "vi": "bồn tắm; phòng tắm"
+      },
+      {
+        "jp": "トイレ",
+        "reading": "トイレ",
+        "vi": "nhà vệ sinh"
+      },
+      {
+        "jp": "机",
+        "reading": "つくえ",
+        "vi": "bàn học, bàn làm việc"
+      },
+      {
+        "jp": "いす",
+        "reading": "いす",
+        "vi": "ghế"
+      },
+      {
+        "jp": "窓",
+        "reading": "まど",
+        "vi": "cửa sổ"
+      },
+      {
+        "jp": "ドア",
+        "reading": "ドア",
+        "vi": "cửa ra vào"
+      },
+      {
+        "jp": "電気",
+        "reading": "でんき",
+        "vi": "đèn; điện"
+      },
+      {
+        "jp": "冷蔵庫",
+        "reading": "れいぞうこ",
+        "vi": "tủ lạnh"
+      }
+    ],
+    "examples": [
+      {
+        "jp": "部屋に机といすがあります。",
+        "reading": "へやにつくえといすがあります。",
+        "vi": "Trong phòng có bàn và ghế."
+      },
+      {
+        "jp": "窓を開けてください。",
+        "reading": "まどをあけてください。",
+        "vi": "Hãy mở cửa sổ."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "v7-1",
+      "lessonId": "v7",
+      "position": 1,
+      "prompt": "「窓（まど）」 có nghĩa là gì?",
+      "options": [
+        "Cửa ra vào",
+        "Cửa sổ",
+        "Cái bàn",
+        "Cái ghế"
+      ],
+      "answer": 1,
+      "explanation": "窓 (まど) là cửa sổ; cửa ra vào là ドア.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Nhà ở"
+    },
+    {
+      "id": "v7-2",
+      "lessonId": "v7",
+      "position": 2,
+      "prompt": "“Nhà bếp” trong tiếng Nhật là từ nào?",
+      "options": [
+        "台所（だいどころ）",
+        "部屋（へや）",
+        "お風呂（おふろ）",
+        "トイレ"
+      ],
+      "answer": 0,
+      "explanation": "台所 (だいどころ) là nhà bếp.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Nhà ở"
+    },
+    {
+      "id": "v7-3",
+      "lessonId": "v7",
+      "position": 3,
+      "prompt": "「机」の読み方はどれですか。",
+      "options": [
+        "いす",
+        "まど",
+        "へや",
+        "つくえ"
+      ],
+      "answer": 3,
+      "explanation": "机 đọc là つくえ, nghĩa là bàn.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Nhà ở"
+    },
+    {
+      "id": "v7-4",
+      "lessonId": "v7",
+      "position": 4,
+      "prompt": "「牛乳は（　）にあります。」 Sữa thường để ở đâu?",
+      "options": [
+        "お風呂",
+        "窓",
+        "冷蔵庫",
+        "いす"
+      ],
+      "answer": 2,
+      "explanation": "冷蔵庫 (れいぞうこ) là tủ lạnh.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Nhà ở"
+    },
+    {
+      "id": "v7-5",
+      "lessonId": "v7",
+      "position": 5,
+      "prompt": "Chọn từ để câu 「暗いですから、（　）をつけてください。」 có nghĩa “Trời tối rồi, hãy bật đèn lên.”",
+      "options": [
+        "窓",
+        "ドア",
+        "電気",
+        "机"
+      ],
+      "answer": 2,
+      "explanation": "電気をつけます nghĩa là bật đèn.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Nhà ở"
+    },
+    {
+      "id": "v7-6",
+      "lessonId": "v7",
+      "position": 6,
+      "prompt": "「部屋」の読み方はどれですか。",
+      "options": [
+        "へや",
+        "いえ",
+        "だいどころ",
+        "まど"
+      ],
+      "answer": 0,
+      "explanation": "部屋 đọc là へや, nghĩa là phòng.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Nhà ở"
+    },
+    {
+      "id": "v7-7",
+      "lessonId": "v7",
+      "position": 7,
+      "prompt": "「（　）に入ります。」 Từ nào ghép vào để có nghĩa “đi tắm”?",
+      "options": [
+        "台所",
+        "冷蔵庫",
+        "電気",
+        "お風呂"
+      ],
+      "answer": 3,
+      "explanation": "お風呂に入ります nghĩa là đi tắm (vào bồn).",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Nhà ở"
+    },
+    {
+      "id": "v7-8",
+      "lessonId": "v7",
+      "position": 8,
+      "prompt": "「ドアを閉めてください。」 có nghĩa là gì?",
+      "options": [
+        "Hãy mở cửa.",
+        "Hãy đóng cửa.",
+        "Hãy bật đèn.",
+        "Hãy mở cửa sổ."
+      ],
+      "answer": 1,
+      "explanation": "閉めます (しめます) là đóng, ドア là cửa.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Nhà ở"
+    },
+    {
+      "id": "v7-9",
+      "lessonId": "v7",
+      "position": 9,
+      "prompt": "Từ nào chỉ đồ vật để ngồi?",
+      "options": [
+        "いす",
+        "机（つくえ）",
+        "窓（まど）",
+        "冷蔵庫（れいぞうこ）"
+      ],
+      "answer": 0,
+      "explanation": "いす là ghế.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Nhà ở"
+    },
+    {
+      "id": "v7-10",
+      "lessonId": "v7",
+      "position": 10,
+      "prompt": "「台所で何をしますか。」 Câu trả lời nào phù hợp nhất?",
+      "options": [
+        "寝ます。",
+        "手紙を出します。",
+        "料理をします。",
+        "電車に乗ります。"
+      ],
+      "answer": 2,
+      "explanation": "台所 là nhà bếp, nơi nấu ăn: 料理をします (りょうりをします).",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Nhà ở"
+    }
+  ]
+}

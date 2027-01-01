@@ -6,8 +6,7 @@ const contractsRoot = new URL('../../../shared/api-contracts/', import.meta.url)
 // so a new lesson can be saved without changing or redeploying this service.
 const lessonSkills = { k: 'Kanji', v: 'Từ vựng', g: 'Ngữ pháp', r: 'Đọc hiểu', l: 'Nghe hiểu' };
 const lessonIdFormat = /^([kvgrl])[1-9]\d{0,5}$/;
-const maxLessonQuestions = 50;
-const mixedContract = JSON.parse(readFileSync(new URL('practice-n5-mixed/questions.json', contractsRoot), 'utf8'));
+const maxQuestions = 50;
 const mixedSkills = new Map([['kanji', 'Kanji'], ['vocabulary', 'Từ vựng'], ['grammar', 'Ngữ pháp']]);
 const mockContract = JSON.parse(readFileSync(new URL('mock-n5/exam.json', contractsRoot), 'utf8'));
 const mockQuestions = new Map(mockContract.questions.map(question => [question.id, question]));
@@ -95,17 +94,31 @@ function readLessonAttempt(value) {
 
   // The snapshot is the only record of the lesson here: it has to agree with itself.
   const { questionIds } = value;
-  if (!Array.isArray(questionIds) || !questionIds.length || questionIds.length > maxLessonQuestions
+  if (!Array.isArray(questionIds) || !questionIds.length || questionIds.length > maxQuestions
     || !questionIds.every(id => isText(id) && id.startsWith(`${lessonId}-`))) return null;
   const graded = readGradedQuestions(value, questionIds.map(id => ({ id, lessonId, skill })));
   return graded ? { lessonId, ...(lessonTitle !== undefined ? { lessonTitle } : {}),
     ...(passage !== undefined ? { passage } : {}), ...(listening ? { listening } : {}), ...graded } : null;
 }
 
+// Learning draws the questions at random, so the set only has to agree with itself and
+// hold every skill.
+function readMixedSet(value) {
+  const { questionIds } = value;
+  if (!Array.isArray(questionIds) || !questionIds.length || questionIds.length > maxQuestions) return null;
+  const expected = questionIds.map(id => {
+    const lessonId = typeof id === 'string' ? id.split('-', 1)[0] : undefined;
+    return { id, lessonId: isProgressLessonId(lessonId) ? lessonId : null, skill: lessonSkills[lessonId?.[0]] };
+  });
+  if (![...mixedSkills.values()].every(skill => expected.some(question => question.skill === skill))
+    || !expected.every(question => [...mixedSkills.values()].includes(question.skill))) return null;
+  return readGradedQuestions(value, expected);
+}
+
 function readMixedAttempt(value, findOriginal) {
   const { lessonId, lessonTitle, passage, listening, exam, completionReason, missedRetryOf, retrySkill } = value;
   if ([lessonId, lessonTitle, passage, listening, exam, completionReason].some(field => field !== undefined)) return null;
-  if (missedRetryOf === undefined && retrySkill === undefined) return readGradedQuestions(value, mixedContract);
+  if (missedRetryOf === undefined && retrySkill === undefined) return readMixedSet(value);
 
   const skill = mixedSkills.get(retrySkill);
   if (missedRetryOf === undefined || !skill) return null;

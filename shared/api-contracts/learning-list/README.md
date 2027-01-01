@@ -1,6 +1,6 @@
 # Danh sách bài học N5
 
-`GET /api/lessons?level=N5` trả `200 OK` với `Content-Type: application/json; charset=utf-8`. Body là mảng trực tiếp, sắp xếp theo `id` tăng dần. Mỗi phần tử gồm các trường sau.
+`GET /api/lessons?level=N5` trả `200 OK` với `Content-Type: application/json; charset=utf-8`. Body là mảng trực tiếp, sắp xếp theo chữ đầu của `id` rồi đến số, nên `k2` đứng trước `k10`. Mỗi phần tử gồm các trường sau.
 
 ```json
 {

@@ -30,12 +30,9 @@ export function createLearningServer(db) {
         return;
       }
       if (isN5Mixed) {
-        const { questions, error } = repository.getN5MixedQuestions();
-        if (error) {
-          const message = error === 'missing'
-            ? 'Bộ luyện tổng hợp N5 chưa có đủ sáu câu hỏi.'
-            : 'Câu hỏi trong bộ luyện tổng hợp N5 không đúng cấp độ, bài học hoặc cơ cấu kỹ năng.';
-          sendJson(response, 503, { error: { code: 'PRACTICE_UNAVAILABLE', message } });
+        const questions = repository.getN5MixedQuestions();
+        if (!questions) {
+          sendJson(response, 503, { error: { code: 'PRACTICE_UNAVAILABLE', message: 'Chưa có đủ câu hỏi cho bộ luyện tổng hợp N5.' } });
           return;
         }
         sendJson(response, 200, questions);

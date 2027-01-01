@@ -1,0 +1,249 @@
+{
+  "lesson": {
+    "id": "v8",
+    "title": "買い物 — Đi mua sắm",
+    "skill": "Từ vựng",
+    "level": "N5",
+    "topic": "Mua sắm",
+    "japanese": "買い物",
+    "reading": "かいもの",
+    "meaning": "mua sắm",
+    "detail": "Hỏi giá: いくらですか. Mặc áo dùng 着ます (きます), mang giày và mặc quần dùng はきます, đội mũ dùng かぶります.",
+    "words": [
+      {
+        "jp": "スーパー",
+        "reading": "スーパー",
+        "vi": "siêu thị"
+      },
+      {
+        "jp": "デパート",
+        "reading": "デパート",
+        "vi": "trung tâm thương mại"
+      },
+      {
+        "jp": "お金",
+        "reading": "おかね",
+        "vi": "tiền"
+      },
+      {
+        "jp": "財布",
+        "reading": "さいふ",
+        "vi": "ví"
+      },
+      {
+        "jp": "服",
+        "reading": "ふく",
+        "vi": "quần áo"
+      },
+      {
+        "jp": "靴",
+        "reading": "くつ",
+        "vi": "giày"
+      },
+      {
+        "jp": "かばん",
+        "reading": "かばん",
+        "vi": "cặp, túi xách"
+      },
+      {
+        "jp": "帽子",
+        "reading": "ぼうし",
+        "vi": "mũ"
+      },
+      {
+        "jp": "傘",
+        "reading": "かさ",
+        "vi": "ô, dù"
+      },
+      {
+        "jp": "いくら",
+        "reading": "いくら",
+        "vi": "bao nhiêu tiền"
+      }
+    ],
+    "examples": [
+      {
+        "jp": "このかばんはいくらですか。",
+        "reading": "このかばんはいくらですか。",
+        "vi": "Cái túi này giá bao nhiêu?"
+      },
+      {
+        "jp": "デパートで靴を買いました。",
+        "reading": "デパートでくつをかいました。",
+        "vi": "Tôi đã mua giày ở trung tâm thương mại."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "v8-1",
+      "lessonId": "v8",
+      "position": 1,
+      "prompt": "「財布（さいふ）」 có nghĩa là gì?",
+      "options": [
+        "Cái mũ",
+        "Cái ô",
+        "Cái ví",
+        "Đôi giày"
+      ],
+      "answer": 2,
+      "explanation": "財布 (さいふ) là ví tiền.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "v8-2",
+      "lessonId": "v8",
+      "position": 2,
+      "prompt": "“Giày” trong tiếng Nhật là từ nào?",
+      "options": [
+        "服（ふく）",
+        "傘（かさ）",
+        "帽子（ぼうし）",
+        "靴（くつ）"
+      ],
+      "answer": 3,
+      "explanation": "靴 (くつ) là giày.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "v8-3",
+      "lessonId": "v8",
+      "position": 3,
+      "prompt": "「服」の読み方はどれですか。",
+      "options": [
+        "くつ",
+        "ふく",
+        "かさ",
+        "さいふ"
+      ],
+      "answer": 1,
+      "explanation": "服 đọc là ふく, nghĩa là quần áo.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "v8-4",
+      "lessonId": "v8",
+      "position": 4,
+      "prompt": "Bạn muốn hỏi giá một cái mũ. Câu nào đúng?",
+      "options": [
+        "この帽子はいくらですか。",
+        "この帽子はどこですか。",
+        "この帽子はだれのですか。",
+        "この帽子はいつですか。"
+      ],
+      "answer": 0,
+      "explanation": "Hỏi giá dùng いくら.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "v8-5",
+      "lessonId": "v8",
+      "position": 5,
+      "prompt": "Chọn từ để câu 「雨ですから、（　）を持っていきます。」 có nghĩa “Trời mưa nên tôi mang ô theo.”",
+      "options": [
+        "靴",
+        "傘",
+        "帽子",
+        "財布"
+      ],
+      "answer": 1,
+      "explanation": "傘 (かさ) là ô, dù.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "v8-6",
+      "lessonId": "v8",
+      "position": 6,
+      "prompt": "「財布の中に（　）がありません。」 Từ nào hợp nghĩa nhất?",
+      "options": [
+        "デパート",
+        "スーパー",
+        "傘",
+        "お金"
+      ],
+      "answer": 3,
+      "explanation": "Trong ví thường có tiền: お金 (おかね).",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "v8-7",
+      "lessonId": "v8",
+      "position": 7,
+      "prompt": "「帽子」の読み方はどれですか。",
+      "options": [
+        "ぼうし",
+        "ほし",
+        "かばん",
+        "ふうし"
+      ],
+      "answer": 0,
+      "explanation": "帽子 đọc là ぼうし, nghĩa là mũ.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "v8-8",
+      "lessonId": "v8",
+      "position": 8,
+      "prompt": "Chọn từ để câu 「帽子を（　）。」 có nghĩa “Tôi đội mũ.”",
+      "options": [
+        "着ます",
+        "はきます",
+        "かぶります",
+        "飲みます"
+      ],
+      "answer": 2,
+      "explanation": "Đội mũ dùng かぶります; 着ます dùng cho áo, はきます dùng cho giày và quần.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "v8-9",
+      "lessonId": "v8",
+      "position": 9,
+      "prompt": "「スーパーへ買い物に行きます。」 Người này đi đâu?",
+      "options": [
+        "Trung tâm thương mại",
+        "Siêu thị",
+        "Ngân hàng",
+        "Nhà ga"
+      ],
+      "answer": 1,
+      "explanation": "スーパー là siêu thị; 買い物に行きます là đi mua sắm.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Mua sắm"
+    },
+    {
+      "id": "v8-10",
+      "lessonId": "v8",
+      "position": 10,
+      "prompt": "「このかばんは三千円です。あのかばんは五千円です。」 Câu nào đúng?",
+      "options": [
+        "このかばんは安いです。",
+        "このかばんは高いです。",
+        "あのかばんは安いです。",
+        "かばんは同じ値段です。"
+      ],
+      "answer": 0,
+      "explanation": "3.000 yên rẻ hơn 5.000 yên, nên so với túi kia thì túi này rẻ (安い).",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Mua sắm"
+    }
+  ]
+}

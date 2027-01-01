@@ -58,6 +58,8 @@ function text(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+const isPhrase = value => Boolean(value) && ['jp', 'reading', 'vi'].every(field => text(value[field]));
+
 function validateSeed(seed) {
   const { lesson, questions } = seed ?? {};
   const prefix = lessonIdFormat.exec(lesson?.id)?.[1];
@@ -69,8 +71,11 @@ function validateSeed(seed) {
   if (!lessonFields.every(field => text(lesson[field]))
     || lesson.level !== 'N5' || lesson.skill !== skillsByPrefix[prefix]
     || !Array.isArray(lesson.examples) || (!isReading && !lesson.examples.length)
-    || !lesson.examples.every(example => example && ['jp', 'reading', 'vi'].every(field => text(example[field])))) {
+    || !lesson.examples.every(isPhrase)) {
     throw new Error(`Seed must contain the complete N5 ${id} lesson and its examples.`);
+  }
+  if (lesson.words !== undefined && (!Array.isArray(lesson.words) || !lesson.words.length || !lesson.words.every(isPhrase))) {
+    throw new Error(`The word list of ${id} needs jp, reading and vi for every word.`);
   }
   if (isReading ? !text(lesson.passage) : lesson.passage !== undefined) {
     throw new Error(`Only reading lessons have a passage, and it cannot be empty: ${id}.`);
@@ -106,13 +111,13 @@ export function seedDatabase(db, seed) {
   const seeds = seed === undefined ? readSeeds() : [seed];
   seeds.forEach(validateSeed);
   const saveLesson = db.prepare(`INSERT INTO lessons
-    (id, title, skill, level, topic, japanese, reading, meaning, detail, examples_json, passage)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    (id, title, skill, level, topic, japanese, reading, meaning, detail, examples_json, passage, words_json)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       title = excluded.title, skill = excluded.skill, level = excluded.level,
       topic = excluded.topic, japanese = excluded.japanese, reading = excluded.reading,
       meaning = excluded.meaning, detail = excluded.detail, examples_json = excluded.examples_json,
-      passage = excluded.passage`);
+      passage = excluded.passage, words_json = excluded.words_json`);
   const removeQuestions = db.prepare('DELETE FROM questions WHERE lesson_id = ?');
   const saveQuestion = db.prepare(`INSERT INTO questions
     (id, lesson_id, position, prompt, options_json, answer, explanation)
@@ -120,7 +125,7 @@ export function seedDatabase(db, seed) {
   return transaction(db, () => seeds.map(({ lesson, questions }) => {
     saveLesson.run(lesson.id, lesson.title, lesson.skill, lesson.level, lesson.topic,
       lesson.japanese, lesson.reading, lesson.meaning, lesson.detail, JSON.stringify(lesson.examples),
-      lesson.passage ?? null);
+      lesson.passage ?? null, lesson.words ? JSON.stringify(lesson.words) : null);
     // Replace the whole set so renamed, reordered or removed questions leave nothing behind.
     removeQuestions.run(lesson.id);
     questions.forEach(question => {

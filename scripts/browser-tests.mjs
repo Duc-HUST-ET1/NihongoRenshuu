@@ -1,4 +1,4 @@
-// Runs every browser suite against a running app: node scripts/browser-tests.mjs [url] [--outages]
+// Runs every browser suite against a running app: node scripts/browser-tests.mjs [url] [--outages] [--suite name]
 // The suites register accounts, so the app must use databases that can be thrown away.
 // --outages lets the Progress suite really stop and start services of the Compose stack.
 import { execFile, spawn } from 'node:child_process';
@@ -12,7 +12,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { CdpConnection } from '../frontend/web/tests/browser-cdp.mjs';
 
 const run = promisify(execFile);
-const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { outages: { type: 'boolean' } } });
+const { values: options, positionals } = parseArgs({ allowPositionals: true, options: {
+  outages: { type: 'boolean' }, suite: { type: 'string', multiple: true },
+} });
 const url = new URL(positionals[0] ?? 'http://localhost:8080').origin;
 const root = fileURLToPath(new URL('..', import.meta.url));
 const tests = join(root, 'frontend/web/tests');
@@ -120,6 +122,9 @@ async function runSuite(program, file, outages = false) {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}: ${result.passed} checks, ${seconds} s${ok ? '' : ` (exit ${result.code})`}`);
   if (!ok) {
     console.error(result.output.trimEnd());
+    // Shown on the run page of GitHub Actions, where the full log needs a sign-in.
+    const reason = result.output.split('\n').filter(line => !line.startsWith('PASS ')).join('\n').trim().slice(0, 1500);
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=Browser suite ${name}::${reason.replaceAll('%', '%25').replaceAll('\r', '').replaceAll('\n', '%0A')}`);
     process.exitCode = 1;
   }
 }
@@ -127,9 +132,11 @@ async function runSuite(program, file, outages = false) {
 const program = await findBrowser();
 await mkdir(logs, { recursive: true });
 console.log(`Testing ${url} with ${program}. Logs: ${logs}`);
-const files = (await readdir(tests)).filter(name => name.endsWith('.e2e.mjs'));
+const all = (await readdir(tests)).filter(name => name.endsWith('.e2e.mjs'));
+const files = options.suite ? options.suite.map(name => `${name}.e2e.mjs`) : all;
+for (const file of files) if (!all.includes(file)) throw new Error(`No suite ${file}. Found: ${all.join(', ')}`);
 // Stopping a service would break the other suites, so the outage run waits until they are done.
-const alone = options.outages ? ['progress.e2e.mjs'] : [];
+const alone = options.outages ? files.filter(name => name === 'progress.e2e.mjs') : [];
 // The longest suite goes first, so it does not run on its own at the end.
 const queue = files.filter(name => !alone.includes(name))
   .sort((a, b) => Number(b.startsWith('learning-')) - Number(a.startsWith('learning-')));

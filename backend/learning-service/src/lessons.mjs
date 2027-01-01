@@ -1,11 +1,6 @@
-const n5MixedSelection = [
-  { id: 'k1-meaning', lessonId: 'k1', skill: 'Kanji' },
-  { id: 'k2-reading', lessonId: 'k2', skill: 'Kanji' },
-  { id: 'v1-request', lessonId: 'v1', skill: 'Từ vựng' },
-  { id: 'v1-complete', lessonId: 'v1', skill: 'Từ vựng' },
-  { id: 'g1-form', lessonId: 'g1', skill: 'Ngữ pháp' },
-  { id: 'g1-write', lessonId: 'g1', skill: 'Ngữ pháp' },
-];
+// Mixed practice covers the skills that need no passage or recording, in this order.
+const mixedSkills = ['Kanji', 'Từ vựng', 'Ngữ pháp'];
+const questionsPerSkill = 4;
 
 const questionFields = `SELECT
   q.id, q.lesson_id AS lessonId, q.prompt, q.options_json, q.answer, q.explanation,
@@ -21,15 +16,16 @@ export function createLessonRepository(db) {
     l.id, l.title, l.level, l.skill, l.topic, l.japanese, l.reading, l.meaning,
     COUNT(q.id) AS questionCount
     FROM lessons l LEFT JOIN questions q ON q.lesson_id = l.id
-    WHERE l.level = ? GROUP BY l.id ORDER BY l.id ASC`);
+    WHERE l.level = ? GROUP BY l.id ORDER BY substr(l.id, 1, 1), CAST(substr(l.id, 2) AS INTEGER), l.id`);
   const lessonById = db.prepare(`SELECT
-    id, title, skill, level, topic, japanese, reading, meaning, detail, examples_json, passage
+    id, title, skill, level, topic, japanese, reading, meaning, detail, examples_json, passage, words_json
     FROM lessons WHERE id = ?`);
   const questionsByLesson = db.prepare(`${questionFields}
     WHERE q.lesson_id = ? ORDER BY q.position ASC`);
-  const mixedIds = n5MixedSelection.map(({ id }) => id);
-  const mixedQuestions = db.prepare(`${questionFields}
-    WHERE q.id IN (${mixedIds.map(() => '?').join(', ')})`);
+  // One question from each lesson comes first, so a set repeats a lesson only when there are too few.
+  const randomQuestions = db.prepare(`${questionFields}
+    JOIN (SELECT id, ROW_NUMBER() OVER (PARTITION BY lesson_id ORDER BY random()) AS pick FROM questions) r ON r.id = q.id
+    WHERE l.level = 'N5' AND l.skill = ? ORDER BY r.pick, random() LIMIT ?`);
 
   return {
     listLessons(level) {
@@ -38,24 +34,17 @@ export function createLessonRepository(db) {
     getLesson(id) {
       const row = lessonById.get(id);
       if (!row) return null;
-      const { examples_json, passage, ...lesson } = row;
-      return { ...lesson, examples: JSON.parse(examples_json), ...(passage === null ? {} : { passage }) };
+      const { examples_json, passage, words_json, ...lesson } = row;
+      return { ...lesson, ...(words_json === null ? {} : { words: JSON.parse(words_json) }),
+        examples: JSON.parse(examples_json), ...(passage === null ? {} : { passage }) };
     },
     getQuestions(lessonId) {
       return questionsByLesson.all(lessonId).map(questionFromRow);
     },
+    // Null when a skill has too few questions for a full set.
     getN5MixedQuestions() {
-      const rows = mixedQuestions.all(...mixedIds);
-      if (rows.length !== mixedIds.length) return { error: 'missing' };
-
-      const byId = new Map(rows.map(row => [row.id, row]));
-      const ordered = mixedIds.map(id => byId.get(id));
-      const matchesScope = ordered.every((row, index) => {
-        const { lessonId, skill } = n5MixedSelection[index];
-        return row?.level === 'N5' && row.lessonId === lessonId && row.skill === skill;
-      });
-      if (!matchesScope) return { error: 'scope' };
-      return { questions: ordered.map(questionFromRow) };
+      const sets = mixedSkills.map(skill => randomQuestions.all(skill, questionsPerSkill));
+      return sets.every(rows => rows.length === questionsPerSkill) ? sets.flat().map(questionFromRow) : null;
     },
   };
 }

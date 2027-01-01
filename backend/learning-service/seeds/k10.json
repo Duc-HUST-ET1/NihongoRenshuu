@@ -1,0 +1,239 @@
+{
+  "lesson": {
+    "id": "k10",
+    "title": "学・読・書・話 — Học tập",
+    "skill": "Kanji",
+    "level": "N5",
+    "topic": "Trường học",
+    "japanese": "学 校 本 語 読 書 話 聞",
+    "reading": "がく こう ほん ご よ(む) か(く) はな(す) き(く)",
+    "meaning": "học, trường, sách, ngôn ngữ, đọc, viết, nói, nghe",
+    "detail": "Bốn chữ 読・書・話・聞 là bốn kỹ năng: đọc, viết, nói, nghe. Chữ 語 đứng sau tên nước để chỉ ngôn ngữ: ベトナム語 là tiếng Việt.",
+    "words": [
+      {
+        "jp": "学校",
+        "reading": "がっこう",
+        "vi": "trường học"
+      },
+      {
+        "jp": "学生",
+        "reading": "がくせい",
+        "vi": "học sinh, sinh viên"
+      },
+      {
+        "jp": "本",
+        "reading": "ほん",
+        "vi": "sách"
+      },
+      {
+        "jp": "日本語",
+        "reading": "にほんご",
+        "vi": "tiếng Nhật"
+      },
+      {
+        "jp": "読む",
+        "reading": "よむ",
+        "vi": "đọc"
+      },
+      {
+        "jp": "書く",
+        "reading": "かく",
+        "vi": "viết"
+      },
+      {
+        "jp": "話す",
+        "reading": "はなす",
+        "vi": "nói"
+      },
+      {
+        "jp": "聞く",
+        "reading": "きく",
+        "vi": "nghe; hỏi"
+      }
+    ],
+    "examples": [
+      {
+        "jp": "図書館で本を読みます。",
+        "reading": "としょかんでほんをよみます。",
+        "vi": "Tôi đọc sách ở thư viện."
+      },
+      {
+        "jp": "日本語で話してください。",
+        "reading": "にほんごではなしてください。",
+        "vi": "Hãy nói bằng tiếng Nhật."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "k10-1",
+      "lessonId": "k10",
+      "position": 1,
+      "prompt": "「学生」の読み方はどれですか。",
+      "options": [
+        "がっせい",
+        "せんせい",
+        "がくせい",
+        "がっこう"
+      ],
+      "answer": 2,
+      "explanation": "学生 đọc là がくせい, nghĩa là học sinh, sinh viên.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Trường học"
+    },
+    {
+      "id": "k10-2",
+      "lessonId": "k10",
+      "position": 2,
+      "prompt": "「本を読みます。」の「読みます」の読み方はどれですか。",
+      "options": [
+        "かきます",
+        "のみます",
+        "やすみます",
+        "よみます"
+      ],
+      "answer": 3,
+      "explanation": "読みます đọc là よみます, nghĩa là đọc.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Trường học"
+    },
+    {
+      "id": "k10-3",
+      "lessonId": "k10",
+      "position": 3,
+      "prompt": "「手紙を書きます。」の「書きます」の読み方はどれですか。",
+      "options": [
+        "ききます",
+        "かきます",
+        "いきます",
+        "よみます"
+      ],
+      "answer": 1,
+      "explanation": "書きます đọc là かきます, nghĩa là viết.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Trường học"
+    },
+    {
+      "id": "k10-4",
+      "lessonId": "k10",
+      "position": 4,
+      "prompt": "「音楽を聞きます。」の「聞きます」の読み方はどれですか。",
+      "options": [
+        "ききます",
+        "かきます",
+        "はなします",
+        "みます"
+      ],
+      "answer": 0,
+      "explanation": "聞きます đọc là ききます, nghĩa là nghe.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Trường học"
+    },
+    {
+      "id": "k10-5",
+      "lessonId": "k10",
+      "position": 5,
+      "prompt": "「話します」 có nghĩa là gì?",
+      "options": [
+        "Nghe",
+        "Nói",
+        "Đọc",
+        "Viết"
+      ],
+      "answer": 1,
+      "explanation": "話します (はなします) nghĩa là nói, nói chuyện.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Trường học"
+    },
+    {
+      "id": "k10-6",
+      "lessonId": "k10",
+      "position": 6,
+      "prompt": "「日本語」の読み方はどれですか。",
+      "options": [
+        "にほんこ",
+        "にほんじん",
+        "にほんごう",
+        "にほんご"
+      ],
+      "answer": 3,
+      "explanation": "語 đọc là ご: にほんご, tiếng Nhật. にほんじん là người Nhật.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Trường học"
+    },
+    {
+      "id": "k10-7",
+      "lessonId": "k10",
+      "position": 7,
+      "prompt": "「がっこう」 viết bằng Kanji như thế nào?",
+      "options": [
+        "学校",
+        "学生",
+        "大学",
+        "高校"
+      ],
+      "answer": 0,
+      "explanation": "がっこう là 学校. 大学 là だいがく, 高校 là こうこう.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Trường học"
+    },
+    {
+      "id": "k10-8",
+      "lessonId": "k10",
+      "position": 8,
+      "prompt": "「父は新聞を読みます。」の「新聞」の読み方はどれですか。",
+      "options": [
+        "しんもん",
+        "ざっし",
+        "しんぶん",
+        "しんふん"
+      ],
+      "answer": 2,
+      "explanation": "聞 trong 新聞 đọc là ぶん: しんぶん, nghĩa là báo.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Trường học"
+    },
+    {
+      "id": "k10-9",
+      "lessonId": "k10",
+      "position": 9,
+      "prompt": "「友だちと日本語で話しました。」 có nghĩa là gì?",
+      "options": [
+        "Tôi đã đọc sách tiếng Nhật với bạn.",
+        "Tôi đã nói chuyện với bạn bằng tiếng Nhật.",
+        "Tôi đã nghe bạn nói về nước Nhật.",
+        "Tôi đã viết thư cho bạn bằng tiếng Nhật."
+      ],
+      "answer": 1,
+      "explanation": "と chỉ người cùng làm, で chỉ phương tiện: 日本語で話しました là đã nói bằng tiếng Nhật.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Trường học"
+    },
+    {
+      "id": "k10-10",
+      "lessonId": "k10",
+      "position": 10,
+      "prompt": "Chọn từ để câu 「ここに名前を（　）ください。」 có nghĩa “Hãy viết tên vào đây.”",
+      "options": [
+        "書いて",
+        "読んで",
+        "聞いて",
+        "話して"
+      ],
+      "answer": 0,
+      "explanation": "書きます (viết) đổi sang thể て là 書いて.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Trường học"
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "lesson": {
+    "id": "r4",
+    "title": "Lời giới thiệu của Linh",
+    "skill": "Đọc hiểu",
+    "level": "N5",
+    "topic": "Giới thiệu",
+    "japanese": "リンさんの自己紹介",
+    "reading": "リンさんのじこしょうかい",
+    "meaning": "Linh tự giới thiệu",
+    "detail": "Đọc lời giới thiệu để tìm nơi học, số người trong gia đình, nghề nghiệp và sở thích.",
+    "examples": [],
+    "passage": "はじめまして。私はリンです。ベトナムから来ました。今、東京の大学で日本語を勉強しています。家族は四人です。父と母と弟がいます。父は会社員で、母は高校の先生です。弟は十五歳です。私は料理が好きです。日曜日、よく友だちとベトナム料理を作ります。どうぞよろしくお願いします。"
+  },
+  "questions": [
+    {
+      "id": "r4-1",
+      "lessonId": "r4",
+      "position": 1,
+      "prompt": "リンさんはどこで日本語を勉強していますか。",
+      "options": [
+        "ベトナムの大学",
+        "東京の高校",
+        "東京の大学",
+        "日本の会社"
+      ],
+      "answer": 2,
+      "explanation": "「東京の大学で日本語を勉強しています」 nghĩa là đang học ở một trường đại học tại Tokyo.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Giới thiệu"
+    },
+    {
+      "id": "r4-2",
+      "lessonId": "r4",
+      "position": 2,
+      "prompt": "リンさんの家族は何人ですか。",
+      "options": [
+        "四人",
+        "三人",
+        "五人",
+        "二人"
+      ],
+      "answer": 0,
+      "explanation": "「家族は四人です」: bố, mẹ, em trai và Linh.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Giới thiệu"
+    },
+    {
+      "id": "r4-3",
+      "lessonId": "r4",
+      "position": 3,
+      "prompt": "リンさんのお母さんの仕事は何ですか。",
+      "options": [
+        "会社員",
+        "医者",
+        "大学の先生",
+        "高校の先生"
+      ],
+      "answer": 3,
+      "explanation": "「母は高校の先生です」. Nhân viên công ty là bố của Linh.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Giới thiệu"
+    },
+    {
+      "id": "r4-4",
+      "lessonId": "r4",
+      "position": 4,
+      "prompt": "十五歳の人はだれですか。",
+      "options": [
+        "リンさん",
+        "リンさんの弟",
+        "リンさんの友だち",
+        "リンさんの妹"
+      ],
+      "answer": 1,
+      "explanation": "「弟は十五歳です」 nghĩa là em trai 15 tuổi.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Giới thiệu"
+    },
+    {
+      "id": "r4-5",
+      "lessonId": "r4",
+      "position": 5,
+      "prompt": "リンさんは日曜日によく何をしますか。",
+      "options": [
+        "母と料理を作ります。",
+        "日本語を教えます。",
+        "ベトナムへ帰ります。",
+        "友だちと料理を作ります。"
+      ],
+      "answer": 3,
+      "explanation": "「日曜日、よく友だちとベトナム料理を作ります」 nghĩa là Chủ nhật hay nấu món Việt với bạn.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Giới thiệu"
+    }
+  ]
+}

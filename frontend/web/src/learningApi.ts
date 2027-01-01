@@ -18,6 +18,7 @@ export class LearningApiError extends Error {
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
+const isPhrase = (value: unknown) => record(value) && ['jp', 'reading', 'vi'].every(field => text(value[field]));
 const invalid = (detail: string): never => {
   throw new LearningApiError('contract', `Dữ liệu API thiếu hoặc không đúng contract: ${detail}`);
 };
@@ -58,14 +59,7 @@ function isLearningQuestion(value: unknown): value is Question & { lessonId: str
 }
 
 export const n5MixedPractice = 'n5-mixed';
-const n5MixedSelection = [
-  { id: 'k1-meaning', lessonId: 'k1', skill: 'Kanji' },
-  { id: 'k2-reading', lessonId: 'k2', skill: 'Kanji' },
-  { id: 'v1-request', lessonId: 'v1', skill: 'Từ vựng' },
-  { id: 'v1-complete', lessonId: 'v1', skill: 'Từ vựng' },
-  { id: 'g1-form', lessonId: 'g1', skill: 'Ngữ pháp' },
-  { id: 'g1-write', lessonId: 'g1', skill: 'Ngữ pháp' },
-] as const;
+const mixedSkills: readonly Skill[] = ['Kanji', 'Từ vựng', 'Ngữ pháp'];
 
 export function parseLessonList(value: unknown): LessonSummary[] {
   if (!Array.isArray(value)) return invalid('danh sách bài học phải là một mảng.');
@@ -84,7 +78,8 @@ export function parseLesson(value: unknown, lessonId: string): Lesson {
   const skill = courseSkill(lessonId);
   if (!hasCardFields(value) || value.id !== lessonId || value.level !== 'N5' || !text(value.detail)
     || (skill && value.skill !== skill) || !Array.isArray(value.examples)
-    || !value.examples.every(example => record(example) && ['jp', 'reading', 'vi'].every(field => text(example[field])))
+    || !value.examples.every(isPhrase)
+    || (value.words !== undefined && (!Array.isArray(value.words) || !value.words.every(isPhrase)))
     || (skill && !value.examples.length && skill !== 'Đọc hiểu' && skill !== 'Nghe hiểu')) {
     return invalid(`bài ${lessonId} thiếu nội dung, metadata hoặc ví dụ hợp lệ.`);
   }
@@ -113,15 +108,17 @@ export function parseQuestions(value: unknown, lessonId: string): Question[] {
 }
 
 export function parseN5MixedQuestions(value: unknown): Question[] {
-  if (!Array.isArray(value) || value.length !== n5MixedSelection.length) {
-    return invalid('Bộ luyện tổng hợp N5 phải có đúng sáu câu.');
-  }
+  if (!Array.isArray(value)) return invalid('bộ luyện tổng hợp N5 phải là một mảng.');
+  const ids = new Set<string>();
   for (const [index, question] of value.entries()) {
-    const { id, lessonId, skill } = n5MixedSelection[index];
-    if (!isLearningQuestion(question) || question.id !== id || question.lessonId !== lessonId
-      || question.skill !== skill || question.level !== 'N5') {
-      return invalid(`Câu ${index + 1} của bộ luyện tổng hợp N5 sai nội dung, thứ tự hoặc kỹ năng.`);
+    if (!isLearningQuestion(question) || ids.has(question.id) || question.level !== 'N5' || !mixedSkills.includes(question.skill)
+      || courseSkill(question.lessonId) !== question.skill || !question.id.startsWith(`${question.lessonId}-`)) {
+      return invalid(`câu ${index + 1} của bộ luyện tổng hợp N5 sai nội dung, bài học hoặc kỹ năng.`);
     }
+    ids.add(question.id);
+  }
+  if (!mixedSkills.every(skill => value.some(question => question.skill === skill))) {
+    return invalid('bộ luyện tổng hợp N5 thiếu câu hỏi của một kỹ năng.');
   }
   return value as Question[];
 }

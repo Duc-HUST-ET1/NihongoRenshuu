@@ -2,7 +2,8 @@ import type { ListeningMaterial } from './listening';
 
 export const lessonSkills = ['Kanji', 'Từ vựng', 'Ngữ pháp', 'Nghe hiểu', 'Đọc hiểu'] as const;
 export type Skill = typeof lessonSkills[number];
-export type Lesson = { id:string; title:string; skill:Skill; level:'N5'|'N4'; topic:string; japanese:string; reading:string; meaning:string; detail:string; examples:{jp:string; reading:string; vi:string}[]; passage?:string; listening?:ListeningMaterial };
+export type Phrase = { jp:string; reading:string; vi:string };
+export type Lesson = { id:string; title:string; skill:Skill; level:'N5'|'N4'; topic:string; japanese:string; reading:string; meaning:string; detail:string; words?:Phrase[]; examples:Phrase[]; passage?:string; listening?:ListeningMaterial };
 // N4 lessons that no service offers yet. N5 lessons come from Learning and Listening.
 // Their IDs are taken: do not reuse k3, v2, g2 or l2 for an N5 lesson.
 export const sampleLessons:Lesson[] = [

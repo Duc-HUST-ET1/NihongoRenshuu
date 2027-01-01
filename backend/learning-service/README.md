@@ -7,19 +7,19 @@ Backend đọc nội dung các bài N5 Kanji, Từ vựng, Ngữ pháp và Đọ
 | API | Phản hồi thành công |
 | --- | --- |
 | `GET /api/lessons?level=N5` | `200`, mảng thẻ bài N5 với `questionCount` từ SQLite |
-| `GET /api/lessons/:id` | `200`, object bài học trực tiếp. Bài Đọc hiểu có thêm `passage` |
+| `GET /api/lessons/:id` | `200`, object bài học trực tiếp. Bài Đọc hiểu có thêm `passage`, bài có danh sách từ có thêm `words` |
 | `GET /api/lessons/:id/questions` | `200`, mảng câu theo `position` |
-| `GET /api/practice/n5-mixed` | `200`, mảng sáu câu N5 theo thứ tự cố định |
+| `GET /api/practice/n5-mixed` | `200`, mảng 12 câu N5 ngẫu nhiên, mỗi kỹ năng bốn câu |
 
 [Quy ước ID và cách thêm bài](../../shared/api-contracts/lessons/README.md). Contract và JSON mẫu cho [danh sách N5](../../shared/api-contracts/learning-list/README.md), [`k1`](../../shared/api-contracts/learning-k1/README.md), [`k2`](../../shared/api-contracts/learning-k2/README.md), [`v1`](../../shared/api-contracts/learning-v1/README.md), [`g1`](../../shared/api-contracts/learning-g1/README.md) và [`r1`](../../shared/api-contracts/learning-r1/README.md). Bài [`l1`](../../shared/api-contracts/listening-l1/README.md) do [Listening Service](../listening-service/README.md) cung cấp.
 
 Seed nạp bài học và câu luyện từ các tệp JSON trong `seeds/`. Màn bài học và lượt luyện mới đọc API. Tạo lượt luyện, chấm điểm, bản chụp, làm lại kết quả đã lưu và lịch sử tiếp tục ở trình duyệt. Cấu hình proxy local và kiểm thử nằm trong [README frontend](../../frontend/web/README.md).
 
-> **Nội dung cần rà soát:** bảy bài `k4`, `v3`, `v4`, `g3`, `g4`, `r2` và `r3` do AI soạn và chưa được người biết tiếng Nhật kiểm tra.
+> **Nội dung cần rà soát:** 35 bài `k4`–`k12`, `v3`–`v12`, `g3`–`g12` và `r2`–`r7` do AI soạn và chưa được người biết tiếng Nhật kiểm tra.
 
 Learning Service sở hữu DB riêng và cung cấp API đọc nội dung đã seed.
 
-Bộ luyện tổng hợp đọc lại sáu câu đã seed của `k1`, `k2`, `v1`, `g1` từ SQLite. Mỗi kỹ năng Kanji, Từ vựng và Ngữ pháp có hai câu. DB cũ thiếu `k2` có thể nạp dữ liệu hiện tại bằng `npm run db:seed`. [Contract bộ luyện tổng hợp](../../shared/api-contracts/practice-n5-mixed/README.md)
+Bộ luyện tổng hợp lấy ngẫu nhiên 12 câu từ mọi bài N5 trong SQLite: bốn câu mỗi kỹ năng Kanji, Từ vựng và Ngữ pháp, ưu tiên các bài khác nhau. [Contract bộ luyện tổng hợp](../../shared/api-contracts/practice-n5-mixed/README.md)
 
 ## Chạy local
 
@@ -60,7 +60,7 @@ Schema được tạo bởi migration `001`. Migration `002` thêm cột `passag
 
 | Bảng | Cột |
 | --- | --- |
-| `lessons` | `id` PK, `title`, `skill`, `level`, `topic`, `japanese`, `reading`, `meaning`, `detail`, `examples_json`, `passage`, `listening_json` |
+| `lessons` | `id` PK, `title`, `skill`, `level`, `topic`, `japanese`, `reading`, `meaning`, `detail`, `examples_json`, `passage`, `listening_json`, `words_json` |
 | `questions` | `id` PK, `lesson_id` FK → `lessons.id`, `position`, `prompt`, `options_json`, `answer`, `explanation` |
 | `schema_migrations` | `version` PK, `applied_at` |
 
@@ -93,7 +93,7 @@ Hai route chi tiết kiểm tra bài tồn tại trong DB trước khi trả d�
 
 `lessonId` thay bằng ID được yêu cầu. Các route chỉ hỗ trợ GET. Phương thức khác trả `405` với `Allow: GET`. Đường dẫn không khớp route trả `404 NOT_FOUND`. Route danh sách trả `400 INVALID_REQUEST` nếu thiếu `level=N5` hoặc có nhiều tham số `level`.
 
-`/api/practice/n5-mixed` trả `503 PRACTICE_UNAVAILABLE` khi thiếu câu hoặc metadata không khớp cấp độ, bài hay kỹ năng đã chốt.
+`/api/practice/n5-mixed` trả `503 PRACTICE_UNAVAILABLE` khi một kỹ năng có ít hơn bốn câu N5.
 
 ## Kiểm thử
 

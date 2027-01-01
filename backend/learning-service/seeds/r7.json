@@ -1,0 +1,102 @@
+{
+  "lesson": {
+    "id": "r7",
+    "title": "Chuyến đi Kyoto",
+    "skill": "Đọc hiểu",
+    "level": "N5",
+    "topic": "Du lịch",
+    "japanese": "京都旅行",
+    "reading": "きょうとりょこう",
+    "meaning": "Chuyến du lịch Kyoto",
+    "detail": "Đọc đoạn kể chuyện để tìm người đi cùng, phương tiện và việc đã làm mỗi ngày.",
+    "examples": [],
+    "passage": "先月、友だちと二人で京都へ行きました。新幹線で行きましたから、とても速かったです。一日目は古いお寺を見ました。人が多かったですが、お寺はとてもきれいでした。昼ご飯はそばを食べました。二日目は雨でした。お寺へは行きませんでした。喫茶店でコーヒーを飲んで、家族にはがきを書きました。今度は秋に行きたいです。"
+  },
+  "questions": [
+    {
+      "id": "r7-1",
+      "lessonId": "r7",
+      "position": 1,
+      "prompt": "この人はだれと京都へ行きましたか。",
+      "options": [
+        "友だち",
+        "家族",
+        "先生",
+        "一人で行きました"
+      ],
+      "answer": 0,
+      "explanation": "「友だちと二人で」 nghĩa là hai người, cùng với bạn.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Du lịch"
+    },
+    {
+      "id": "r7-2",
+      "lessonId": "r7",
+      "position": 2,
+      "prompt": "何で京都へ行きましたか。",
+      "options": [
+        "飛行機",
+        "バス",
+        "新幹線",
+        "車"
+      ],
+      "answer": 2,
+      "explanation": "「新幹線で行きました」 nghĩa là đi bằng tàu Shinkansen.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Du lịch"
+    },
+    {
+      "id": "r7-3",
+      "lessonId": "r7",
+      "position": 3,
+      "prompt": "一日目に何を見ましたか。",
+      "options": [
+        "新しい駅",
+        "古いお寺",
+        "映画",
+        "海"
+      ],
+      "answer": 1,
+      "explanation": "「一日目は古いお寺を見ました」 nghĩa là ngày đầu đi xem chùa cổ.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Du lịch"
+    },
+    {
+      "id": "r7-4",
+      "lessonId": "r7",
+      "position": 4,
+      "prompt": "二日目の天気はどうでしたか。",
+      "options": [
+        "いい天気でした。",
+        "雪でした。",
+        "暑かったです。",
+        "雨でした。"
+      ],
+      "answer": 3,
+      "explanation": "「二日目は雨でした」 nghĩa là ngày thứ hai trời mưa.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Du lịch"
+    },
+    {
+      "id": "r7-5",
+      "lessonId": "r7",
+      "position": 5,
+      "prompt": "二日目、この人は何をしましたか。",
+      "options": [
+        "お寺を見ました。",
+        "そばを作りました。",
+        "はがきを書きました。",
+        "家族に会いました。"
+      ],
+      "answer": 2,
+      "explanation": "「家族にはがきを書きました」 nghĩa là viết bưu thiếp cho gia đình, không phải gặp gia đình.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Du lịch"
+    }
+  ]
+}

@@ -1,0 +1,239 @@
+{
+  "lesson": {
+    "id": "k7",
+    "title": "年・月・週・時 — Thời gian",
+    "skill": "Kanji",
+    "level": "N5",
+    "topic": "Thời gian",
+    "japanese": "年 月 週 時 分 半 今 毎",
+    "reading": "ねん げつ・がつ しゅう じ ふん・ぷん はん いま まい",
+    "meaning": "năm, tháng, tuần, giờ, phút, một nửa, bây giờ, mỗi",
+    "detail": "Tên tháng dùng がつ (四月 しがつ), còn tháng này, tháng sau dùng げつ (今月 こんげつ, 来月 らいげつ). 四時 là よじ, 七時 là しちじ, 九時 là くじ.",
+    "words": [
+      {
+        "jp": "今年",
+        "reading": "ことし",
+        "vi": "năm nay"
+      },
+      {
+        "jp": "来月",
+        "reading": "らいげつ",
+        "vi": "tháng sau"
+      },
+      {
+        "jp": "今週",
+        "reading": "こんしゅう",
+        "vi": "tuần này"
+      },
+      {
+        "jp": "時間",
+        "reading": "じかん",
+        "vi": "thời gian; tiếng đồng hồ"
+      },
+      {
+        "jp": "五分",
+        "reading": "ごふん",
+        "vi": "năm phút"
+      },
+      {
+        "jp": "半",
+        "reading": "はん",
+        "vi": "rưỡi, một nửa"
+      },
+      {
+        "jp": "今",
+        "reading": "いま",
+        "vi": "bây giờ"
+      },
+      {
+        "jp": "毎日",
+        "reading": "まいにち",
+        "vi": "mỗi ngày"
+      }
+    ],
+    "examples": [
+      {
+        "jp": "今、九時半です。",
+        "reading": "いま、くじはんです。",
+        "vi": "Bây giờ là chín giờ rưỡi."
+      },
+      {
+        "jp": "来月、日本へ行きます。",
+        "reading": "らいげつ、にほんへいきます。",
+        "vi": "Tháng sau tôi đi Nhật."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "k7-1",
+      "lessonId": "k7",
+      "position": 1,
+      "prompt": "「今、何時ですか。」の「今」の読み方はどれですか。",
+      "options": [
+        "きょう",
+        "けさ",
+        "いつ",
+        "いま"
+      ],
+      "answer": 3,
+      "explanation": "今 đứng một mình đọc là いま, nghĩa là bây giờ.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "k7-2",
+      "lessonId": "k7",
+      "position": 2,
+      "prompt": "「四月」の読み方はどれですか。",
+      "options": [
+        "よんがつ",
+        "しがつ",
+        "よがつ",
+        "しげつ"
+      ],
+      "answer": 1,
+      "explanation": "Tháng Tư đọc là しがつ.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "k7-3",
+      "lessonId": "k7",
+      "position": 3,
+      "prompt": "「九時」の読み方はどれですか。",
+      "options": [
+        "きゅうじ",
+        "ここのじ",
+        "くじ",
+        "しちじ"
+      ],
+      "answer": 2,
+      "explanation": "Chín giờ đọc là くじ, không đọc là きゅうじ.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "k7-4",
+      "lessonId": "k7",
+      "position": 4,
+      "prompt": "「ここから駅まで五分です。」の「五分」の読み方はどれですか。",
+      "options": [
+        "ごふん",
+        "ごぷん",
+        "ごぶん",
+        "ごはん"
+      ],
+      "answer": 0,
+      "explanation": "Sau 五, 分 đọc là ふん: ごふん, nghĩa là năm phút.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "k7-5",
+      "lessonId": "k7",
+      "position": 5,
+      "prompt": "「毎週」 có nghĩa là gì?",
+      "options": [
+        "Tuần này",
+        "Mỗi tuần",
+        "Tuần sau",
+        "Tuần trước"
+      ],
+      "answer": 1,
+      "explanation": "毎 nghĩa là mỗi, 週 là tuần: 毎週 (まいしゅう) là mỗi tuần.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "k7-6",
+      "lessonId": "k7",
+      "position": 6,
+      "prompt": "“Bảy giờ rưỡi” viết như thế nào?",
+      "options": [
+        "七時半",
+        "七半時",
+        "半七時",
+        "七時分"
+      ],
+      "answer": 0,
+      "explanation": "半 đứng sau giờ: 七時半 (しちじはん).",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "k7-7",
+      "lessonId": "k7",
+      "position": 7,
+      "prompt": "「今年、日本へ行きます。」の「今年」の読み方はどれですか。",
+      "options": [
+        "こんねん",
+        "らいねん",
+        "きょねん",
+        "ことし"
+      ],
+      "answer": 3,
+      "explanation": "今年 có cách đọc riêng là ことし, nghĩa là năm nay.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "k7-8",
+      "lessonId": "k7",
+      "position": 8,
+      "prompt": "「毎日」の読み方はどれですか。",
+      "options": [
+        "まいひ",
+        "まいび",
+        "まいにち",
+        "まいじつ"
+      ],
+      "answer": 2,
+      "explanation": "毎日 đọc là まいにち, nghĩa là mỗi ngày.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "k7-9",
+      "lessonId": "k7",
+      "position": 9,
+      "prompt": "Từ nào chỉ khoảng thời gian “hai tiếng đồng hồ”?",
+      "options": [
+        "二時",
+        "二時間",
+        "二年",
+        "二分"
+      ],
+      "answer": 1,
+      "explanation": "二時 là hai giờ (thời điểm), 二時間 là hai tiếng (khoảng thời gian).",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "k7-10",
+      "lessonId": "k7",
+      "position": 10,
+      "prompt": "「来月」 có nghĩa là gì?",
+      "options": [
+        "Tháng này",
+        "Tháng trước",
+        "Năm sau",
+        "Tháng sau"
+      ],
+      "answer": 3,
+      "explanation": "来 nghĩa là tới: 来月 (らいげつ) là tháng sau.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thời gian"
+    }
+  ]
+}

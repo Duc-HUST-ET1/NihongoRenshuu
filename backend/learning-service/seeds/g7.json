@@ -1,0 +1,207 @@
+{
+  "lesson": {
+    "id": "g7",
+    "title": "あります・います — Có, ở",
+    "skill": "Ngữ pháp",
+    "level": "N5",
+    "topic": "Tồn tại",
+    "japanese": "公園に犬がいます。",
+    "reading": "こうえんにいぬがいます。",
+    "meaning": "Trong công viên có con chó.",
+    "detail": "います dùng cho người và động vật, あります dùng cho đồ vật và cây cối. Mẫu: nơi chốn に … が あります／います. Khi đã biết vật đó rồi thì nói … は nơi chốn に あります／います.",
+    "examples": [
+      {
+        "jp": "机の上に本があります。",
+        "reading": "つくえのうえにほんがあります。",
+        "vi": "Trên bàn có quyển sách."
+      },
+      {
+        "jp": "教室に学生がいます。",
+        "reading": "きょうしつにがくせいがいます。",
+        "vi": "Trong lớp học có học sinh."
+      },
+      {
+        "jp": "トイレはどこにありますか。",
+        "reading": "トイレはどこにありますか。",
+        "vi": "Nhà vệ sinh ở đâu?"
+      },
+      {
+        "jp": "冷蔵庫に何もありません。",
+        "reading": "れいぞうこになにもありません。",
+        "vi": "Trong tủ lạnh không có gì cả."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "g7-1",
+      "lessonId": "g7",
+      "position": 1,
+      "prompt": "Chọn động từ đúng: 「部屋にねこが（　）。」",
+      "options": [
+        "あります",
+        "です",
+        "います",
+        "します"
+      ],
+      "answer": 2,
+      "explanation": "Mèo là động vật nên dùng います.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tồn tại"
+    },
+    {
+      "id": "g7-2",
+      "lessonId": "g7",
+      "position": 2,
+      "prompt": "Chọn động từ đúng: 「机の上に時計が（　）。」",
+      "options": [
+        "あります",
+        "います",
+        "です",
+        "します"
+      ],
+      "answer": 0,
+      "explanation": "Đồng hồ là đồ vật nên dùng あります.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tồn tại"
+    },
+    {
+      "id": "g7-3",
+      "lessonId": "g7",
+      "position": 3,
+      "prompt": "Chọn trợ từ đúng: 「公園（　）木があります。」 (Trong công viên có cây.)",
+      "options": [
+        "を",
+        "へ",
+        "と",
+        "に"
+      ],
+      "answer": 3,
+      "explanation": "Nơi có vật gì đó đi với に.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tồn tại"
+    },
+    {
+      "id": "g7-4",
+      "lessonId": "g7",
+      "position": 4,
+      "prompt": "Chọn trợ từ đúng: 「あそこに田中さん（　）います。」 (Đằng kia có anh Tanaka.)",
+      "options": [
+        "を",
+        "が",
+        "に",
+        "へ"
+      ],
+      "answer": 1,
+      "explanation": "Người hoặc vật tồn tại đi với が.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tồn tại"
+    },
+    {
+      "id": "g7-5",
+      "lessonId": "g7",
+      "position": 5,
+      "prompt": "「銀行は駅の前にあります。」 có nghĩa là gì?",
+      "options": [
+        "Nhà ga ở trước ngân hàng.",
+        "Ngân hàng ở sau nhà ga.",
+        "Trước nhà ga không có ngân hàng.",
+        "Ngân hàng ở trước nhà ga."
+      ],
+      "answer": 3,
+      "explanation": "駅の前 là trước nhà ga.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tồn tại"
+    },
+    {
+      "id": "g7-6",
+      "lessonId": "g7",
+      "position": 6,
+      "prompt": "「教室にだれがいますか。」 Câu trả lời nào phù hợp?",
+      "options": [
+        "本があります。",
+        "先生がいます。",
+        "二階にあります。",
+        "九時にあります。"
+      ],
+      "answer": 1,
+      "explanation": "だれ hỏi về người, nên trả lời bằng người và います.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tồn tại"
+    },
+    {
+      "id": "g7-7",
+      "lessonId": "g7",
+      "position": 7,
+      "prompt": "「冷蔵庫に何もありません。」 Trong tủ lạnh có gì?",
+      "options": [
+        "Có trứng",
+        "Có một món đồ",
+        "Không có gì",
+        "Có rất nhiều đồ ăn"
+      ],
+      "answer": 2,
+      "explanation": "何も + phủ định nghĩa là không có gì cả.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tồn tại"
+    },
+    {
+      "id": "g7-8",
+      "lessonId": "g7",
+      "position": 8,
+      "prompt": "Chọn phần để câu 「トイレは（　）にありますか。」 có nghĩa “Nhà vệ sinh ở đâu?”",
+      "options": [
+        "どこ",
+        "だれ",
+        "なに",
+        "いつ"
+      ],
+      "answer": 0,
+      "explanation": "どこ nghĩa là ở đâu.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tồn tại"
+    },
+    {
+      "id": "g7-9",
+      "lessonId": "g7",
+      "position": 9,
+      "prompt": "Câu nào đúng với nghĩa “Tôi có một em trai.”?",
+      "options": [
+        "弟が一つあります。",
+        "弟が一人あります。",
+        "弟が一人います。",
+        "弟を一人います。"
+      ],
+      "answer": 2,
+      "explanation": "Người dùng います, và đếm một người là 一人 (ひとり).",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tồn tại"
+    },
+    {
+      "id": "g7-10",
+      "lessonId": "g7",
+      "position": 10,
+      "prompt": "Câu nào đúng ngữ pháp?",
+      "options": [
+        "かばんの中に財布がいます。",
+        "かばんの中を財布があります。",
+        "かばんの中に財布をあります。",
+        "かばんの中に財布があります。"
+      ],
+      "answer": 3,
+      "explanation": "Ví là đồ vật: nơi chốn に + 財布が + あります.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tồn tại"
+    }
+  ]
+}

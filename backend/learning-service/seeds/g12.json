@@ -1,0 +1,207 @@
+{
+  "lesson": {
+    "id": "g12",
+    "title": "〜より・〜のほうが・いちばん — So sánh",
+    "skill": "Ngữ pháp",
+    "level": "N5",
+    "topic": "So sánh",
+    "japanese": "電車はバスより速いです。",
+    "reading": "でんしゃはバスよりはやいです。",
+    "meaning": "Tàu điện nhanh hơn xe buýt.",
+    "detail": "A は B より + tính từ: A hơn B. Hỏi chọn một trong hai: A と B と どちらが…ですか, trả lời … のほうが…です. Nhất trong nhóm: …の中で…がいちばん…です. Tính từ giữ nguyên, không biến đổi.",
+    "examples": [
+      {
+        "jp": "東京は京都より大きいです。",
+        "reading": "とうきょうはきょうとよりおおきいです。",
+        "vi": "Tokyo lớn hơn Kyoto."
+      },
+      {
+        "jp": "肉と魚とどちらが好きですか。",
+        "reading": "にくとさかなとどちらがすきですか。",
+        "vi": "Bạn thích thịt hay cá hơn?"
+      },
+      {
+        "jp": "魚のほうが好きです。",
+        "reading": "さかなのほうがすきです。",
+        "vi": "Tôi thích cá hơn."
+      },
+      {
+        "jp": "果物の中でりんごがいちばん好きです。",
+        "reading": "くだもののなかでりんごがいちばんすきです。",
+        "vi": "Trong các loại hoa quả, tôi thích táo nhất."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "g12-1",
+      "lessonId": "g12",
+      "position": 1,
+      "prompt": "「夏は春より暑いです。」 có nghĩa là gì?",
+      "options": [
+        "Mùa xuân nóng hơn mùa hè.",
+        "Mùa hè và mùa xuân nóng như nhau.",
+        "Mùa hè nóng hơn mùa xuân.",
+        "Mùa hè là mùa nóng nhất."
+      ],
+      "answer": 2,
+      "explanation": "A は B より…: A hơn B.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "So sánh"
+    },
+    {
+      "id": "g12-2",
+      "lessonId": "g12",
+      "position": 2,
+      "prompt": "Chọn từ đúng: 「飛行機は電車（　）速いです。」 (Máy bay nhanh hơn tàu điện.)",
+      "options": [
+        "まで",
+        "から",
+        "も",
+        "より"
+      ],
+      "answer": 3,
+      "explanation": "より đặt sau thứ được đem ra so sánh.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "So sánh"
+    },
+    {
+      "id": "g12-3",
+      "lessonId": "g12",
+      "position": 3,
+      "prompt": "Chọn từ đúng: 「コーヒーとお茶と（　）が好きですか。」",
+      "options": [
+        "どこ",
+        "どちら",
+        "だれ",
+        "いつ"
+      ],
+      "answer": 1,
+      "explanation": "Hỏi chọn một trong hai dùng どちら.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "So sánh"
+    },
+    {
+      "id": "g12-4",
+      "lessonId": "g12",
+      "position": 4,
+      "prompt": "「犬とねことどちらが好きですか。」 Câu trả lời nào đúng?",
+      "options": [
+        "犬のほうが好きです。",
+        "犬のほうより好きです。",
+        "犬がどちら好きです。",
+        "犬のほうは好きですか。"
+      ],
+      "answer": 0,
+      "explanation": "Trả lời bằng … のほうが…です.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "So sánh"
+    },
+    {
+      "id": "g12-5",
+      "lessonId": "g12",
+      "position": 5,
+      "prompt": "Chọn phần để câu 「クラスの中で、リンさんが（　）背が高いです。」 có nghĩa “Trong lớp, Linh cao nhất.”",
+      "options": [
+        "より",
+        "いちばん",
+        "どちら",
+        "とても"
+      ],
+      "answer": 1,
+      "explanation": "いちばん nghĩa là nhất.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "So sánh"
+    },
+    {
+      "id": "g12-6",
+      "lessonId": "g12",
+      "position": 6,
+      "prompt": "「りんごは百円です。バナナは八十円です。」 Câu nào đúng?",
+      "options": [
+        "りんごはバナナより安いです。",
+        "バナナはりんごより高いです。",
+        "りんごとバナナは同じ値段です。",
+        "バナナはりんごより安いです。"
+      ],
+      "answer": 3,
+      "explanation": "80 yên rẻ hơn 100 yên, nên chuối rẻ hơn táo.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "So sánh"
+    },
+    {
+      "id": "g12-7",
+      "lessonId": "g12",
+      "position": 7,
+      "prompt": "「スポーツの中で何がいちばん好きですか。」 có nghĩa là gì?",
+      "options": [
+        "Trong các môn thể thao, bạn thích môn nào nhất?",
+        "Bạn có thích thể thao không?",
+        "Bạn chơi thể thao ở đâu?",
+        "Môn thể thao nào khó nhất?"
+      ],
+      "answer": 0,
+      "explanation": "…の中で何がいちばん好きですか hỏi thứ yêu thích nhất trong nhóm.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "So sánh"
+    },
+    {
+      "id": "g12-8",
+      "lessonId": "g12",
+      "position": 8,
+      "prompt": "「兄は二十歳です。姉は二十三歳です。」 Ai lớn tuổi hơn?",
+      "options": [
+        "兄",
+        "同じです",
+        "姉",
+        "わかりません"
+      ],
+      "answer": 2,
+      "explanation": "23 tuổi lớn hơn 20 tuổi, nên chị gái (姉) lớn tuổi hơn.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "So sánh"
+    },
+    {
+      "id": "g12-9",
+      "lessonId": "g12",
+      "position": 9,
+      "prompt": "Câu nào đúng với nghĩa “Phòng này rộng hơn phòng kia.”?",
+      "options": [
+        "あの部屋はこの部屋より広いです。",
+        "この部屋はあの部屋より広いです。",
+        "この部屋よりあの部屋は広いです。",
+        "この部屋はあの部屋のほうが広いです。"
+      ],
+      "answer": 1,
+      "explanation": "Vật được nói tới đi với は, vật đem so sánh đi với より.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "So sánh"
+    },
+    {
+      "id": "g12-10",
+      "lessonId": "g12",
+      "position": 10,
+      "prompt": "Chọn phần để câu 「電車の（　）が速いです。」 có nghĩa “Tàu điện nhanh hơn.”",
+      "options": [
+        "ほう",
+        "より",
+        "なか",
+        "いちばん"
+      ],
+      "answer": 0,
+      "explanation": "Mẫu câu là … のほうが + tính từ.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "So sánh"
+    }
+  ]
+}

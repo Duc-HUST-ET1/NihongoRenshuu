@@ -1,0 +1,249 @@
+{
+  "lesson": {
+    "id": "v12",
+    "title": "今日・明日・昨日 — Từ chỉ thời gian",
+    "skill": "Từ vựng",
+    "level": "N5",
+    "topic": "Thời gian",
+    "japanese": "今日・明日・昨日",
+    "reading": "きょう・あした・きのう",
+    "meaning": "hôm nay, ngày mai, hôm qua",
+    "detail": "Các từ như 今日, 明日, 先週, 毎日 thường không đi với に. Chỉ dùng に với thời điểm cụ thể như 七時に, 日曜日に.",
+    "words": [
+      {
+        "jp": "今日",
+        "reading": "きょう",
+        "vi": "hôm nay"
+      },
+      {
+        "jp": "明日",
+        "reading": "あした",
+        "vi": "ngày mai"
+      },
+      {
+        "jp": "昨日",
+        "reading": "きのう",
+        "vi": "hôm qua"
+      },
+      {
+        "jp": "今週",
+        "reading": "こんしゅう",
+        "vi": "tuần này"
+      },
+      {
+        "jp": "来週",
+        "reading": "らいしゅう",
+        "vi": "tuần sau"
+      },
+      {
+        "jp": "先週",
+        "reading": "せんしゅう",
+        "vi": "tuần trước"
+      },
+      {
+        "jp": "毎日",
+        "reading": "まいにち",
+        "vi": "mỗi ngày"
+      },
+      {
+        "jp": "朝",
+        "reading": "あさ",
+        "vi": "buổi sáng"
+      },
+      {
+        "jp": "昼",
+        "reading": "ひる",
+        "vi": "buổi trưa"
+      },
+      {
+        "jp": "夜",
+        "reading": "よる",
+        "vi": "buổi tối"
+      }
+    ],
+    "examples": [
+      {
+        "jp": "昨日、映画を見ました。",
+        "reading": "きのう、えいがをみました。",
+        "vi": "Hôm qua tôi đã xem phim."
+      },
+      {
+        "jp": "来週、テストがあります。",
+        "reading": "らいしゅう、テストがあります。",
+        "vi": "Tuần sau có bài kiểm tra."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "v12-1",
+      "lessonId": "v12",
+      "position": 1,
+      "prompt": "「今日」の読み方はどれですか。",
+      "options": [
+        "きょう",
+        "きのう",
+        "あした",
+        "いま"
+      ],
+      "answer": 0,
+      "explanation": "今日 đọc là きょう, nghĩa là hôm nay.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "v12-2",
+      "lessonId": "v12",
+      "position": 2,
+      "prompt": "「昨日（きのう）」 có nghĩa là gì?",
+      "options": [
+        "Hôm nay",
+        "Ngày mai",
+        "Hôm qua",
+        "Ngày kia"
+      ],
+      "answer": 2,
+      "explanation": "昨日 (きのう) là hôm qua.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "v12-3",
+      "lessonId": "v12",
+      "position": 3,
+      "prompt": "“Tuần sau” trong tiếng Nhật là từ nào?",
+      "options": [
+        "先週（せんしゅう）",
+        "来週（らいしゅう）",
+        "今週（こんしゅう）",
+        "毎週（まいしゅう）"
+      ],
+      "answer": 1,
+      "explanation": "来週 (らいしゅう) là tuần sau; 先週 là tuần trước.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "v12-4",
+      "lessonId": "v12",
+      "position": 4,
+      "prompt": "Chọn từ đúng: 「（　）、友だちに会いました。」",
+      "options": [
+        "明日",
+        "来週",
+        "来月",
+        "昨日"
+      ],
+      "answer": 3,
+      "explanation": "会いました là quá khứ, nên chỉ hợp với 昨日 (hôm qua).",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "v12-5",
+      "lessonId": "v12",
+      "position": 5,
+      "prompt": "Chọn từ đúng: 「（　）、テストがあります。先週、たくさん勉強しました。」",
+      "options": [
+        "昨日",
+        "先月",
+        "明日",
+        "去年"
+      ],
+      "answer": 2,
+      "explanation": "あります nói về việc sắp tới, nên chọn 明日 (ngày mai).",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "v12-6",
+      "lessonId": "v12",
+      "position": 6,
+      "prompt": "「夜」の読み方はどれですか。",
+      "options": [
+        "あさ",
+        "ひる",
+        "ゆう",
+        "よる"
+      ],
+      "answer": 3,
+      "explanation": "夜 đọc là よる, nghĩa là buổi tối.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "v12-7",
+      "lessonId": "v12",
+      "position": 7,
+      "prompt": "「今日は水曜日です。昨日は何曜日でしたか。」",
+      "options": [
+        "木曜日",
+        "火曜日",
+        "月曜日",
+        "金曜日"
+      ],
+      "answer": 1,
+      "explanation": "Hôm nay thứ Tư thì hôm qua là thứ Ba: 火曜日.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "v12-8",
+      "lessonId": "v12",
+      "position": 8,
+      "prompt": "Câu nào đúng?",
+      "options": [
+        "明日、日本へ行きます。",
+        "明日に日本へ行きました。",
+        "昨日、日本へ行きます。",
+        "昨日に日本へ行きます。"
+      ],
+      "answer": 0,
+      "explanation": "明日 không đi với に, và việc ngày mai dùng thì hiện tại: 行きます.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "v12-9",
+      "lessonId": "v12",
+      "position": 9,
+      "prompt": "Chọn từ để câu 「（　）ご飯は十二時に食べます。」 có nghĩa “Tôi ăn trưa lúc 12 giờ.”",
+      "options": [
+        "朝",
+        "晩",
+        "夜",
+        "昼"
+      ],
+      "answer": 3,
+      "explanation": "Bữa trưa là 昼ご飯 (ひるごはん).",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời gian"
+    },
+    {
+      "id": "v12-10",
+      "lessonId": "v12",
+      "position": 10,
+      "prompt": "「毎日、日本語を勉強します。」 có nghĩa là gì?",
+      "options": [
+        "Hôm nay tôi học tiếng Nhật.",
+        "Ngày nào tôi cũng học tiếng Nhật.",
+        "Tuần nào tôi cũng học tiếng Nhật.",
+        "Ngày mai tôi sẽ học tiếng Nhật."
+      ],
+      "answer": 1,
+      "explanation": "毎日 (まいにち) là mỗi ngày.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Thời gian"
+    }
+  ]
+}

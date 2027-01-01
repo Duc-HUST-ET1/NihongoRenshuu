@@ -1,6 +1,6 @@
 # Infrastructure
 
-This area describes platform operations and deployment concerns. It contains no product business logic. Containers and the reverse proxy are in use. The other folders are still empty.
+This area describes platform operations and deployment concerns. It contains no product business logic. Containers, the reverse proxy and CI are in use. The other folders are still empty.
 
 - **Containers:** define packaging boundaries for independently deployable components.
 - **Orchestration:** coordinate service lifecycle and deployment on target environments.
@@ -36,4 +36,21 @@ services network: gateway, learning, listening, auth, progress (Progress also ca
 - **Restarts.** Docker restarts a container that crashes. It does not restart one that is only unhealthy.
 - **Hardening.** Containers run without root, without Linux capabilities and with a read-only file system apart from volumes and temporary folders. Each keeps at most 30 MB of logs.
 
-Image versions are pinned in the Dockerfiles. Update them there. `AUTH_COOKIE_SECURE=1` is required once the site is served over HTTPS.
+Base image versions are pinned in the Dockerfiles. Update them there. `AUTH_COOKIE_SECURE=1` is required once the site is served over HTTPS.
+
+## CI and published images
+
+[`ci.yml`](../.github/workflows/ci.yml) runs on every pull request and on every push to `master`.
+
+```text
+frontend    unit tests, type check, build ──────────────────────────┐
+backend     tests of each service ──────────────────────────────────┤
+containers  build 6 images → start the stack → smoke → browsers ────┴─► publish (master only)
+```
+
+- **Build once.** `containers` saves the images it tested, and `publish` pushes those same files. It does not build again, so nothing untested can be published.
+- **Names and tags.** `ghcr.io/duc-hust-et1/kotoba-<service>`, tagged with the full commit ID and with `latest`. A commit tag always means the same code. `latest` moves only after all six commit tags have been pushed.
+- **Permissions.** Only `publish` may write packages. It signs in with the token GitHub creates for the run, so no password is stored. Pull requests never publish.
+- **Order.** Runs on `master` wait for each other. When several wait, GitHub keeps the newest, so a commit in between may have no image.
+- **Visibility.** GitHub creates each package as private. To pull without signing in, make it public once: package page → **Package settings** → **Change visibility**.
+- **Browser suites.** [`browser-tests.mjs`](../scripts/browser-tests.mjs) runs all six against port 8080. With `--outages` the Progress suite stops and starts the real Progress, Learning and Auth containers. When something fails, the run keeps the logs and a screenshot as the `browser-tests` artifact for 7 days.

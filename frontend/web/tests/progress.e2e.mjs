@@ -730,6 +730,7 @@ try {
     const outage = await waitStatus(second, listPath, 503);
     assert.equal(outage.error.code, 'AUTH_UNAVAILABLE');
     await click(second, '[data-slot=sidebar] nav a[href="/"]');
+    await second.wait(`!${exists(history)}`, 'dashboard before returning to Progress');
     await click(second, '[data-slot=sidebar] nav a[href="/progress"]');
     await second.wait(`${q(`${history} [role=alert]`)}?.textContent.includes(${JSON.stringify(outage.error.message)})`, 'account history Auth failure');
     await requestService('start', 'auth');

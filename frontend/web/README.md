@@ -102,24 +102,27 @@ Browser integration tests use Node.js built-ins and separate browser contexts. W
 
 ```sh
 npm run dev -- --host 127.0.0.1 --port 5176 --strictPort
-brave --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --remote-debugging-port=9230 --user-data-dir=/tmp/kotoba-k1-api-test about:blank
-node tests/learning-k1.e2e.mjs
-WEB_TEST_URL=http://127.0.0.1:5176 node tests/auth.e2e.mjs
-WEB_TEST_URL=http://127.0.0.1:5176 node tests/progress.e2e.mjs
-node --experimental-strip-types tests/review.e2e.mjs
-node --experimental-strip-types tests/lesson-catalog.e2e.mjs
-node tests/study.e2e.mjs
+node ../../scripts/browser-tests.mjs http://127.0.0.1:5176
 ```
 
-CI runs the frontend unit tests, the build and every backend service's tests on pull requests and on pushes to `master`. CI also builds the containers and runs `scripts/smoke-stack.mjs` against them. The browser suites are not part of CI yet. `review.e2e.mjs` covers the review list, review sessions, the daily goal, settings, the theme and the progress charts; `lesson-catalog.e2e.mjs` takes every seeded lesson through a quiz and the account history; `study.e2e.mjs` checks learned lessons, reviews and settings across two browser profiles, an outage and signing out. All three register accounts, so use temporary Auth and Progress databases.
+The script runs all six suites, three at a time, and takes about a minute. It starts a separate headless Chrome, Chromium or Brave for each one; set `CHROME_PATH` if yours has another name. Do not edit the source while it runs, because Vite reloads the page.
 
-Use your Chrome/Chromium/Brave executable in the second command. `WEB_TEST_URL` and `BROWSER_CDP_URL` override the test defaults (`http://127.0.0.1:5176`, `http://127.0.0.1:9230`). Successful requests travel through Vite and the Gateway to the real APIs. Explicit fetch fault injection covers slow responses, errors, invalid payloads, and transports resolving after navigation. The suite checks quiz flows, audio playback, local results/history/retry, duplicate submit, library filters, independent request retry, and mobile loading/error layout. It blocks external Google Fonts requests to keep navigation checks independent of that service (screenshots use fallback fonts). Screenshots are written under `/tmp/learning-k1-*.png`.
+To run one suite, start a browser yourself:
+
+```sh
+brave-browser --headless --hide-scrollbars --no-sandbox --disable-gpu --remote-debugging-port=9230 --user-data-dir=/tmp/kotoba-browser about:blank
+WEB_TEST_URL=http://127.0.0.1:5176 node tests/review.e2e.mjs
+```
+
+CI runs the frontend unit tests, the build and every backend service's tests on pull requests and on pushes to `master`. CI also builds the containers and runs `scripts/smoke-stack.mjs` and all browser suites against them. `review.e2e.mjs` covers the review list, review sessions, the daily goal, settings, the theme and the progress charts; `lesson-catalog.e2e.mjs` takes every seeded lesson through a quiz and the account history; `study.e2e.mjs` checks learned lessons, reviews and settings across two browser profiles, an outage and signing out. All three register accounts, so use temporary Auth and Progress databases.
+
+`WEB_TEST_URL` and `BROWSER_CDP_URL` override the test defaults (`http://127.0.0.1:5176`, `http://127.0.0.1:9230`). Successful requests travel through Vite and the Gateway to the real APIs. Explicit fetch fault injection covers slow responses, errors, invalid payloads, and transports resolving after navigation. The suite checks quiz flows, audio playback, local results/history/retry, duplicate submit, library filters, independent request retry, and mobile loading/error layout. It blocks external Google Fonts requests to keep navigation checks independent of that service (screenshots use fallback fonts). Screenshots are written under `/tmp/learning-k1-*.png`.
 
 Use temporary Auth and Progress databases for the browser tests. The Progress suite checks account filters at 320 px with the keyboard, reload and return links, errors, and responses that arrive after the learner has changed filters. It also covers reopening saved results in a second profile, mock-exam timing and replay, and device history after logout.
 
 To check migrated results in the browser, set `PROGRESS_E2E_MIGRATED_FIXTURE` to a JSON file with `email` and an `attempts` array of the original `k1`, `r1`, and `l1` snapshots in that order. To also check grouping, include a `mixed` array with the original 4/6 mixed snapshot, its 1/1 vocabulary retry and its 1/1 grammar retry. Use a temporary account with the test password from `tests/progress.e2e.mjs` and start Progress on its upgraded database. The suite opens the migrated reviews before creating its own test accounts.
 
-The suites also run against the Docker Compose stack. Use a fresh stack, because they create accounts, and set `WEB_TEST_URL` and `GATEWAY_TEST_URL` to its address, as the Gateway has no port of its own there.
+The suites also run against the Docker Compose stack: `node scripts/browser-tests.mjs http://localhost:8080 --outages` from the repository root. They create accounts, so use a fresh stack. `--outages` makes the Progress suite stop and start real containers. For a single suite, set both `WEB_TEST_URL` and `GATEWAY_TEST_URL` to that address, as the Gateway has no port of its own there.
 
 The Auth E2E defaults to the README Vite URL `http://localhost:5173`. Run it against a temporary `AUTH_DB_PATH` because it creates an account. It checks registration, duplicate and invalid login errors, the session cookie through Gateway, persistence on reload, sign-out, and guest access to history and both learning services.
 

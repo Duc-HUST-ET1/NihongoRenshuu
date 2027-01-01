@@ -52,5 +52,5 @@ containers  build 6 images → start the stack → smoke → browsers ───�
 - **Names and tags.** `ghcr.io/duc-hust-et1/kotoba-<service>`, tagged with the full commit ID and with `latest`. A commit tag always means the same code. `latest` moves only after all six commit tags have been pushed.
 - **Permissions.** Only `publish` may write packages. It signs in with the token GitHub creates for the run, so no password is stored. Pull requests never publish.
 - **Order.** Runs on `master` wait for each other. When several wait, GitHub keeps the newest, so a commit in between may have no image.
-- **Visibility.** GitHub creates each package as private. To pull without signing in, make it public once: package page → **Package settings** → **Change visibility**.
+- **Visibility.** The first packages of this public repository could be pulled without signing in. If one cannot, make it public once: package page → **Package settings** → **Change visibility**.
 - **Browser suites.** [`browser-tests.mjs`](../scripts/browser-tests.mjs) runs all six against port 8080. With `--outages` the Progress suite stops and starts the real Progress, Learning and Auth containers. When something fails, the run page shows the first lines of the error, and the run keeps the logs and a screenshot as the `browser-tests` artifact for 7 days.

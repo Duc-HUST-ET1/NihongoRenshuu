@@ -29,6 +29,18 @@ Open `http://localhost:8080`. Migrations and lesson seeds run when the services 
 
 Set `WEB_PORT` in the shell or in a `.env` file next to `compose.yaml` to use another port. This stack has its own databases, separate from the `data/` folders used below. [How the containers are set up](infrastructure/README.md#containers)
 
+### Run a published version
+
+After every merge to `master`, CI publishes the six images it has just tested to GitHub Container Registry. To run them without building, give Compose a tag:
+
+```sh
+export KOTOBA_TAG=latest            # or the full commit ID of a published version
+docker compose pull
+docker compose up --no-build --wait
+```
+
+To go back to an older version, set `KOTOBA_TAG` to its commit ID and run the last two commands again. Accounts and progress stay, but database migrations are not undone. With `sudo`, pass the variable on the same line: `sudo KOTOBA_TAG=latest docker compose pull`. Without `KOTOBA_TAG`, Compose uses the images built on this machine. [How publishing works](infrastructure/README.md#ci-and-published-images)
+
 ## Run locally
 
 This runs every part from source, with live reload for the web app. Use **Node.js 24.x** and npm. Open six terminals at the repository root and start the processes in the following order.
@@ -145,7 +157,7 @@ The frontend is separated from the backend. The backend contains an API Gateway 
 - `infrastructure/`: operational and deployment concerns, organized by area.
 - `shared/`: API contracts, event contracts, and schemas only; no business logic.
 - `docs/`: requirements, architecture decisions, database and API documentation, UI/UX, testing, and deployment documentation.
-- `.github/workflows/`: CI for the frontend, each service and the container stack.
+- `.github/workflows/`: CI for the frontend, each service and the container stack, and publishing of the images.
 - `scripts/`: repository-level helper scripts.
 
 Each service is intended to build, test, and deploy independently. Services must not access another service's database directly. The frontend uses API contracts and does not import backend internals.
@@ -153,7 +165,7 @@ Each service is intended to build, test, and deploy independently. Services must
 ## Current development phase
 The web frontend is a React, TypeScript, and Vite prototype. Learning serves the N5 Kanji, vocabulary, grammar and reading lessons and the six-question N5 mixed practice set. Listening serves the listening lessons. Each lesson is one seed file, and [adding a lesson](shared/api-contracts/lessons/README.md) needs no code change. Auth manages accounts and sessions. Progress stores each account's learned lessons, review list and settings, and signed-in results for those lessons, N5 mixed practice and its skill retries, and the full or section-based N5 sample exam. Each service uses Node.js 24, `node:http` and its own SQLite database. The HTTP Gateway routes requests to all four services. The browser grades attempts and uses saved snapshots for review and retry, including for guests. [Local proxy settings](frontend/web/README.md#learning-api-for-k1)
 
-`compose.yaml` runs the whole application in containers on one machine. CI tests every part, then builds the images and checks the running stack. Images are not published and nothing is deployed yet.
+`compose.yaml` runs the whole application in containers on one machine. CI tests every part, builds the images, runs the browser suites against the running stack and publishes the images from `master`. Nothing is deployed yet.
 
 ## Pending architecture decisions
 - Technology choices for the other backend services.

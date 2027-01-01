@@ -1,5 +1,11 @@
 # The whole application: docker compose up --build --wait, then open http://localhost:8080
+# CI publishes the same images. KOTOBA_TAG=latest (or a commit ID) runs those instead of building.
 name: kotoba
+
+x-labels: &labels
+  # Links each published image to this repository and to the commit it was built from.
+  org.opencontainers.image.source: https://github.com/Duc-HUST-ET1/NihongoRenshuu
+  org.opencontainers.image.revision: ${KOTOBA_REVISION:-local}
 
 x-container: &container
   restart: unless-stopped
@@ -14,7 +20,8 @@ x-container: &container
 services:
   web:
     <<: *container
-    build: { context: ., dockerfile: frontend/web/Dockerfile }
+    image: ghcr.io/duc-hust-et1/kotoba-web:${KOTOBA_TAG:-local}
+    build: { context: ., dockerfile: frontend/web/Dockerfile, labels: *labels }
     # nginx writes its generated configuration and temporary files as user 101.
     tmpfs: ["/tmp:uid=101,gid=101", "/etc/nginx/conf.d:uid=101,gid=101"]
     ports: ["127.0.0.1:${WEB_PORT:-8080}:8080"]
@@ -23,7 +30,8 @@ services:
 
   gateway:
     <<: *container
-    build: { context: ., dockerfile: backend/api-gateway/Dockerfile }
+    image: ghcr.io/duc-hust-et1/kotoba-gateway:${KOTOBA_TAG:-local}
+    build: { context: ., dockerfile: backend/api-gateway/Dockerfile, labels: *labels }
     environment:
       LEARNING_API_TARGET: http://learning:3001
       LISTENING_API_TARGET: http://listening:3002
@@ -36,7 +44,8 @@ services:
   # `exec` lets the service receive the stop signal and close the database.
   learning:
     <<: *container
-    build: { context: ., dockerfile: backend/learning-service/Dockerfile }
+    image: ghcr.io/duc-hust-et1/kotoba-learning:${KOTOBA_TAG:-local}
+    build: { context: ., dockerfile: backend/learning-service/Dockerfile, labels: *labels }
     command: sh -c "node src/cli.mjs migrate && node src/cli.mjs seed && exec node src/cli.mjs serve"
     tmpfs: [/tmp]
     volumes: ["learning-data:/data"]
@@ -44,7 +53,8 @@ services:
 
   listening:
     <<: *container
-    build: { context: ., dockerfile: backend/listening-service/Dockerfile }
+    image: ghcr.io/duc-hust-et1/kotoba-listening:${KOTOBA_TAG:-local}
+    build: { context: ., dockerfile: backend/listening-service/Dockerfile, labels: *labels }
     command: sh -c "node src/cli.mjs migrate && node src/cli.mjs seed && exec node src/cli.mjs serve"
     tmpfs: [/tmp]
     volumes: ["listening-data:/data"]
@@ -52,7 +62,8 @@ services:
 
   auth:
     <<: *container
-    build: { context: ., dockerfile: backend/auth-service/Dockerfile }
+    image: ghcr.io/duc-hust-et1/kotoba-auth:${KOTOBA_TAG:-local}
+    build: { context: ., dockerfile: backend/auth-service/Dockerfile, labels: *labels }
     command: sh -c "node src/cli.mjs migrate && exec node src/cli.mjs serve"
     environment:
       # Set to 1 once the site is served over HTTPS. Browsers drop Secure cookies on plain HTTP.
@@ -63,7 +74,8 @@ services:
 
   progress:
     <<: *container
-    build: { context: ., dockerfile: backend/progress-service/Dockerfile }
+    image: ghcr.io/duc-hust-et1/kotoba-progress:${KOTOBA_TAG:-local}
+    build: { context: ., dockerfile: backend/progress-service/Dockerfile, labels: *labels }
     command: sh -c "node src/cli.mjs migrate && exec node src/cli.mjs serve"
     environment:
       AUTH_API_TARGET: http://auth:3003

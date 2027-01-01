@@ -1,0 +1,158 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+# A newer commit in a pull request makes the older run pointless. Runs on master go one after
+# another, so an older commit can never replace a newer `latest` image.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/web
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24.x'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: node --experimental-strip-types --test tests/*.test.mjs
+
+      - name: Type-check and build
+        run: npm run build
+
+  backend:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - api-gateway
+          - auth-service
+          - learning-service
+          - listening-service
+          - progress-service
+    defaults:
+      run:
+        working-directory: backend/${{ matrix.service }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24.x'
+
+      # The services have no npm dependencies, so there is nothing to install.
+      - name: Run tests
+        run: npm test
+
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      KOTOBA_TAG: ${{ github.sha }}
+      KOTOBA_REVISION: ${{ github.sha }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24.x'
+
+      - name: Build the images and start the stack
+        run: docker compose up --build --wait --wait-timeout 120
+
+      - name: Check the stack through its public address
+        run: node scripts/smoke-stack.mjs http://localhost:8080
+
+      - name: Run the browser suites
+        run: node scripts/browser-tests.mjs http://localhost:8080 --outages
+        env:
+          BROWSER_TEST_LOGS: ${{ runner.temp }}/browser-tests
+
+      - name: Show container logs
+        if: failure()
+        run: docker compose ps --all && docker compose logs --no-color
+
+      - name: Keep the browser logs and the failure screenshot
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-tests
+          path: |
+            ${{ runner.temp }}/browser-tests
+            /tmp/learning-k1-failure.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # The publish job pushes these exact images, not a second build of the same commit.
+      - name: Save the tested images
+        if: github.event_name == 'push'
+        shell: bash # Unlike the default, this also fails when `docker save` fails inside the pipe.
+        run: docker save $(docker compose config --images) | gzip > "$RUNNER_TEMP/images.tar.gz"
+
+      - name: Hand the images to the publish job
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: images
+          path: ${{ runner.temp }}/images.tar.gz
+          compression-level: 0
+          retention-days: 1
+
+  # Only master publishes, only after every other job has passed, and only this job may write packages.
+  publish:
+    if: github.event_name == 'push'
+    needs: [frontend, backend, containers]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - name: Get the tested images
+        uses: actions/download-artifact@v8
+        with:
+          name: images
+
+      - name: Sign in to GitHub Container Registry
+        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+
+      # Every commit keeps its own tag, which is what a rollback needs. `latest` moves.
+      - name: Push each image as its commit ID and as latest
+        run: |
+          gunzip --stdout images.tar.gz | docker load
+          images=$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep "^ghcr.io/.*:$GITHUB_SHA$")
+          for image in $images; do
+            docker push "$image"
+          done
+          for image in $images; do
+            docker tag "$image" "${image%:*}:latest"
+            docker push "${image%:*}:latest"
+          done
+          {
+            echo '### Published images'
+            for image in $images; do echo "- \`$image\`"; done
+          } >> "$GITHUB_STEP_SUMMARY"

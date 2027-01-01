@@ -28,7 +28,7 @@ public network:   web, gateway
 services network: gateway, learning, listening, auth, progress (Progress also calls Auth)
 ```
 
-- **One image per component.** Each has a Dockerfile next to its code, built from the repository root because Progress also needs two files from `shared/`. [`.dockerignore`](../.dockerignore) keeps local databases, `.env` files and tests out of every build.
+- **One image per component.** Each has a Dockerfile next to its code, built from the repository root because Progress also needs a file from `shared/`. [`.dockerignore`](../.dockerignore) keeps local databases, `.env` files and tests out of every build.
 - **Web.** Vite builds the app in a first stage. The final image holds only nginx and the built files. [`web.conf.template`](reverse-proxy/web.conf.template) serves them and forwards `/api` to the Gateway.
 - **Networks.** Only port 8080 is published, and only on this machine. Web can reach the Gateway but no service. The `services` network has no internet access.
 - **Data.** Each service has its own volume and migrates its database before it starts. SQLite allows one container per service: do not scale them.
@@ -53,4 +53,4 @@ containers  build 6 images → start the stack → smoke → browsers ───�
 - **Permissions.** Only `publish` may write packages. It signs in with the token GitHub creates for the run, so no password is stored. Pull requests never publish.
 - **Order.** Runs on `master` wait for each other. When several wait, GitHub keeps the newest, so a commit in between may have no image.
 - **Visibility.** GitHub creates each package as private. To pull without signing in, make it public once: package page → **Package settings** → **Change visibility**.
-- **Browser suites.** [`browser-tests.mjs`](../scripts/browser-tests.mjs) runs all six against port 8080. With `--outages` the Progress suite stops and starts the real Progress, Learning and Auth containers. When something fails, the run keeps the logs and a screenshot as the `browser-tests` artifact for 7 days.
+- **Browser suites.** [`browser-tests.mjs`](../scripts/browser-tests.mjs) runs all six against port 8080. With `--outages` the Progress suite stops and starts the real Progress, Learning and Auth containers. When something fails, the run page shows the first lines of the error, and the run keeps the logs and a screenshot as the `browser-tests` artifact for 7 days.

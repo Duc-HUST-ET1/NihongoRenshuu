@@ -15,6 +15,7 @@ import { ListeningPlayer } from './ListeningPlayer';
 import { ListeningTranscript } from './ListeningTranscript';
 import type { Prefs } from './prefs';
 import { ReadingPassage } from './ReadingPassage';
+import { WordList } from './WordList';
 
 type LessonPageProps = { prefs: Prefs; toggleReview: (id: string) => void; markLearned: (id: string) => void };
 
@@ -24,6 +25,13 @@ export default function LessonPage(props: LessonPageProps) {
   return id && (isApiLessonId(id) || getApiLessonNavigation(state, id))
     ? <ApiLessonPage key={id} lessonId={id} {...props}/>
     : <LessonDetail {...props} lesson={sampleLessons.find(item => item.id === id)}/>;
+}
+
+// A lesson on several characters separates them with spaces, and its readings the same way.
+function readingPairs({ japanese, reading }: Lesson): [string, string][] {
+  const parts = japanese.split(' ');
+  const readings = reading.split(' ');
+  return parts.length === readings.length ? parts.map((part, index) => [part, readings[index]]) : [[japanese, reading]];
 }
 
 function ReturnLink() {
@@ -54,7 +62,7 @@ function LessonDetail({ prefs, toggleReview, markLearned, lesson }: LessonPagePr
   const heading = 'text-base font-bold';
   return <>
     <ReturnLink/>
-    <Heading eyebrow={`${lesson.skill.toUpperCase()} · ${lesson.level}`} title={lesson.title} sub={lesson.detail}
+    <Heading eyebrow={`${lesson.skill.toUpperCase()} · ${lesson.level}`} title={lesson.title} sub={lesson.passage || lesson.listening ? lesson.detail : undefined}
       action={<Button variant={saved ? 'secondary' : 'outline'} onClick={() => toggleReview(lesson.id)}><Bookmark fill={saved ? 'currentColor' : 'none'} aria-hidden="true"/>{saved ? 'Đã lưu' : 'Lưu ôn tập'}</Button>}/>
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
       <Card data-part="detail-panel" className="gap-6 px-(--card-spacing) text-[15px]">
@@ -67,11 +75,14 @@ function LessonDetail({ prefs, toggleReview, markLearned, lesson }: LessonPagePr
         </> : lesson.passage ? <ReadingPassage text={lesson.passage}/> : <>
           <button type="button" data-part="detail-japanese" aria-pressed={showReading} aria-label={showReading ? 'Ẩn furigana' : 'Hiện furigana'} onClick={() => setShowReading(!showReading)}
             className="grid min-h-52 place-content-center justify-items-center gap-4 rounded-xl bg-secondary p-6 text-secondary-foreground transition-colors hover:bg-accent">
-            <ruby lang="ja" className={cn('font-jp leading-normal wrap-anywhere', lesson.japanese.length > 6 ? 'text-[28px]' : 'text-[68px]')}>{lesson.japanese}{showReading && <rt className="text-[.32em]">{lesson.reading}</rt>}</ruby>
+            <span lang="ja" className={cn('flex flex-wrap justify-center gap-x-4 gap-y-2 font-jp leading-normal wrap-anywhere', lesson.japanese.length > 6 ? 'text-[28px]' : 'text-[68px]')}>
+              {readingPairs(lesson).map(([japanese, reading]) => <ruby key={japanese}>{japanese}{showReading && reading !== japanese && <rt className="text-[.4em]">{reading}</rt>}</ruby>)}
+            </span>
             <span className="text-[13px] text-muted-foreground">Nhấn để {showReading ? 'ẩn' : 'hiện'} furigana</span>
           </button>
           <section className="grid gap-1.5"><h3 className={heading}>Ý nghĩa</h3><p className="text-muted-foreground">{lesson.meaning}</p></section>
           <section className="grid gap-1.5"><h3 className={heading}>Ghi nhớ</h3><p className="text-muted-foreground">{lesson.detail}</p></section>
+          {lesson.words && <section className="grid gap-1.5"><h3 className={heading}>Từ trong bài</h3><WordList words={lesson.words}/></section>}
           <section className="grid gap-3"><h3 className={heading}>Ví dụ</h3>
             {lesson.examples.map((example, index) => <div key={index} className="border-l-2 border-primary/40 pl-4">
               <button type="button" aria-pressed={showReading} aria-label={showReading ? 'Ẩn furigana ví dụ' : 'Hiện furigana ví dụ'} onClick={() => setShowReading(!showReading)}

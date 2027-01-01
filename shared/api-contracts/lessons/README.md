@@ -28,9 +28,12 @@ Quy tắc mà seed kiểm tra trước khi ghi DB:
 
 - Bài có `level` là `N5`, `skill` khớp chữ đầu của ID và các trường chữ không rỗng.
 - Bài có ít nhất một ví dụ `{ "jp", "reading", "vi" }`. Bài Đọc hiểu được để `examples` rỗng nhưng phải có `passage`. Bài Nghe hiểu phải có `listening` gồm `audioPath` và `transcript`.
+- `words` là tùy chọn: danh sách từ của bài, mỗi từ có `{ "jp", "reading", "vi" }` không rỗng. Web hiện danh sách này trong bài học và ở mặt sau flashcard.
 - Có ít nhất ba câu. ID câu bắt đầu bằng `<id bài>-` và `position` tăng từ 1.
 - Mỗi câu có đúng bốn lựa chọn khác nhau. `answer` là vị trí đáp án đúng, tính từ 0.
 - `lessonId`, `level`, `skill` và `topic` của câu trùng với bài.
+
+Bài dạy nhiều chữ cùng lúc ghi các chữ trong `japanese` cách nhau bằng dấu cách, và `reading` theo cùng thứ tự. Web đặt từng cách đọc lên đúng chữ của nó.
 
 Chạy lại seed sẽ thay toàn bộ câu của bài bằng các câu trong tệp. Xóa một tệp seed không xóa bài khỏi DB đã có. Kết quả đã lưu giữ bản chụp riêng nên không đổi theo nội dung mới.
 

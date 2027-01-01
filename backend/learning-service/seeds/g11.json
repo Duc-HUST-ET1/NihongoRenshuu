@@ -1,0 +1,202 @@
+{
+  "lesson": {
+    "id": "g11",
+    "title": "〜てもいいです・〜てはいけません",
+    "skill": "Ngữ pháp",
+    "level": "N5",
+    "topic": "Cho phép và cấm",
+    "japanese": "写真を撮ってもいいですか。",
+    "reading": "しゃしんをとってもいいですか。",
+    "meaning": "Tôi chụp ảnh được không?",
+    "detail": "Thể て + もいいです là được phép làm; thêm か để xin phép. Thể て + はいけません là không được làm. Trong はいけません, は đọc là わ.",
+    "examples": [
+      {
+        "jp": "ここに座ってもいいですか。",
+        "reading": "ここにすわってもいいですか。",
+        "vi": "Tôi ngồi đây được không?"
+      },
+      {
+        "jp": "ここでたばこを吸ってはいけません。",
+        "reading": "ここでたばこをすってはいけません。",
+        "vi": "Không được hút thuốc ở đây."
+      },
+      {
+        "jp": "もう帰ってもいいですよ。",
+        "reading": "もうかえってもいいですよ。",
+        "vi": "Bạn về được rồi đấy."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "g11-1",
+      "lessonId": "g11",
+      "position": 1,
+      "prompt": "「ここで写真を撮ってはいけません。」 có nghĩa là gì?",
+      "options": [
+        "Chụp ảnh ở đây cũng được.",
+        "Không được chụp ảnh ở đây.",
+        "Hãy chụp ảnh ở đây.",
+        "Ở đây không có ảnh."
+      ],
+      "answer": 1,
+      "explanation": "てはいけません nghĩa là không được làm.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Cho phép và cấm"
+    },
+    {
+      "id": "g11-2",
+      "lessonId": "g11",
+      "position": 2,
+      "prompt": "「窓を開けてもいいですか。」 có nghĩa là gì?",
+      "options": [
+        "Tôi mở cửa sổ được không?",
+        "Hãy mở cửa sổ.",
+        "Không được mở cửa sổ.",
+        "Cửa sổ đang mở phải không?"
+      ],
+      "answer": 0,
+      "explanation": "てもいいですか là cách xin phép.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Cho phép và cấm"
+    },
+    {
+      "id": "g11-3",
+      "lessonId": "g11",
+      "position": 3,
+      "prompt": "Trong thư viện, câu nào hợp lý?",
+      "options": [
+        "ここで大きい声で話してもいいです。",
+        "ここで本を読んではいけません。",
+        "ここで料理をしてもいいです。",
+        "ここで電話をしてはいけません。"
+      ],
+      "answer": 3,
+      "explanation": "Trong thư viện phải giữ yên lặng, nên không được gọi điện thoại.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Cho phép và cấm"
+    },
+    {
+      "id": "g11-4",
+      "lessonId": "g11",
+      "position": 4,
+      "prompt": "Chọn phần để câu 「このパソコンを（　）。」 có nghĩa “Tôi dùng máy tính này được không?”",
+      "options": [
+        "使ってください",
+        "使ってはいけません",
+        "使ってもいいですか",
+        "使っています"
+      ],
+      "answer": 2,
+      "explanation": "Xin phép dùng てもいいですか.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Cho phép và cấm"
+    },
+    {
+      "id": "g11-5",
+      "lessonId": "g11",
+      "position": 5,
+      "prompt": "Chọn phần để câu 「ここに車を（　）。」 có nghĩa “Không được đỗ xe ở đây.”",
+      "options": [
+        "止めてもいいです",
+        "止めてください",
+        "止めてはいけません",
+        "止めています"
+      ],
+      "answer": 2,
+      "explanation": "Cấm dùng てはいけません.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Cho phép và cấm"
+    },
+    {
+      "id": "g11-6",
+      "lessonId": "g11",
+      "position": 6,
+      "prompt": "「ここに座ってもいいですか。」 Bạn đồng ý. Câu trả lời nào phù hợp?",
+      "options": [
+        "ええ、どうぞ。",
+        "いいえ、いけません。",
+        "はい、座りました。",
+        "ええ、座りません。"
+      ],
+      "answer": 0,
+      "explanation": "ええ、どうぞ nghĩa là vâng, xin mời.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Cho phép và cấm"
+    },
+    {
+      "id": "g11-7",
+      "lessonId": "g11",
+      "position": 7,
+      "prompt": "Chọn dạng đúng: 「教室で食べ物を（　）はいけません。」",
+      "options": [
+        "食べ",
+        "食べます",
+        "食べた",
+        "食べて"
+      ],
+      "answer": 3,
+      "explanation": "Trước はいけません dùng thể て: 食べて.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Cho phép và cấm"
+    },
+    {
+      "id": "g11-8",
+      "lessonId": "g11",
+      "position": 8,
+      "prompt": "Chọn dạng đúng: 「もう（　）もいいです。」 (Bạn về được rồi.)",
+      "options": [
+        "帰り",
+        "帰って",
+        "帰ります",
+        "帰る"
+      ],
+      "answer": 1,
+      "explanation": "Trước もいいです dùng thể て: 帰って.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Cho phép và cấm"
+    },
+    {
+      "id": "g11-9",
+      "lessonId": "g11",
+      "position": 9,
+      "prompt": "「二十歳まで、お酒を飲んではいけません。」 Ai không được uống rượu?",
+      "options": [
+        "Người dưới 20 tuổi",
+        "Người trên 20 tuổi",
+        "Tất cả mọi người",
+        "Chỉ người già"
+      ],
+      "answer": 0,
+      "explanation": "二十歳まで (はたちまで) là cho đến 20 tuổi.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Cho phép và cấm"
+    },
+    {
+      "id": "g11-10",
+      "lessonId": "g11",
+      "position": 10,
+      "prompt": "Bảng nội quy viết 「ここで泳いではいけません。」 Ở đây bạn không được làm gì?",
+      "options": [
+        "Chạy",
+        "Câu cá",
+        "Bơi",
+        "Ngủ"
+      ],
+      "answer": 2,
+      "explanation": "泳ぎます (およぎます) là bơi, thể て là 泳いで.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Cho phép và cấm"
+    }
+  ]
+}

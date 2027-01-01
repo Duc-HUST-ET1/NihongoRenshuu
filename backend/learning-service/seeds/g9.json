@@ -1,0 +1,207 @@
+{
+  "lesson": {
+    "id": "g9",
+    "title": "Tính từ い và な",
+    "skill": "Ngữ pháp",
+    "level": "N5",
+    "topic": "Tính từ",
+    "japanese": "この部屋は静かです。",
+    "reading": "このへやはしずかです。",
+    "meaning": "Căn phòng này yên tĩnh.",
+    "detail": "Tính từ い: 高い → 高くないです → 高かったです → 高くなかったです. Tính từ な: 静かです → 静かじゃありません → 静かでした → 静かじゃありませんでした. Trước danh từ: 高い本, nhưng 静かな部屋. Riêng いい đổi thành よくないです, よかったです.",
+    "examples": [
+      {
+        "jp": "昨日は寒かったです。",
+        "reading": "きのうはさむかったです。",
+        "vi": "Hôm qua trời lạnh."
+      },
+      {
+        "jp": "このかばんは高くないです。",
+        "reading": "このかばんはたかくないです。",
+        "vi": "Cái túi này không đắt."
+      },
+      {
+        "jp": "ここは静かな町です。",
+        "reading": "ここはしずかなまちです。",
+        "vi": "Đây là thị trấn yên tĩnh."
+      },
+      {
+        "jp": "町はにぎやかでした。",
+        "reading": "まちはにぎやかでした。",
+        "vi": "Thị trấn đã rất nhộn nhịp."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "g9-1",
+      "lessonId": "g9",
+      "position": 1,
+      "prompt": "Phủ định của 「高いです」 là gì?",
+      "options": [
+        "高いないです",
+        "高じゃありません",
+        "高くです",
+        "高くないです"
+      ],
+      "answer": 3,
+      "explanation": "Tính từ い bỏ い thêm くない: 高くないです.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tính từ"
+    },
+    {
+      "id": "g9-2",
+      "lessonId": "g9",
+      "position": 2,
+      "prompt": "Quá khứ của 「おもしろいです」 là gì?",
+      "options": [
+        "おもしろいでした",
+        "おもしろかったです",
+        "おもしろくです",
+        "おもしろでした"
+      ],
+      "answer": 1,
+      "explanation": "Tính từ い bỏ い thêm かった: おもしろかったです. Không nói おもしろいでした.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tính từ"
+    },
+    {
+      "id": "g9-3",
+      "lessonId": "g9",
+      "position": 3,
+      "prompt": "Chọn từ đúng: 「ここは（　）公園です。」 (công viên yên tĩnh)",
+      "options": [
+        "静か",
+        "静かい",
+        "静かな",
+        "静かの"
+      ],
+      "answer": 2,
+      "explanation": "Tính từ な thêm な trước danh từ: 静かな公園.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tính từ"
+    },
+    {
+      "id": "g9-4",
+      "lessonId": "g9",
+      "position": 4,
+      "prompt": "Phủ định của 「元気です」 là gì?",
+      "options": [
+        "元気じゃありません",
+        "元気くないです",
+        "元気ないです",
+        "元気なありません"
+      ],
+      "answer": 0,
+      "explanation": "Tính từ な phủ định giống danh từ: 元気じゃありません.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tính từ"
+    },
+    {
+      "id": "g9-5",
+      "lessonId": "g9",
+      "position": 5,
+      "prompt": "Từ nào là tính từ đuôi な?",
+      "options": [
+        "おいしい",
+        "きれい",
+        "大きい",
+        "寒い"
+      ],
+      "answer": 1,
+      "explanation": "きれい kết thúc bằng い nhưng là tính từ な: きれいな花.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tính từ"
+    },
+    {
+      "id": "g9-6",
+      "lessonId": "g9",
+      "position": 6,
+      "prompt": "Chọn từ đúng: 「昨日は（　）です。」 (Hôm qua trời nóng.)",
+      "options": [
+        "暑かった",
+        "暑い",
+        "暑くない",
+        "暑く"
+      ],
+      "answer": 0,
+      "explanation": "昨日 là hôm qua nên dùng quá khứ: 暑かったです.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tính từ"
+    },
+    {
+      "id": "g9-7",
+      "lessonId": "g9",
+      "position": 7,
+      "prompt": "「このケーキはおいしいですか。」「いいえ、あまり（　）。」",
+      "options": [
+        "おいしいです",
+        "おいしかったです",
+        "おいしいじゃありません",
+        "おいしくないです"
+      ],
+      "answer": 3,
+      "explanation": "あまり đi với phủ định: あまりおいしくないです (không ngon lắm).",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tính từ"
+    },
+    {
+      "id": "g9-8",
+      "lessonId": "g9",
+      "position": 8,
+      "prompt": "Quá khứ của 「いいです」 là gì?",
+      "options": [
+        "いかったです",
+        "いいでした",
+        "よかったです",
+        "よいでした"
+      ],
+      "answer": 2,
+      "explanation": "いい biến đổi theo よい: よかったです.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tính từ"
+    },
+    {
+      "id": "g9-9",
+      "lessonId": "g9",
+      "position": 9,
+      "prompt": "「駅の近くはにぎやかです。」 có nghĩa là gì?",
+      "options": [
+        "Gần nhà ga rất yên tĩnh.",
+        "Gần nhà ga rất nhộn nhịp.",
+        "Nhà ga ở gần đây.",
+        "Nhà ga rất đẹp."
+      ],
+      "answer": 1,
+      "explanation": "にぎやか là nhộn nhịp, 駅の近く là gần nhà ga.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tính từ"
+    },
+    {
+      "id": "g9-10",
+      "lessonId": "g9",
+      "position": 10,
+      "prompt": "Câu nào đúng với nghĩa “Đó là bông hoa đẹp.”?",
+      "options": [
+        "きれい花です。",
+        "きれいの花です。",
+        "きれくて花です。",
+        "きれいな花です。"
+      ],
+      "answer": 3,
+      "explanation": "きれい là tính từ な nên thêm な trước danh từ.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Tính từ"
+    }
+  ]
+}

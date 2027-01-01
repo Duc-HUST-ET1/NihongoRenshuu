@@ -104,7 +104,7 @@ function N5MixedQuizSession({prefs,onComplete}:{prefs:Prefs;onComplete:PrepareQu
   preset={{questions:resource.state.data,scope:{type:'mixed',level:'N5'}}}/>;
  return <>
   <BackLink to="/quiz">Về Kiểm tra</BackLink>
-  <Heading eyebrow="BÀI LUYỆN MẪU" title={n5MixedTitle}/>
+  <Heading eyebrow="KANJI · TỪ VỰNG · NGỮ PHÁP" title={n5MixedTitle}/>
   <LearningResourceStatus resource={resource} label="bộ luyện tổng hợp N5"/>
  </>;
 }
@@ -269,7 +269,7 @@ function QuizSession({prefs,lessonId,lesson,fallbackTitle,lessonQuestions=[],pre
  const answered=answers.filter(choice=>choice!==null).length;
  const skipped=attempt.questions.length-answered;
  const title=attempt.type==='mixed'?n5MixedQuizTitle(attempt.retrySkill):attempt.type==='lesson'?attempt.lessonTitle??lesson?.title??fallbackTitle??'Luyện theo bài':'Bài kiểm tra tự chọn';
- const category=attempt.missedRetryOf?'LUYỆN LẠI CÂU SAI VÀ BỎ QUA':attempt.type==='lesson'?'LUYỆN THEO BÀI':attempt.type==='mixed'?'BÀI LUYỆN MẪU':'BÀI KIỂM TRA';
+ const category=attempt.missedRetryOf?'LUYỆN LẠI CÂU SAI VÀ BỎ QUA':attempt.type==='lesson'?'LUYỆN THEO BÀI':attempt.type==='mixed'?'KANJI · TỪ VỰNG · NGỮ PHÁP':'BÀI KIỂM TRA';
  return <>
   <QuizTitle eyebrow={<Eyebrow>{category} · {attempt.level}</Eyebrow>} title={title}
    action={<Button variant="outline" onClick={event=>openConfirm(event.currentTarget)}>{accountDraft?'Thử lại':'Nộp bài'}</Button>}/>

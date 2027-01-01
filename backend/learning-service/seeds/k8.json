@@ -1,0 +1,239 @@
+{
+  "lesson": {
+    "id": "k8",
+    "title": "火・水・木・金・土 — Thứ và thiên nhiên",
+    "skill": "Kanji",
+    "level": "N5",
+    "topic": "Thiên nhiên",
+    "japanese": "火 水 木 金 土 山 川 雨",
+    "reading": "か・ひ すい・みず もく・き きん・かね ど・つち やま かわ あめ",
+    "meaning": "lửa, nước, cây, vàng (tiền), đất, núi, sông, mưa",
+    "detail": "Năm chữ đầu đứng trước 曜日 để gọi tên thứ: 火曜日 (thứ Ba), 水曜日 (thứ Tư), 木曜日 (thứ Năm), 金曜日 (thứ Sáu), 土曜日 (thứ Bảy).",
+    "words": [
+      {
+        "jp": "火曜日",
+        "reading": "かようび",
+        "vi": "thứ Ba"
+      },
+      {
+        "jp": "水曜日",
+        "reading": "すいようび",
+        "vi": "thứ Tư"
+      },
+      {
+        "jp": "木曜日",
+        "reading": "もくようび",
+        "vi": "thứ Năm"
+      },
+      {
+        "jp": "金曜日",
+        "reading": "きんようび",
+        "vi": "thứ Sáu"
+      },
+      {
+        "jp": "土曜日",
+        "reading": "どようび",
+        "vi": "thứ Bảy"
+      },
+      {
+        "jp": "山",
+        "reading": "やま",
+        "vi": "núi"
+      },
+      {
+        "jp": "川",
+        "reading": "かわ",
+        "vi": "sông"
+      },
+      {
+        "jp": "雨",
+        "reading": "あめ",
+        "vi": "mưa"
+      }
+    ],
+    "examples": [
+      {
+        "jp": "土曜日に山へ行きます。",
+        "reading": "どようびにやまへいきます。",
+        "vi": "Thứ Bảy tôi đi núi."
+      },
+      {
+        "jp": "今日は雨です。",
+        "reading": "きょうはあめです。",
+        "vi": "Hôm nay trời mưa."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "k8-1",
+      "lessonId": "k8",
+      "position": 1,
+      "prompt": "「火曜日」の読み方はどれですか。",
+      "options": [
+        "かようび",
+        "すいようび",
+        "もくようび",
+        "きんようび"
+      ],
+      "answer": 0,
+      "explanation": "火 trong tên thứ đọc là か: かようび, thứ Ba.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thiên nhiên"
+    },
+    {
+      "id": "k8-2",
+      "lessonId": "k8",
+      "position": 2,
+      "prompt": "「木曜日」 là thứ mấy?",
+      "options": [
+        "Thứ Ba",
+        "Thứ Tư",
+        "Thứ Năm",
+        "Thứ Sáu"
+      ],
+      "answer": 2,
+      "explanation": "木曜日 (もくようび) là thứ Năm.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thiên nhiên"
+    },
+    {
+      "id": "k8-3",
+      "lessonId": "k8",
+      "position": 3,
+      "prompt": "“Thứ Bảy” viết bằng Kanji như thế nào?",
+      "options": [
+        "金曜日",
+        "土曜日",
+        "水曜日",
+        "火曜日"
+      ],
+      "answer": 1,
+      "explanation": "Thứ Bảy là 土曜日 (どようび).",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thiên nhiên"
+    },
+    {
+      "id": "k8-4",
+      "lessonId": "k8",
+      "position": 4,
+      "prompt": "「山に登ります。」の「山」の読み方はどれですか。",
+      "options": [
+        "かわ",
+        "うみ",
+        "もり",
+        "やま"
+      ],
+      "answer": 3,
+      "explanation": "山 đọc là やま, nghĩa là núi.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thiên nhiên"
+    },
+    {
+      "id": "k8-5",
+      "lessonId": "k8",
+      "position": 5,
+      "prompt": "「この川は長いです。」の「川」の読み方はどれですか。",
+      "options": [
+        "やま",
+        "みち",
+        "かわ",
+        "はし"
+      ],
+      "answer": 2,
+      "explanation": "川 đọc là かわ, nghĩa là sông.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thiên nhiên"
+    },
+    {
+      "id": "k8-6",
+      "lessonId": "k8",
+      "position": 6,
+      "prompt": "「雨が降っています。」の「雨」の読み方はどれですか。",
+      "options": [
+        "ゆき",
+        "かぜ",
+        "くも",
+        "あめ"
+      ],
+      "answer": 3,
+      "explanation": "雨 đọc là あめ, nghĩa là mưa.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thiên nhiên"
+    },
+    {
+      "id": "k8-7",
+      "lessonId": "k8",
+      "position": 7,
+      "prompt": "「お金がありません。」の「お金」の読み方はどれですか。",
+      "options": [
+        "おきん",
+        "おかね",
+        "おかな",
+        "おがね"
+      ],
+      "answer": 1,
+      "explanation": "金 trong お金 đọc là かね: おかね, nghĩa là tiền.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thiên nhiên"
+    },
+    {
+      "id": "k8-8",
+      "lessonId": "k8",
+      "position": 8,
+      "prompt": "「公園に大きい木があります。」の「木」の読み方はどれですか。",
+      "options": [
+        "き",
+        "もく",
+        "はな",
+        "くさ"
+      ],
+      "answer": 0,
+      "explanation": "木 đứng một mình đọc là き, nghĩa là cây.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thiên nhiên"
+    },
+    {
+      "id": "k8-9",
+      "lessonId": "k8",
+      "position": 9,
+      "prompt": "「今日は火曜日です。明日は何曜日ですか。」",
+      "options": [
+        "木曜日",
+        "月曜日",
+        "金曜日",
+        "水曜日"
+      ],
+      "answer": 3,
+      "explanation": "Hôm nay thứ Ba (火曜日) thì ngày mai là thứ Tư: 水曜日.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thiên nhiên"
+    },
+    {
+      "id": "k8-10",
+      "lessonId": "k8",
+      "position": 10,
+      "prompt": "Chữ Kanji nào có nghĩa là “nước”?",
+      "options": [
+        "火",
+        "水",
+        "木",
+        "土"
+      ],
+      "answer": 1,
+      "explanation": "水 (みず・すい) là nước; 火 là lửa, 木 là cây, 土 là đất.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Thiên nhiên"
+    }
+  ]
+}

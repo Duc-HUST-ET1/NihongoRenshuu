@@ -99,6 +99,8 @@ Migration `006` adds learned lessons, the review list and settings per account. 
 
 Migration `007` adds the review schedule and keeps every list. After updating to Sprint 22, run `db:migrate` in Progress before starting it.
 
+Learning has its own migration `005`, which adds word lists to lessons. After updating to Sprint 25, run `db:migrate` and then `db:seed` in Learning to get the 28 new lessons. Docker Compose does both when it starts.
+
 ### 5. Start the API Gateway
 
 ```sh
@@ -163,7 +165,7 @@ The frontend is separated from the backend. The backend contains an API Gateway 
 Each service is intended to build, test, and deploy independently. Services must not access another service's database directly. The frontend uses API contracts and does not import backend internals.
 
 ## Current development phase
-The web frontend is a React, TypeScript, and Vite prototype. Learning serves the N5 Kanji, vocabulary, grammar and reading lessons and the six-question N5 mixed practice set. Listening serves the listening lessons. Each lesson is one seed file, and [adding a lesson](shared/api-contracts/lessons/README.md) needs no code change. Auth manages accounts and sessions. Progress stores each account's learned lessons, review list and settings, and signed-in results for those lessons, N5 mixed practice and its skill retries, and the full or section-based N5 sample exam. Each service uses Node.js 24, `node:http` and its own SQLite database. The HTTP Gateway routes requests to all four services. The browser grades attempts and uses saved snapshots for review and retry, including for guests. [Local proxy settings](frontend/web/README.md#learning-api-for-k1)
+The web frontend is a React, TypeScript, and Vite prototype. Learning serves the N5 Kanji, vocabulary, grammar and reading lessons and an N5 mixed practice set of twelve random questions. Listening serves the listening lessons. Each lesson is one seed file, and [adding a lesson](shared/api-contracts/lessons/README.md) needs no code change. Auth manages accounts and sessions. Progress stores each account's learned lessons, review list and settings, and signed-in results for those lessons, N5 mixed practice and its skill retries, and the full or section-based N5 sample exam. Each service uses Node.js 24, `node:http` and its own SQLite database. The HTTP Gateway routes requests to all four services. The browser grades attempts and uses saved snapshots for review and retry, including for guests. [Local proxy settings](frontend/web/README.md#learning-api-for-k1)
 
 `compose.yaml` runs the whole application in containers on one machine. CI tests every part, builds the images, runs the browser suites against the running stack and publishes the images from `master`. Nothing is deployed yet.
 

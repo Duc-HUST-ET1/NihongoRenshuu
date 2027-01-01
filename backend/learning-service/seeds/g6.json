@@ -1,0 +1,207 @@
+{
+  "lesson": {
+    "id": "g6",
+    "title": "を・に・で・へ — Trợ từ cơ bản",
+    "skill": "Ngữ pháp",
+    "level": "N5",
+    "topic": "Trợ từ",
+    "japanese": "図書館で本を読みます。",
+    "reading": "としょかんでほんをよみます。",
+    "meaning": "Tôi đọc sách ở thư viện.",
+    "detail": "を chỉ đối tượng của hành động. で chỉ nơi diễn ra hành động hoặc phương tiện. へ (đọc là え) hoặc に chỉ nơi đến. に còn chỉ thời điểm cụ thể. と chỉ người cùng làm.",
+    "examples": [
+      {
+        "jp": "七時に起きます。",
+        "reading": "しちじにおきます。",
+        "vi": "Tôi dậy lúc bảy giờ."
+      },
+      {
+        "jp": "バスで学校へ行きます。",
+        "reading": "バスでがっこうへいきます。",
+        "vi": "Tôi đi học bằng xe buýt."
+      },
+      {
+        "jp": "レストランで昼ご飯を食べます。",
+        "reading": "レストランでひるごはんをたべます。",
+        "vi": "Tôi ăn trưa ở nhà hàng."
+      },
+      {
+        "jp": "友だちと映画を見ます。",
+        "reading": "ともだちとえいがをみます。",
+        "vi": "Tôi xem phim với bạn."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "g6-1",
+      "lessonId": "g6",
+      "position": 1,
+      "prompt": "Chọn trợ từ đúng: 「コーヒー（　）飲みます。」 (Tôi uống cà phê.)",
+      "options": [
+        "に",
+        "で",
+        "を",
+        "へ"
+      ],
+      "answer": 2,
+      "explanation": "を chỉ đối tượng của hành động 飲みます.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Trợ từ"
+    },
+    {
+      "id": "g6-2",
+      "lessonId": "g6",
+      "position": 2,
+      "prompt": "Chọn trợ từ đúng: 「図書館（　）勉強します。」 (Tôi học ở thư viện.)",
+      "options": [
+        "を",
+        "へ",
+        "と",
+        "で"
+      ],
+      "answer": 3,
+      "explanation": "で chỉ nơi diễn ra hành động.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Trợ từ"
+    },
+    {
+      "id": "g6-3",
+      "lessonId": "g6",
+      "position": 3,
+      "prompt": "Chọn trợ từ đúng: 「六時（　）起きます。」 (Tôi dậy lúc sáu giờ.)",
+      "options": [
+        "で",
+        "に",
+        "を",
+        "へ"
+      ],
+      "answer": 1,
+      "explanation": "に đi với thời điểm cụ thể.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Trợ từ"
+    },
+    {
+      "id": "g6-4",
+      "lessonId": "g6",
+      "position": 4,
+      "prompt": "Chọn trợ từ đúng: 「自転車（　）会社へ行きます。」 (Tôi đi làm bằng xe đạp.)",
+      "options": [
+        "で",
+        "を",
+        "と",
+        "へ"
+      ],
+      "answer": 0,
+      "explanation": "で chỉ phương tiện.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Trợ từ"
+    },
+    {
+      "id": "g6-5",
+      "lessonId": "g6",
+      "position": 5,
+      "prompt": "Chọn trợ từ đúng: 「来週、日本（　）行きます。」 (Tuần sau tôi đi Nhật.)",
+      "options": [
+        "を",
+        "へ",
+        "で",
+        "と"
+      ],
+      "answer": 1,
+      "explanation": "へ chỉ hướng hoặc nơi đến; có thể thay bằng に.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Trợ từ"
+    },
+    {
+      "id": "g6-6",
+      "lessonId": "g6",
+      "position": 6,
+      "prompt": "Chọn trợ từ đúng: 「家族（　）晩ご飯を食べます。」 (Tôi ăn tối với gia đình.)",
+      "options": [
+        "を",
+        "へ",
+        "で",
+        "と"
+      ],
+      "answer": 3,
+      "explanation": "と chỉ người cùng làm.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Trợ từ"
+    },
+    {
+      "id": "g6-7",
+      "lessonId": "g6",
+      "position": 7,
+      "prompt": "Trợ từ 「へ」 đọc là gì?",
+      "options": [
+        "え",
+        "へ",
+        "は",
+        "お"
+      ],
+      "answer": 0,
+      "explanation": "Khi làm trợ từ, へ đọc là え.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Trợ từ"
+    },
+    {
+      "id": "g6-8",
+      "lessonId": "g6",
+      "position": 8,
+      "prompt": "「駅で友だちを待ちます。」 có nghĩa là gì?",
+      "options": [
+        "Tôi đi đến nhà ga với bạn.",
+        "Bạn tôi đợi ở nhà ga.",
+        "Tôi đợi bạn ở nhà ga.",
+        "Tôi gặp bạn trên tàu."
+      ],
+      "answer": 2,
+      "explanation": "駅で là ở nhà ga, 友だちを待ちます là đợi bạn.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Trợ từ"
+    },
+    {
+      "id": "g6-9",
+      "lessonId": "g6",
+      "position": 9,
+      "prompt": "Chọn trợ từ đúng: 「バス（　）乗ります。」 (Tôi lên xe buýt.)",
+      "options": [
+        "を",
+        "に",
+        "で",
+        "へ"
+      ],
+      "answer": 1,
+      "explanation": "乗ります đi với に: バスに乗ります.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Trợ từ"
+    },
+    {
+      "id": "g6-10",
+      "lessonId": "g6",
+      "position": 10,
+      "prompt": "Câu nào đúng với nghĩa “Tôi mua bánh mì ở siêu thị.”?",
+      "options": [
+        "スーパーでパンを買います。",
+        "スーパーをパンで買います。",
+        "スーパーへパンに買います。",
+        "スーパーにパンで買います。"
+      ],
+      "answer": 0,
+      "explanation": "Nơi mua dùng で, đồ được mua dùng を.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Trợ từ"
+    }
+  ]
+}

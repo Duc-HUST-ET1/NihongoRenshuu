@@ -1,0 +1,249 @@
+{
+  "lesson": {
+    "id": "v5",
+    "title": "食べ物と飲み物 — Đồ ăn, đồ uống",
+    "skill": "Từ vựng",
+    "level": "N5",
+    "topic": "Đồ ăn",
+    "japanese": "食べ物・飲み物",
+    "reading": "たべもの・のみもの",
+    "meaning": "đồ ăn, đồ uống",
+    "detail": "Ăn dùng 食べます, uống dùng 飲みます, đều đi với trợ từ を. 肉 và 魚 là thực phẩm; khi kể tên món thường thêm 料理 (りょうり).",
+    "words": [
+      {
+        "jp": "ご飯",
+        "reading": "ごはん",
+        "vi": "cơm; bữa ăn"
+      },
+      {
+        "jp": "パン",
+        "reading": "パン",
+        "vi": "bánh mì"
+      },
+      {
+        "jp": "肉",
+        "reading": "にく",
+        "vi": "thịt"
+      },
+      {
+        "jp": "魚",
+        "reading": "さかな",
+        "vi": "cá"
+      },
+      {
+        "jp": "野菜",
+        "reading": "やさい",
+        "vi": "rau"
+      },
+      {
+        "jp": "果物",
+        "reading": "くだもの",
+        "vi": "hoa quả"
+      },
+      {
+        "jp": "卵",
+        "reading": "たまご",
+        "vi": "trứng"
+      },
+      {
+        "jp": "お茶",
+        "reading": "おちゃ",
+        "vi": "trà"
+      },
+      {
+        "jp": "牛乳",
+        "reading": "ぎゅうにゅう",
+        "vi": "sữa bò"
+      },
+      {
+        "jp": "お酒",
+        "reading": "おさけ",
+        "vi": "rượu"
+      }
+    ],
+    "examples": [
+      {
+        "jp": "朝、パンと卵を食べます。",
+        "reading": "あさ、パンとたまごをたべます。",
+        "vi": "Buổi sáng tôi ăn bánh mì và trứng."
+      },
+      {
+        "jp": "牛乳を飲みます。",
+        "reading": "ぎゅうにゅうをのみます。",
+        "vi": "Tôi uống sữa."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "v5-1",
+      "lessonId": "v5",
+      "position": 1,
+      "prompt": "「魚（さかな）」 có nghĩa là gì?",
+      "options": [
+        "Thịt",
+        "Rau",
+        "Trứng",
+        "Cá"
+      ],
+      "answer": 3,
+      "explanation": "魚 (さかな) là cá.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Đồ ăn"
+    },
+    {
+      "id": "v5-2",
+      "lessonId": "v5",
+      "position": 2,
+      "prompt": "“Hoa quả” trong tiếng Nhật là từ nào?",
+      "options": [
+        "野菜（やさい）",
+        "果物（くだもの）",
+        "飲み物（のみもの）",
+        "肉（にく）"
+      ],
+      "answer": 1,
+      "explanation": "果物 (くだもの) là hoa quả; 野菜 là rau.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Đồ ăn"
+    },
+    {
+      "id": "v5-3",
+      "lessonId": "v5",
+      "position": 3,
+      "prompt": "「肉」の読み方はどれですか。",
+      "options": [
+        "さかな",
+        "たまご",
+        "にく",
+        "やさい"
+      ],
+      "answer": 2,
+      "explanation": "肉 đọc là にく, nghĩa là thịt.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Đồ ăn"
+    },
+    {
+      "id": "v5-4",
+      "lessonId": "v5",
+      "position": 4,
+      "prompt": "Chọn từ để câu 「毎朝、（　）を飲みます。」 có nghĩa “Mỗi sáng tôi uống sữa.”",
+      "options": [
+        "牛乳",
+        "お茶",
+        "お酒",
+        "水"
+      ],
+      "answer": 0,
+      "explanation": "Sữa bò là 牛乳 (ぎゅうにゅう).",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Đồ ăn"
+    },
+    {
+      "id": "v5-5",
+      "lessonId": "v5",
+      "position": 5,
+      "prompt": "Từ nào không phải là đồ uống?",
+      "options": [
+        "お茶（おちゃ）",
+        "卵（たまご）",
+        "牛乳（ぎゅうにゅう）",
+        "お酒（おさけ）"
+      ],
+      "answer": 1,
+      "explanation": "卵 là trứng, là đồ ăn.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Đồ ăn"
+    },
+    {
+      "id": "v5-6",
+      "lessonId": "v5",
+      "position": 6,
+      "prompt": "Chọn từ để câu 「肉は食べませんが、（　）は食べます。」 có nghĩa “Tôi không ăn thịt nhưng ăn rau.”",
+      "options": [
+        "野菜",
+        "果物",
+        "魚",
+        "卵"
+      ],
+      "answer": 0,
+      "explanation": "Rau là 野菜 (やさい).",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Đồ ăn"
+    },
+    {
+      "id": "v5-7",
+      "lessonId": "v5",
+      "position": 7,
+      "prompt": "「お酒を飲みません。」 có nghĩa là gì?",
+      "options": [
+        "Tôi không uống trà.",
+        "Tôi không ăn cơm.",
+        "Tôi đã uống rượu.",
+        "Tôi không uống rượu."
+      ],
+      "answer": 3,
+      "explanation": "お酒 là rượu, 飲みません là không uống.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Đồ ăn"
+    },
+    {
+      "id": "v5-8",
+      "lessonId": "v5",
+      "position": 8,
+      "prompt": "「お茶」の読み方はどれですか。",
+      "options": [
+        "おさけ",
+        "おみず",
+        "おちゃ",
+        "おかし"
+      ],
+      "answer": 2,
+      "explanation": "お茶 đọc là おちゃ, nghĩa là trà.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Đồ ăn"
+    },
+    {
+      "id": "v5-9",
+      "lessonId": "v5",
+      "position": 9,
+      "prompt": "「朝ご飯に何を食べますか。」 Câu trả lời nào phù hợp?",
+      "options": [
+        "お茶を飲みます。",
+        "パンと卵を食べます。",
+        "七時に食べます。",
+        "レストランで食べます。"
+      ],
+      "answer": 1,
+      "explanation": "Câu hỏi 何を食べますか hỏi ăn món gì, nên trả lời bằng tên đồ ăn.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Đồ ăn"
+    },
+    {
+      "id": "v5-10",
+      "lessonId": "v5",
+      "position": 10,
+      "prompt": "Chọn từ để câu 「お茶を（　）。」 có nghĩa “Tôi uống trà.”",
+      "options": [
+        "食べます",
+        "読みます",
+        "見ます",
+        "飲みます"
+      ],
+      "answer": 3,
+      "explanation": "Với đồ uống dùng 飲みます (のみます).",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Đồ ăn"
+    }
+  ]
+}

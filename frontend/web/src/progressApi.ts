@@ -77,7 +77,7 @@ function readAttempt(value: unknown, expectedId?: string): QuizResult {
     if (value.missedRetryOf === undefined && value.retrySkill === undefined) {
       parseN5MixedQuestions(review.map(({ question }) => question));
     } else if (!parseMixedSkillId(value.retrySkill) || typeof value.missedRetryOf !== 'string'
-      || !value.missedRetryOf.trim() || value.missedRetryOf === value.id || review.length < 1 || review.length > 2) {
+      || !value.missedRetryOf.trim() || value.missedRetryOf === value.id || review.length < 1) {
       return invalidResponse();
     }
   }

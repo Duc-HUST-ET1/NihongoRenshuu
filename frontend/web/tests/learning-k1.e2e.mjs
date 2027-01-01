@@ -2,7 +2,9 @@
 // Run: node tests/learning-k1.e2e.mjs. Set LEGACY_LISTENING_RESULT_PATH to use a captured Sprint 10 result.
 import assert from 'node:assert/strict';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { fixMixedPractice } from './browser-cdp.mjs';
 
+const mixedSample = JSON.parse(await readFile(new URL('../../../shared/api-contracts/practice-n5-mixed/questions.json', import.meta.url), 'utf8'));
 const base = process.env.WEB_TEST_URL || 'http://127.0.0.1:5176';
 const cdp = process.env.BROWSER_CDP_URL || 'http://127.0.0.1:9230';
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -90,7 +92,8 @@ class Connection {
         return new Response(JSON.stringify(body), {status: response.status, headers: {'Content-Type': 'application/json'}});
       };
     })();`;
-    const { identifier } = await this.send('Page.addScriptToEvaluateOnNewDocument', { source: injection });
+    const source = rules.randomMixed ? injection : `${fixMixedPractice(mixedSample)}\n${injection}`;
+    const { identifier } = await this.send('Page.addScriptToEvaluateOnNewDocument', { source });
     this.scriptId = identifier;
     const url = new URL(path, base).href;
     const alreadyThere = await this.evaluate(`location.href === ${JSON.stringify(url)}`);
@@ -988,7 +991,7 @@ try {
   passed('a Learning catalog failure leaves the Listening catalog visible and retry keeps the selected filters at 320px');
 
   const mixedFixture = async name => JSON.parse(await readFile(new URL(`../../../shared/api-contracts/practice-n5-mixed/${name}.json`, import.meta.url), 'utf8'));
-  const mixedQuestions = await mixedFixture('questions');
+  const mixedQuestions = mixedSample;
   const mixedUnavailable = await mixedFixture('unavailable');
   const mixedPath = '/quiz?practice=n5-mixed';
   const mixedAction = `[data-part=page-heading] a[href="${mixedPath}"]`;
@@ -1016,6 +1019,15 @@ try {
   assert.deepEqual(await observe(`[...new Set(window.__learningTest.calls.map(call=>call.path))]`), ['/api/practice/n5-mixed']);
   assert.equal(await observe(`document.querySelector('[data-part=quiz-top] h1').textContent`), mixedTitle);
   passed('mixed practice starts from Kiểm tra, shows loading and the 503 reason, then retries against the real API');
+
+  await page.go(mixedPath, { randomMixed: true });
+  await page.wait(`!!document.querySelector('[data-part=quiz-answer-options]')`);
+  const drawn = await observe(`fetch('/api/practice/n5-mixed').then(response=>response.json())`);
+  assert.deepEqual(drawn.map(question => question.skill), ['Kanji', 'Từ vựng', 'Ngữ pháp'].flatMap(skill => Array(4).fill(skill)));
+  assert.match(await observe(`document.querySelector('[data-part=quiz-top]').parentElement.textContent`), /\b12\b/);
+  passed('the real mixed API draws twelve questions, four per skill, and the quiz starts with all of them');
+  await page.go(mixedPath);
+  await page.wait(`!!document.querySelector('[data-part=quiz-answer-options]')`);
 
   const mixedChoices = mixedQuestions.map(({ id, answer }) => id === 'v1-request' ? (answer === 0 ? 1 : 0) : id === 'g1-write' ? null : answer);
   const mixedAnswerStates = mixedQuestions.map(({ id }) => id === 'v1-request' ? 'incorrect' : id === 'g1-write' ? 'skipped' : 'correct');

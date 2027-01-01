@@ -1,0 +1,102 @@
+{
+  "lesson": {
+    "id": "r5",
+    "title": "Thư mời sinh nhật",
+    "skill": "Đọc hiểu",
+    "level": "N5",
+    "topic": "Thư từ",
+    "japanese": "誕生日のパーティー",
+    "reading": "たんじょうびのパーティー",
+    "meaning": "Bữa tiệc sinh nhật",
+    "detail": "Đọc thư mời để tìm ngày, giờ, địa điểm và thứ cần mang theo.",
+    "examples": [],
+    "passage": "山田さんへ。来週の土曜日は私の誕生日です。午後三時から、うちで小さいパーティーをします。山田さんも来ませんか。うちは中央駅から歩いて五分です。白い家で、となりに本屋があります。プレゼントはいりません。でも、好きな飲み物を一本持ってきてください。マイより。"
+  },
+  "questions": [
+    {
+      "id": "r5-1",
+      "lessonId": "r5",
+      "position": 1,
+      "prompt": "パーティーはいつですか。",
+      "options": [
+        "今週の土曜日",
+        "来週の土曜日",
+        "来週の日曜日",
+        "来月の土曜日"
+      ],
+      "answer": 1,
+      "explanation": "「来週の土曜日は私の誕生日です」, và tiệc tổ chức đúng ngày đó.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Thư từ"
+    },
+    {
+      "id": "r5-2",
+      "lessonId": "r5",
+      "position": 2,
+      "prompt": "パーティーは何時に始まりますか。",
+      "options": [
+        "午前三時",
+        "午後五時",
+        "午後二時",
+        "午後三時"
+      ],
+      "answer": 3,
+      "explanation": "「午後三時から」 nghĩa là từ ba giờ chiều. 五分 là năm phút đi bộ.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Thư từ"
+    },
+    {
+      "id": "r5-3",
+      "lessonId": "r5",
+      "position": 3,
+      "prompt": "パーティーはどこでしますか。",
+      "options": [
+        "マイさんのうち",
+        "山田さんのうち",
+        "駅の前の店",
+        "本屋"
+      ],
+      "answer": 0,
+      "explanation": "「うちで」 ở đây là nhà của người viết thư, tức là Mai.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Thư từ"
+    },
+    {
+      "id": "r5-4",
+      "lessonId": "r5",
+      "position": 4,
+      "prompt": "マイさんのうちのとなりに何がありますか。",
+      "options": [
+        "駅",
+        "学校",
+        "本屋",
+        "喫茶店"
+      ],
+      "answer": 2,
+      "explanation": "「となりに本屋があります」 nghĩa là bên cạnh có hiệu sách.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Thư từ"
+    },
+    {
+      "id": "r5-5",
+      "lessonId": "r5",
+      "position": 5,
+      "prompt": "山田さんは何を持っていきますか。",
+      "options": [
+        "飲み物",
+        "プレゼント",
+        "本",
+        "食べ物"
+      ],
+      "answer": 0,
+      "explanation": "「プレゼントはいりません」 là không cần quà; thư chỉ nhờ mang đồ uống.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Thư từ"
+    }
+  ]
+}

@@ -39,7 +39,7 @@ Progress checks that a snapshot agrees with itself. It does not ask Learning or 
 
 ### Mixed attempts and skill retries
 
-An original mixed attempt has `type: 'mixed'` and all six questions in the order in the N5 mixed practice contract. Each question retains its own `lessonId` and skill. At the attempt level, only lesson attempts have `lessonId`. [Mixed question contract](../practice-n5-mixed/README.md)
+An original mixed attempt has `type: 'mixed'` and the 1 to 50 N5 questions the learner was given, with at least one each for Kanji, vocabulary and grammar. Learning draws them at random, so Progress checks that the set is consistent, not which questions it holds. Each question retains its own `lessonId` and skill. At the attempt level, only lesson attempts have `lessonId`. [Mixed question contract](../practice-n5-mixed/README.md)
 
 A mixed skill retry has `type: 'mixed'` and supplies both `missedRetryOf` and `retrySkill`. The source must be a saved original mixed attempt owned by the current account. Progress derives the expected list from the original's wrong or skipped answers in that skill. The retry must have at least one question and carry the entire derived list in the original order, with the same question snapshots. Its choices and score apply to the new attempt. The history list stays flat. The client groups skill retries by `missedRetryOf` and opens each entry by its own ID.
 

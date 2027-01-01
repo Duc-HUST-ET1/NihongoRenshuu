@@ -1,0 +1,239 @@
+{
+  "lesson": {
+    "id": "k12",
+    "title": "行・来・見・休 — Hành động",
+    "skill": "Kanji",
+    "level": "N5",
+    "topic": "Sinh hoạt",
+    "japanese": "行 来 出 入 見 休 大 小",
+    "reading": "い(く) く(る) で(る) はい(る) み(る) やす(む) おお(きい) ちい(さい)",
+    "meaning": "đi, đến, ra, vào, xem, nghỉ, to, nhỏ",
+    "detail": "来 đổi cách đọc theo thể: 来る là くる, 来ます là きます, 来ない là こない. 出 và 入 có trong 出口 (でぐち, lối ra) và 入口 (いりぐち, lối vào).",
+    "words": [
+      {
+        "jp": "行く",
+        "reading": "いく",
+        "vi": "đi"
+      },
+      {
+        "jp": "来る",
+        "reading": "くる",
+        "vi": "đến"
+      },
+      {
+        "jp": "出る",
+        "reading": "でる",
+        "vi": "ra, rời khỏi"
+      },
+      {
+        "jp": "入る",
+        "reading": "はいる",
+        "vi": "vào"
+      },
+      {
+        "jp": "見る",
+        "reading": "みる",
+        "vi": "xem, nhìn"
+      },
+      {
+        "jp": "休む",
+        "reading": "やすむ",
+        "vi": "nghỉ"
+      },
+      {
+        "jp": "大きい",
+        "reading": "おおきい",
+        "vi": "to, lớn"
+      },
+      {
+        "jp": "小さい",
+        "reading": "ちいさい",
+        "vi": "nhỏ, bé"
+      }
+    ],
+    "examples": [
+      {
+        "jp": "明日、友だちがうちへ来ます。",
+        "reading": "あした、ともだちがうちへきます。",
+        "vi": "Ngày mai bạn tôi đến nhà."
+      },
+      {
+        "jp": "七時に家を出ます。",
+        "reading": "しちじにいえをでます。",
+        "vi": "Tôi ra khỏi nhà lúc bảy giờ."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "k12-1",
+      "lessonId": "k12",
+      "position": 1,
+      "prompt": "「学校へ行きます。」の「行きます」の読み方はどれですか。",
+      "options": [
+        "きます",
+        "いきます",
+        "ききます",
+        "かきます"
+      ],
+      "answer": 1,
+      "explanation": "行きます đọc là いきます, nghĩa là đi.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "k12-2",
+      "lessonId": "k12",
+      "position": 2,
+      "prompt": "「友だちがうちへ来ました。」の「来ました」の読み方はどれですか。",
+      "options": [
+        "くました",
+        "いきました",
+        "でました",
+        "きました"
+      ],
+      "answer": 3,
+      "explanation": "来ます đọc là きます, nên quá khứ là きました.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "k12-3",
+      "lessonId": "k12",
+      "position": 3,
+      "prompt": "「映画を見ます。」の「見ます」の読み方はどれですか。",
+      "options": [
+        "みます",
+        "ききます",
+        "よみます",
+        "します"
+      ],
+      "answer": 0,
+      "explanation": "見ます đọc là みます, nghĩa là xem.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "k12-4",
+      "lessonId": "k12",
+      "position": 4,
+      "prompt": "「部屋に入ります。」の「入ります」の読み方はどれですか。",
+      "options": [
+        "かえります",
+        "とまります",
+        "はいります",
+        "のります"
+      ],
+      "answer": 2,
+      "explanation": "入ります đọc là はいります, nghĩa là vào.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "k12-5",
+      "lessonId": "k12",
+      "position": 5,
+      "prompt": "「大きい犬がいます。」の「大きい」の読み方はどれですか。",
+      "options": [
+        "おおきい",
+        "おきい",
+        "だいきい",
+        "おうきい"
+      ],
+      "answer": 0,
+      "explanation": "大きい đọc là おおきい, có hai chữ お.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "k12-6",
+      "lessonId": "k12",
+      "position": 6,
+      "prompt": "「休みます」 có nghĩa là gì?",
+      "options": [
+        "Làm việc",
+        "Ngủ dậy",
+        "Nghỉ",
+        "Ra ngoài"
+      ],
+      "answer": 2,
+      "explanation": "休みます (やすみます) nghĩa là nghỉ.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "k12-7",
+      "lessonId": "k12",
+      "position": 7,
+      "prompt": "Từ nào trái nghĩa với 「大きい」?",
+      "options": [
+        "少ない",
+        "小さい",
+        "安い",
+        "古い"
+      ],
+      "answer": 1,
+      "explanation": "大きい là to, 小さい (ちいさい) là nhỏ. 少ない là ít.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "k12-8",
+      "lessonId": "k12",
+      "position": 8,
+      "prompt": "「出口」の読み方はどれですか。",
+      "options": [
+        "でくち",
+        "いりぐち",
+        "しゅつぐち",
+        "でぐち"
+      ],
+      "answer": 3,
+      "explanation": "出口 đọc là でぐち, lối ra. いりぐち là 入口, lối vào.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "k12-9",
+      "lessonId": "k12",
+      "position": 9,
+      "prompt": "「兄は大学で勉強しています。」の「大学」の読み方はどれですか。",
+      "options": [
+        "おおがく",
+        "たいがく",
+        "だいがく",
+        "だいかく"
+      ],
+      "answer": 2,
+      "explanation": "大 trong 大学 đọc là だい: だいがく, trường đại học.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "k12-10",
+      "lessonId": "k12",
+      "position": 10,
+      "prompt": "Chọn từ để câu 「明日、山田さんがここに（　）。」 có nghĩa “Ngày mai anh Yamada sẽ đến đây.”",
+      "options": [
+        "来ます",
+        "行きます",
+        "出ます",
+        "休みます"
+      ],
+      "answer": 0,
+      "explanation": "Di chuyển về phía người nói dùng 来ます (きます).",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Sinh hoạt"
+    }
+  ]
+}

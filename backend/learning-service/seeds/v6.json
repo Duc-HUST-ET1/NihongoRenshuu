@@ -1,0 +1,249 @@
+{
+  "lesson": {
+    "id": "v6",
+    "title": "家族 — Gia đình",
+    "skill": "Từ vựng",
+    "level": "N5",
+    "topic": "Con người",
+    "japanese": "家族",
+    "reading": "かぞく",
+    "meaning": "gia đình",
+    "detail": "Nói về người nhà mình dùng 父・母・兄・姉. Nói về người nhà của người khác dùng お父さん・お母さん・お兄さん・お姉さん. Khi gọi trực tiếp bố, mẹ, anh, chị cũng dùng dạng có さん.",
+    "words": [
+      {
+        "jp": "父",
+        "reading": "ちち",
+        "vi": "bố tôi"
+      },
+      {
+        "jp": "母",
+        "reading": "はは",
+        "vi": "mẹ tôi"
+      },
+      {
+        "jp": "兄",
+        "reading": "あに",
+        "vi": "anh trai tôi"
+      },
+      {
+        "jp": "姉",
+        "reading": "あね",
+        "vi": "chị gái tôi"
+      },
+      {
+        "jp": "弟",
+        "reading": "おとうと",
+        "vi": "em trai"
+      },
+      {
+        "jp": "妹",
+        "reading": "いもうと",
+        "vi": "em gái"
+      },
+      {
+        "jp": "お父さん",
+        "reading": "おとうさん",
+        "vi": "bố (của người khác)"
+      },
+      {
+        "jp": "お母さん",
+        "reading": "おかあさん",
+        "vi": "mẹ (của người khác)"
+      },
+      {
+        "jp": "お兄さん",
+        "reading": "おにいさん",
+        "vi": "anh trai (của người khác)"
+      },
+      {
+        "jp": "お姉さん",
+        "reading": "おねえさん",
+        "vi": "chị gái (của người khác)"
+      }
+    ],
+    "examples": [
+      {
+        "jp": "私の家族は五人です。",
+        "reading": "わたしのかぞくはごにんです。",
+        "vi": "Gia đình tôi có năm người."
+      },
+      {
+        "jp": "田中さんのお兄さんは医者です。",
+        "reading": "たなかさんのおにいさんはいしゃです。",
+        "vi": "Anh trai của Tanaka là bác sĩ."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "v6-1",
+      "lessonId": "v6",
+      "position": 1,
+      "prompt": "「姉（あね）」 có nghĩa là gì?",
+      "options": [
+        "Chị gái (của mình)",
+        "Em gái",
+        "Mẹ (của mình)",
+        "Anh trai (của mình)"
+      ],
+      "answer": 0,
+      "explanation": "姉 (あね) là chị gái của mình.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Con người"
+    },
+    {
+      "id": "v6-2",
+      "lessonId": "v6",
+      "position": 2,
+      "prompt": "“Em trai” trong tiếng Nhật là từ nào?",
+      "options": [
+        "兄（あに）",
+        "妹（いもうと）",
+        "弟（おとうと）",
+        "父（ちち）"
+      ],
+      "answer": 2,
+      "explanation": "弟 (おとうと) là em trai; 妹 là em gái.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Con người"
+    },
+    {
+      "id": "v6-3",
+      "lessonId": "v6",
+      "position": 3,
+      "prompt": "「妹」の読み方はどれですか。",
+      "options": [
+        "おとうと",
+        "いもうと",
+        "あね",
+        "あに"
+      ],
+      "answer": 1,
+      "explanation": "妹 đọc là いもうと, nghĩa là em gái.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Con người"
+    },
+    {
+      "id": "v6-4",
+      "lessonId": "v6",
+      "position": 4,
+      "prompt": "Bạn hỏi về bố của Yamada. Chọn từ đúng: 「山田さんの（　）はお元気ですか。」",
+      "options": [
+        "父",
+        "お母さん",
+        "兄",
+        "お父さん"
+      ],
+      "answer": 3,
+      "explanation": "Nói về bố của người khác dùng お父さん.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Con người"
+    },
+    {
+      "id": "v6-5",
+      "lessonId": "v6",
+      "position": 5,
+      "prompt": "Bạn giới thiệu anh trai mình với người ngoài. Chọn từ đúng: 「（　）は会社員です。」",
+      "options": [
+        "お兄さん",
+        "弟",
+        "兄",
+        "お姉さん"
+      ],
+      "answer": 2,
+      "explanation": "Nói về anh trai mình với người ngoài dùng 兄 (あに).",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Con người"
+    },
+    {
+      "id": "v6-6",
+      "lessonId": "v6",
+      "position": 6,
+      "prompt": "「お姉さん」の読み方はどれですか。",
+      "options": [
+        "おにいさん",
+        "おかあさん",
+        "おばあさん",
+        "おねえさん"
+      ],
+      "answer": 3,
+      "explanation": "お姉さん đọc là おねえさん.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Con người"
+    },
+    {
+      "id": "v6-7",
+      "lessonId": "v6",
+      "position": 7,
+      "prompt": "「家族は何人ですか。」 có nghĩa là gì?",
+      "options": [
+        "Gia đình bạn ở đâu?",
+        "Gia đình bạn có mấy người?",
+        "Bạn là người nước nào?",
+        "Gia đình bạn có khoẻ không?"
+      ],
+      "answer": 1,
+      "explanation": "何人 (なんにん) là mấy người. Khi đọc なんじん thì mới là người nước nào.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Con người"
+    },
+    {
+      "id": "v6-8",
+      "lessonId": "v6",
+      "position": 8,
+      "prompt": "「私は兄と妹がいます。」 Người nói có những anh chị em nào?",
+      "options": [
+        "Một anh trai và một em gái",
+        "Một chị gái và một em trai",
+        "Một anh trai và một em trai",
+        "Hai chị gái"
+      ],
+      "answer": 0,
+      "explanation": "兄 là anh trai, 妹 là em gái.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Con người"
+    },
+    {
+      "id": "v6-9",
+      "lessonId": "v6",
+      "position": 9,
+      "prompt": "Chọn từ để câu 「（　）は高校生です。」 có nghĩa “Em gái tôi là học sinh cấp ba.”",
+      "options": [
+        "姉",
+        "弟",
+        "母",
+        "妹"
+      ],
+      "answer": 3,
+      "explanation": "Em gái là 妹 (いもうと).",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Con người"
+    },
+    {
+      "id": "v6-10",
+      "lessonId": "v6",
+      "position": 10,
+      "prompt": "「父」と「母」の子どもは私と弟です。家族は何人ですか。",
+      "options": [
+        "三人",
+        "四人",
+        "五人",
+        "二人"
+      ],
+      "answer": 1,
+      "explanation": "Bố, mẹ, tôi và em trai là bốn người: 四人 (よにん).",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Con người"
+    }
+  ]
+}

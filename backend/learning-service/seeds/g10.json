@@ -1,0 +1,207 @@
+{
+  "lesson": {
+    "id": "g10",
+    "title": "〜ています — Đang làm",
+    "skill": "Ngữ pháp",
+    "level": "N5",
+    "topic": "Thể て",
+    "japanese": "今、本を読んでいます。",
+    "reading": "いま、ほんをよんでいます。",
+    "meaning": "Bây giờ tôi đang đọc sách.",
+    "detail": "Động từ thể て + います nói việc đang diễn ra, hoặc trạng thái và thói quen: 東京に住んでいます (sống ở Tokyo), 銀行で働いています (làm ở ngân hàng). Phủ định là 〜ていません.",
+    "examples": [
+      {
+        "jp": "母は料理をしています。",
+        "reading": "はははりょうりをしています。",
+        "vi": "Mẹ tôi đang nấu ăn."
+      },
+      {
+        "jp": "雨が降っています。",
+        "reading": "あめがふっています。",
+        "vi": "Trời đang mưa."
+      },
+      {
+        "jp": "ハノイに住んでいます。",
+        "reading": "ハノイにすんでいます。",
+        "vi": "Tôi sống ở Hà Nội."
+      },
+      {
+        "jp": "兄は結婚しています。",
+        "reading": "あにはけっこんしています。",
+        "vi": "Anh trai tôi đã kết hôn."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "g10-1",
+      "lessonId": "g10",
+      "position": 1,
+      "prompt": "「今、ご飯を食べています。」 có nghĩa là gì?",
+      "options": [
+        "Bây giờ tôi đang ăn cơm.",
+        "Tôi đã ăn cơm rồi.",
+        "Tôi sẽ ăn cơm.",
+        "Tôi không ăn cơm."
+      ],
+      "answer": 0,
+      "explanation": "今 … ています là việc đang diễn ra.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thể て"
+    },
+    {
+      "id": "g10-2",
+      "lessonId": "g10",
+      "position": 2,
+      "prompt": "Thể て của 「読みます」 là gì?",
+      "options": [
+        "読みて",
+        "読って",
+        "読んで",
+        "読いて"
+      ],
+      "answer": 2,
+      "explanation": "Nhóm 1 đuôi み đổi thành んで: 読んで.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thể て"
+    },
+    {
+      "id": "g10-3",
+      "lessonId": "g10",
+      "position": 3,
+      "prompt": "Thể て của 「書きます」 là gì?",
+      "options": [
+        "書って",
+        "書いて",
+        "書きて",
+        "書んで"
+      ],
+      "answer": 1,
+      "explanation": "Nhóm 1 đuôi き đổi thành いて: 書いて. Ngoại lệ là 行きます → 行って.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thể て"
+    },
+    {
+      "id": "g10-4",
+      "lessonId": "g10",
+      "position": 4,
+      "prompt": "Thể て của 「食べます」 là gì?",
+      "options": [
+        "食べって",
+        "食べんで",
+        "食べいて",
+        "食べて"
+      ],
+      "answer": 3,
+      "explanation": "Động từ nhóm 2 chỉ bỏ ます thêm て.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thể て"
+    },
+    {
+      "id": "g10-5",
+      "lessonId": "g10",
+      "position": 5,
+      "prompt": "Chọn phần để câu 「父は銀行で（　）。」 có nghĩa “Bố tôi làm việc ở ngân hàng.”",
+      "options": [
+        "働きました",
+        "働きません",
+        "働いています",
+        "働いてください"
+      ],
+      "answer": 2,
+      "explanation": "Nghề nghiệp, nơi làm việc hiện tại dùng ています.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thể て"
+    },
+    {
+      "id": "g10-6",
+      "lessonId": "g10",
+      "position": 6,
+      "prompt": "「どこに住んでいますか。」 Câu trả lời nào phù hợp?",
+      "options": [
+        "ハノイへ行きます。",
+        "ハノイで会いました。",
+        "ハノイは大きいです。",
+        "ハノイに住んでいます。"
+      ],
+      "answer": 3,
+      "explanation": "住んでいます nghĩa là đang sống ở…, đi với に.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thể て"
+    },
+    {
+      "id": "g10-7",
+      "lessonId": "g10",
+      "position": 7,
+      "prompt": "Chọn phần để câu 「雨が（　）から、うちにいます。」 có nghĩa “Trời đang mưa nên tôi ở nhà.”",
+      "options": [
+        "降りません",
+        "降っています",
+        "降りました",
+        "降ってください"
+      ],
+      "answer": 1,
+      "explanation": "Trời đang mưa là 雨が降っています.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thể て"
+    },
+    {
+      "id": "g10-8",
+      "lessonId": "g10",
+      "position": 8,
+      "prompt": "「田中さんは今、何をしていますか。」「（　）。」",
+      "options": [
+        "電話をしています",
+        "電話をしました",
+        "電話があります",
+        "電話をしましょう"
+      ],
+      "answer": 0,
+      "explanation": "Câu hỏi dùng していますか, nên trả lời bằng ています.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thể て"
+    },
+    {
+      "id": "g10-9",
+      "lessonId": "g10",
+      "position": 9,
+      "prompt": "「姉は結婚しています。」 có nghĩa là gì?",
+      "options": [
+        "Chị tôi sẽ kết hôn.",
+        "Chị tôi chưa kết hôn.",
+        "Chị tôi muốn kết hôn.",
+        "Chị tôi đã có gia đình."
+      ],
+      "answer": 3,
+      "explanation": "結婚しています là trạng thái đã kết hôn.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thể て"
+    },
+    {
+      "id": "g10-10",
+      "lessonId": "g10",
+      "position": 10,
+      "prompt": "Phủ định của 「見ています」 là gì?",
+      "options": [
+        "見ないています",
+        "見ていません",
+        "見ていました",
+        "見ませんています"
+      ],
+      "answer": 1,
+      "explanation": "Đổi います thành いません: 見ていません.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Thể て"
+    }
+  ]
+}

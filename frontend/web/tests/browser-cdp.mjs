@@ -10,6 +10,17 @@ export async function waitFor(check, description) {
   throw new Error(`Timed out waiting for ${description}`);
 }
 
+// Learning draws the mixed set at random. Once the real API has answered, the page gets this known
+// set instead, so a suite can check every answer.
+export const fixMixedPractice = questions => `{
+  const send = window.fetch;
+  window.fetch = async (input, init) => {
+    const response = await send(input, init);
+    if (!response.ok || new URL(String(input), location.href).pathname !== '/api/practice/n5-mixed') return response;
+    return new Response(${JSON.stringify(JSON.stringify(questions))}, { headers: { 'Content-Type': 'application/json' } });
+  };
+}`;
+
 export class CdpConnection {
   nextId = 0;
   pending = new Map();

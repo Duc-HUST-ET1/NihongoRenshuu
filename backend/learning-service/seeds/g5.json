@@ -1,0 +1,207 @@
+{
+  "lesson": {
+    "id": "g5",
+    "title": "AはBです — Câu giới thiệu",
+    "skill": "Ngữ pháp",
+    "level": "N5",
+    "topic": "Câu cơ bản",
+    "japanese": "私は学生です。",
+    "reading": "わたしはがくせいです。",
+    "meaning": "Tôi là sinh viên.",
+    "detail": "A は B です nghĩa là A là B. Phủ định là B じゃありません (hoặc ではありません). Thêm か ở cuối để hỏi. Thay は bằng も khi nói “cũng”. Dùng の để nối hai danh từ: 私の本 là sách của tôi.",
+    "examples": [
+      {
+        "jp": "田中さんは会社員です。",
+        "reading": "たなかさんはかいしゃいんです。",
+        "vi": "Anh Tanaka là nhân viên công ty."
+      },
+      {
+        "jp": "私は医者じゃありません。",
+        "reading": "わたしはいしゃじゃありません。",
+        "vi": "Tôi không phải là bác sĩ."
+      },
+      {
+        "jp": "リンさんも学生ですか。",
+        "reading": "リンさんもがくせいですか。",
+        "vi": "Linh cũng là sinh viên à?"
+      },
+      {
+        "jp": "これは私の本です。",
+        "reading": "これはわたしのほんです。",
+        "vi": "Đây là sách của tôi."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "g5-1",
+      "lessonId": "g5",
+      "position": 1,
+      "prompt": "「私は医者じゃありません。」 có nghĩa là gì?",
+      "options": [
+        "Tôi là bác sĩ.",
+        "Tôi không phải là bác sĩ.",
+        "Tôi không có bác sĩ.",
+        "Bạn có phải là bác sĩ không?"
+      ],
+      "answer": 1,
+      "explanation": "じゃありません là phủ định của です.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Câu cơ bản"
+    },
+    {
+      "id": "g5-2",
+      "lessonId": "g5",
+      "position": 2,
+      "prompt": "Chọn trợ từ đúng: 「私（　）ベトナム人です。」 (Tôi là người Việt Nam.)",
+      "options": [
+        "は",
+        "を",
+        "に",
+        "で"
+      ],
+      "answer": 0,
+      "explanation": "は nêu chủ đề của câu: “tôi thì…”.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Câu cơ bản"
+    },
+    {
+      "id": "g5-3",
+      "lessonId": "g5",
+      "position": 3,
+      "prompt": "Chọn trợ từ đúng: 「私は学生です。妹（　）学生です。」 (Em gái tôi cũng là sinh viên.)",
+      "options": [
+        "は",
+        "の",
+        "が",
+        "も"
+      ],
+      "answer": 3,
+      "explanation": "も nghĩa là cũng, thay cho は.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Câu cơ bản"
+    },
+    {
+      "id": "g5-4",
+      "lessonId": "g5",
+      "position": 4,
+      "prompt": "Chọn trợ từ đúng: 「これは先生（　）かばんです。」 (Đây là cặp của thầy giáo.)",
+      "options": [
+        "は",
+        "も",
+        "の",
+        "を"
+      ],
+      "answer": 2,
+      "explanation": "の nối hai danh từ để chỉ sở hữu.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Câu cơ bản"
+    },
+    {
+      "id": "g5-5",
+      "lessonId": "g5",
+      "position": 5,
+      "prompt": "Câu nào là câu hỏi đúng?",
+      "options": [
+        "あなたか学生です。",
+        "あなたは学生かです。",
+        "あなたは学生ですか。",
+        "かあなたは学生です。"
+      ],
+      "answer": 2,
+      "explanation": "か đứng ở cuối câu để tạo câu hỏi.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Câu cơ bản"
+    },
+    {
+      "id": "g5-6",
+      "lessonId": "g5",
+      "position": 6,
+      "prompt": "「リンさんは学生ですか。」 Câu trả lời nào đúng khi Linh không phải là sinh viên?",
+      "options": [
+        "いいえ、学生じゃありません。",
+        "はい、学生です。",
+        "いいえ、学生です。",
+        "はい、学生じゃありません。"
+      ],
+      "answer": 0,
+      "explanation": "Trả lời “không” là いいえ và vị ngữ phủ định じゃありません.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Câu cơ bản"
+    },
+    {
+      "id": "g5-7",
+      "lessonId": "g5",
+      "position": 7,
+      "prompt": "「あの人はだれですか。」 Câu trả lời nào phù hợp?",
+      "options": [
+        "日本です。",
+        "三時です。",
+        "本です。",
+        "田中さんです。"
+      ],
+      "answer": 3,
+      "explanation": "だれ nghĩa là ai, nên trả lời bằng tên người.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Câu cơ bản"
+    },
+    {
+      "id": "g5-8",
+      "lessonId": "g5",
+      "position": 8,
+      "prompt": "Chọn phần để câu 「それは（　）の傘ですか。」 có nghĩa “Đó là ô của ai?”",
+      "options": [
+        "なに",
+        "だれ",
+        "どこ",
+        "いつ"
+      ],
+      "answer": 1,
+      "explanation": "だれの nghĩa là của ai.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Câu cơ bản"
+    },
+    {
+      "id": "g5-9",
+      "lessonId": "g5",
+      "position": 9,
+      "prompt": "「これは日本語の本です。」 có nghĩa là gì?",
+      "options": [
+        "Đây là sách tiếng Nhật.",
+        "Đây là sách của người Nhật.",
+        "Sách tiếng Nhật ở đây.",
+        "Đây không phải sách tiếng Nhật."
+      ],
+      "answer": 0,
+      "explanation": "日本語の本 là sách tiếng Nhật.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Câu cơ bản"
+    },
+    {
+      "id": "g5-10",
+      "lessonId": "g5",
+      "position": 10,
+      "prompt": "Câu nào đúng với nghĩa “Anh Yamada không phải là giáo viên.”?",
+      "options": [
+        "山田さんは先生ありません。",
+        "山田さんは先生がありません。",
+        "山田さんは先生じゃありません。",
+        "山田さんじゃ先生ありません。"
+      ],
+      "answer": 2,
+      "explanation": "Phủ định của danh từ + です là danh từ + じゃありません.",
+      "level": "N5",
+      "skill": "Ngữ pháp",
+      "topic": "Câu cơ bản"
+    }
+  ]
+}

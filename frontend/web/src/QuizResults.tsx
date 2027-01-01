@@ -25,7 +25,7 @@ const answerStates = {
   incorrect: { label: 'Sai', icon: X, tone: 'text-destructive' },
   skipped: { label: 'Bỏ qua', icon: Minus, tone: 'text-muted-foreground' },
 };
-const resultCategories = { lesson: 'LUYỆN THEO BÀI', custom: 'KIỂM TRA TỰ CHỌN', mock: 'THI THỬ', mixed: 'BÀI LUYỆN MẪU' };
+const resultCategories = { lesson: 'LUYỆN THEO BÀI', custom: 'KIỂM TRA TỰ CHỌN', mock: 'THI THỬ', mixed: 'KANJI · TỪ VỰNG · NGỮ PHÁP' };
 
 function resultTitle(result: QuizResult, lessons: LibraryLesson[]) {
   if (result.type === 'mock') return `Thi thử · ${result.exam?.title ?? 'Đề mẫu đã lưu'} · ${result.exam?.scope === 'all' ? 'Toàn đề mẫu' : result.exam?.sections[0]?.title ?? 'Một phần'}`;

@@ -115,6 +115,13 @@ try {
   await page.wait(`${q('[data-session-answer]')}?.textContent.includes(${js(lesson.detail)})`, 'flashcard note');
   console.log('PASS added lessons appear in the review list and their flashcards load the full note');
 
+  const withWords = seeds.find(({ lesson }) => lesson.words)?.lesson;
+  await go(`/learn/${withWords.id}`);
+  await page.wait(`!!${q('[data-part=word-list]')}`, 'word list');
+  const words = await page.evaluate(`${q('[data-part=word-list]')}.textContent`);
+  for (const { jp, reading, vi } of withWords.words) assert.ok([jp, reading, vi].every(text => words.includes(text)), jp);
+  console.log('PASS a lesson with a word list shows every word, reading and meaning');
+
   await go('/auth');
   await clickText('[data-part=auth-form] button[type=button]', 'Đăng ký');
   const fields = { name: 'Người học danh mục', email: `catalog-${randomUUID()}@example.test`, password: 'Local catalog test phrase' };

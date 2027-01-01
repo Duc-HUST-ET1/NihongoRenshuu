@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { CdpConnection, waitFor } from './browser-cdp.mjs';
+import { CdpConnection, fixMixedPractice, waitFor } from './browser-cdp.mjs';
 import { mockExam, mockQuestions } from '../src/mock.ts';
 
 const web = new URL(process.env.WEB_TEST_URL || 'http://localhost:5173');
@@ -51,6 +51,7 @@ async function openProfile() {
   await page.send('Network.enable');
   await page.send('Network.setCacheDisabled', { cacheDisabled: true });
   await page.send('Network.setBlockedURLs', { urls: blockedFonts });
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: fixMixedPractice(mixedQuestions) });
   return page;
 }
 

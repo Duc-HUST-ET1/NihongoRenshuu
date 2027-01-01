@@ -1,0 +1,249 @@
+{
+  "lesson": {
+    "id": "v10",
+    "title": "形容詞 — Tính từ trái nghĩa",
+    "skill": "Từ vựng",
+    "level": "N5",
+    "topic": "Miêu tả",
+    "japanese": "大きい ↔ 小さい",
+    "reading": "おおきい ↔ ちいさい",
+    "meaning": "to ↔ nhỏ",
+    "detail": "Học tính từ theo cặp trái nghĩa sẽ dễ nhớ hơn. Các từ trong bài đều là tính từ đuôi い, đứng ngay trước danh từ: 新しい車, 古い本.",
+    "words": [
+      {
+        "jp": "大きい",
+        "reading": "おおきい",
+        "vi": "to, lớn"
+      },
+      {
+        "jp": "小さい",
+        "reading": "ちいさい",
+        "vi": "nhỏ, bé"
+      },
+      {
+        "jp": "新しい",
+        "reading": "あたらしい",
+        "vi": "mới"
+      },
+      {
+        "jp": "古い",
+        "reading": "ふるい",
+        "vi": "cũ"
+      },
+      {
+        "jp": "高い",
+        "reading": "たかい",
+        "vi": "đắt; cao"
+      },
+      {
+        "jp": "安い",
+        "reading": "やすい",
+        "vi": "rẻ"
+      },
+      {
+        "jp": "暑い",
+        "reading": "あつい",
+        "vi": "nóng (thời tiết)"
+      },
+      {
+        "jp": "寒い",
+        "reading": "さむい",
+        "vi": "lạnh (thời tiết)"
+      },
+      {
+        "jp": "おもしろい",
+        "reading": "おもしろい",
+        "vi": "thú vị"
+      },
+      {
+        "jp": "つまらない",
+        "reading": "つまらない",
+        "vi": "chán"
+      }
+    ],
+    "examples": [
+      {
+        "jp": "この映画はおもしろいです。",
+        "reading": "このえいがはおもしろいです。",
+        "vi": "Bộ phim này thú vị."
+      },
+      {
+        "jp": "古いかばんを使っています。",
+        "reading": "ふるいかばんをつかっています。",
+        "vi": "Tôi đang dùng cái túi cũ."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "v10-1",
+      "lessonId": "v10",
+      "position": 1,
+      "prompt": "「古い（ふるい）」 có nghĩa là gì?",
+      "options": [
+        "Mới",
+        "Cũ",
+        "Rẻ",
+        "Nhỏ"
+      ],
+      "answer": 1,
+      "explanation": "古い (ふるい) là cũ, trái nghĩa với 新しい.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Miêu tả"
+    },
+    {
+      "id": "v10-2",
+      "lessonId": "v10",
+      "position": 2,
+      "prompt": "Từ nào trái nghĩa với 「暑い（あつい）」?",
+      "options": [
+        "安い（やすい）",
+        "小さい（ちいさい）",
+        "古い（ふるい）",
+        "寒い（さむい）"
+      ],
+      "answer": 3,
+      "explanation": "暑い là nóng, 寒い là lạnh.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Miêu tả"
+    },
+    {
+      "id": "v10-3",
+      "lessonId": "v10",
+      "position": 3,
+      "prompt": "「新しい」の読み方はどれですか。",
+      "options": [
+        "あたらしい",
+        "あたたかい",
+        "おもしろい",
+        "おいしい"
+      ],
+      "answer": 0,
+      "explanation": "新しい đọc là あたらしい, nghĩa là mới.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Miêu tả"
+    },
+    {
+      "id": "v10-4",
+      "lessonId": "v10",
+      "position": 4,
+      "prompt": "Chọn từ để câu 「この本は（　）です。」 có nghĩa “Quyển sách này chán.”",
+      "options": [
+        "おもしろい",
+        "新しい",
+        "つまらない",
+        "高い"
+      ],
+      "answer": 2,
+      "explanation": "つまらない là chán, trái nghĩa với おもしろい.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Miêu tả"
+    },
+    {
+      "id": "v10-5",
+      "lessonId": "v10",
+      "position": 5,
+      "prompt": "Chọn từ để câu 「ハノイの夏はとても（　）です。」 có nghĩa “Mùa hè ở Hà Nội rất nóng.”",
+      "options": [
+        "暑い",
+        "寒い",
+        "安い",
+        "大きい"
+      ],
+      "answer": 0,
+      "explanation": "Nói thời tiết nóng dùng 暑い (あつい).",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Miêu tả"
+    },
+    {
+      "id": "v10-6",
+      "lessonId": "v10",
+      "position": 6,
+      "prompt": "「寒い」の読み方はどれですか。",
+      "options": [
+        "あつい",
+        "やすい",
+        "さむい",
+        "ふるい"
+      ],
+      "answer": 2,
+      "explanation": "寒い đọc là さむい, nghĩa là lạnh.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Miêu tả"
+    },
+    {
+      "id": "v10-7",
+      "lessonId": "v10",
+      "position": 7,
+      "prompt": "「安くて、（　）レストランです。」 Người nói khen quán rẻ và ngon. Từ nào đúng?",
+      "options": [
+        "古い",
+        "おいしい",
+        "寒い",
+        "つまらない"
+      ],
+      "answer": 1,
+      "explanation": "おいしい là ngon. 安くて là dạng nối của 安い.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Miêu tả"
+    },
+    {
+      "id": "v10-8",
+      "lessonId": "v10",
+      "position": 8,
+      "prompt": "「小さい部屋です。」 có nghĩa là gì?",
+      "options": [
+        "Đó là căn phòng cũ.",
+        "Đó là căn phòng mới.",
+        "Đó là căn phòng to.",
+        "Đó là căn phòng nhỏ."
+      ],
+      "answer": 3,
+      "explanation": "小さい là nhỏ, 部屋 (へや) là phòng.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Miêu tả"
+    },
+    {
+      "id": "v10-9",
+      "lessonId": "v10",
+      "position": 9,
+      "prompt": "「あのビルは三十階です。」 Toà nhà đó thế nào?",
+      "options": [
+        "安いです。",
+        "小さいです。",
+        "高いです。",
+        "寒いです。"
+      ],
+      "answer": 2,
+      "explanation": "Toà nhà 30 tầng thì cao: 高い.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Miêu tả"
+    },
+    {
+      "id": "v10-10",
+      "lessonId": "v10",
+      "position": 10,
+      "prompt": "Cụm từ nào đúng ngữ pháp với nghĩa “chiếc xe mới”?",
+      "options": [
+        "新しい車",
+        "新しいの車",
+        "新しいな車",
+        "新しく車"
+      ],
+      "answer": 0,
+      "explanation": "Tính từ đuôi い đứng ngay trước danh từ, không thêm の hay な.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Miêu tả"
+    }
+  ]
+}

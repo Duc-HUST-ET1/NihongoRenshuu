@@ -342,8 +342,13 @@ test('mixed validation requires the saved full parent and its exact ordered miss
   updatedQuestions[2].explanation = 'Giải thích trong bản chụp đã lưu của lượt gốc.';
   const original = makeMixedAttempt({ questions: updatedQuestions, choices: [0, 1, 2, null, 1, 2] });
   const invalidFull = [
-    ['missing question', makeMixedAttempt({ questions: mixedQuestions.slice(0, -1) })],
-    ['wrong order', makeMixedAttempt({ questions: mixedQuestions.toReversed() })],
+    ['missing skill', makeMixedAttempt({ questions: mixedQuestions.slice(0, 4) })],
+    ['repeated question', makeMixedAttempt({ questions: [...mixedQuestions, mixedQuestions[0]] })],
+    ['a skill outside mixed practice', makeMixedAttempt({ questions: [...mixedQuestions,
+      { ...mixedQuestions[0], id: 'r1-1', lessonId: 'r1', skill: 'Đọc hiểu' }] })],
+    ['a question without a lesson ID', makeMixedAttempt({ questions: [...mixedQuestions, { ...mixedQuestions[0], id: 'extra', lessonId: undefined }] })],
+    ['too many questions', makeMixedAttempt({ questions: Array.from({ length: 51 }, (_, index) =>
+      index < 6 ? mixedQuestions[index] : { ...mixedQuestions[0], id: `k1-${index}` }) })],
     ['extra lesson scope', { ...original, lessonId: 'k1' }],
     ['wrong score', { ...original, correctCount: 5 }],
     ['wrong skill metadata', { ...original, questions: [{ ...original.questions[0], skill: 'Ngữ pháp' }, ...original.questions.slice(1)] }],
@@ -354,6 +359,11 @@ test('mixed validation requires the saved full parent and its exact ordered miss
     assert.equal(result.status, 400, name);
     assert.equal(result.body.error.code, 'INVALID_ATTEMPT', name);
   }
+
+  // Learning draws twelve random questions, which Progress has never seen.
+  const drawn = makeMixedAttempt({ questions: Array.from({ length: 12 }, (_, index) =>
+    ({ ...mixedQuestions[Math.floor(index / 4) * 2], id: `${mixedQuestions[Math.floor(index / 4) * 2].lessonId}-${index + 1}` })) });
+  assert.deepEqual(await send(drawn, bob), { status: 201, body: { attempt: drawn } });
 
   const lesson = makeAttempt();
   assert.equal((await send(lesson)).status, 201);
@@ -381,7 +391,7 @@ test('mixed validation requires the saved full parent and its exact ordered miss
     assert.equal(result.body.error.code, 'INVALID_ATTEMPT', name);
   }
   assert.deepEqual(await send(retry, bob), await send(missing, bob));
-  assert.deepEqual(await request(attemptsPath, { cookie: bob }), { status: 200, body: { attempts: [] } });
+  assert.deepEqual(await request(attemptsPath, { cookie: bob }), { status: 200, body: { attempts: [drawn] } });
   assert.deepEqual(await send(retry), { status: 201, body: { attempt: retry } });
   const nested = await send(makeSkillRetry(retry, 'vocabulary', missed));
   assert.equal(nested.status, 400);

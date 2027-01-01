@@ -1,0 +1,102 @@
+{
+  "lesson": {
+    "id": "r6",
+    "title": "Thông báo của siêu thị",
+    "skill": "Đọc hiểu",
+    "level": "N5",
+    "topic": "Thông báo",
+    "japanese": "スーパーのお知らせ",
+    "reading": "スーパーのおしらせ",
+    "meaning": "Thông báo của siêu thị",
+    "detail": "Đọc thông báo để tìm giờ mở cửa, ngày nghỉ, giá và vị trí.",
+    "examples": [],
+    "passage": "スーパー「みどり」のお知らせ。店は午前九時から午後十時まで開いています。水曜日は休みです。今週の金曜日と土曜日は、野菜と果物が安いです。りんごは一つ百円、トマトは三つで二百円です。駐車場は店の後ろにあります。二階には薬屋とパン屋があります。"
+  },
+  "questions": [
+    {
+      "id": "r6-1",
+      "lessonId": "r6",
+      "position": 1,
+      "prompt": "店は何時まで開いていますか。",
+      "options": [
+        "午前九時",
+        "午後九時",
+        "午前十時",
+        "午後十時"
+      ],
+      "answer": 3,
+      "explanation": "「午前九時から午後十時まで」: mở từ 9 giờ sáng đến 10 giờ tối.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Thông báo"
+    },
+    {
+      "id": "r6-2",
+      "lessonId": "r6",
+      "position": 2,
+      "prompt": "店はいつ休みですか。",
+      "options": [
+        "金曜日",
+        "水曜日",
+        "土曜日",
+        "日曜日"
+      ],
+      "answer": 1,
+      "explanation": "「水曜日は休みです」 nghĩa là nghỉ thứ Tư.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Thông báo"
+    },
+    {
+      "id": "r6-3",
+      "lessonId": "r6",
+      "position": 3,
+      "prompt": "今週の金曜日、何が安いですか。",
+      "options": [
+        "パンと薬",
+        "肉と魚",
+        "野菜と果物",
+        "飲み物"
+      ],
+      "answer": 2,
+      "explanation": "「野菜と果物が安いです」 nghĩa là rau và hoa quả rẻ.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Thông báo"
+    },
+    {
+      "id": "r6-4",
+      "lessonId": "r6",
+      "position": 4,
+      "prompt": "りんごを三つ買います。いくらですか。",
+      "options": [
+        "三百円",
+        "百円",
+        "二百円",
+        "五百円"
+      ],
+      "answer": 0,
+      "explanation": "Một quả táo 100 yên, ba quả là 300 yên. 200 yên là giá ba quả cà chua.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Thông báo"
+    },
+    {
+      "id": "r6-5",
+      "lessonId": "r6",
+      "position": 5,
+      "prompt": "駐車場はどこにありますか。",
+      "options": [
+        "店の前",
+        "店の後ろ",
+        "二階",
+        "パン屋のとなり"
+      ],
+      "answer": 1,
+      "explanation": "「駐車場は店の後ろにあります」 nghĩa là bãi đỗ xe ở phía sau cửa hàng.",
+      "level": "N5",
+      "skill": "Đọc hiểu",
+      "topic": "Thông báo"
+    }
+  ]
+}

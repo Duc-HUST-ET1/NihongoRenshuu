@@ -1,0 +1,249 @@
+{
+  "lesson": {
+    "id": "k5",
+    "title": "一 〜 十 — Số từ 1 đến 10",
+    "skill": "Kanji",
+    "level": "N5",
+    "topic": "Con số",
+    "japanese": "一 二 三 四 五 六 七 八 九 十",
+    "reading": "いち に さん よん ご ろく なな はち きゅう じゅう",
+    "meaning": "các số từ 1 đến 10",
+    "detail": "Bốn, bảy và chín có hai cách đọc: よん・し, なな・しち, きゅう・く. Khi đếm đồ vật nói chung, dùng cách đếm ひとつ, ふたつ, みっつ…",
+    "words": [
+      {
+        "jp": "一",
+        "reading": "いち・ひと(つ)",
+        "vi": "một"
+      },
+      {
+        "jp": "二",
+        "reading": "に・ふた(つ)",
+        "vi": "hai"
+      },
+      {
+        "jp": "三",
+        "reading": "さん・みっ(つ)",
+        "vi": "ba"
+      },
+      {
+        "jp": "四",
+        "reading": "よん・し・よっ(つ)",
+        "vi": "bốn"
+      },
+      {
+        "jp": "五",
+        "reading": "ご・いつ(つ)",
+        "vi": "năm"
+      },
+      {
+        "jp": "六",
+        "reading": "ろく・むっ(つ)",
+        "vi": "sáu"
+      },
+      {
+        "jp": "七",
+        "reading": "なな・しち・なな(つ)",
+        "vi": "bảy"
+      },
+      {
+        "jp": "八",
+        "reading": "はち・やっ(つ)",
+        "vi": "tám"
+      },
+      {
+        "jp": "九",
+        "reading": "きゅう・く・ここの(つ)",
+        "vi": "chín"
+      },
+      {
+        "jp": "十",
+        "reading": "じゅう・とお",
+        "vi": "mười"
+      }
+    ],
+    "examples": [
+      {
+        "jp": "りんごを三つください。",
+        "reading": "りんごをみっつください。",
+        "vi": "Cho tôi ba quả táo."
+      },
+      {
+        "jp": "クラスに学生が十人います。",
+        "reading": "クラスにがくせいがじゅうにんいます。",
+        "vi": "Trong lớp có mười học sinh."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "k5-1",
+      "lessonId": "k5",
+      "position": 1,
+      "prompt": "「三」の読み方はどれですか。",
+      "options": [
+        "に",
+        "ご",
+        "さん",
+        "ろく"
+      ],
+      "answer": 2,
+      "explanation": "三 đọc là さん, nghĩa là ba.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con số"
+    },
+    {
+      "id": "k5-2",
+      "lessonId": "k5",
+      "position": 2,
+      "prompt": "「七」の読み方はどれですか。",
+      "options": [
+        "なな",
+        "よん",
+        "はち",
+        "きゅう"
+      ],
+      "answer": 0,
+      "explanation": "七 đọc là なな hoặc しち, nghĩa là bảy.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con số"
+    },
+    {
+      "id": "k5-3",
+      "lessonId": "k5",
+      "position": 3,
+      "prompt": "Chữ Kanji nào là số 9?",
+      "options": [
+        "七",
+        "八",
+        "六",
+        "九"
+      ],
+      "answer": 3,
+      "explanation": "九 (きゅう・く) là chín; 七 là bảy, 八 là tám, 六 là sáu.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con số"
+    },
+    {
+      "id": "k5-4",
+      "lessonId": "k5",
+      "position": 4,
+      "prompt": "「りんごを二つ買いました。」の「二つ」の読み方はどれですか。",
+      "options": [
+        "ひとつ",
+        "ふたつ",
+        "みっつ",
+        "よっつ"
+      ],
+      "answer": 1,
+      "explanation": "二つ đọc là ふたつ, nghĩa là hai cái.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con số"
+    },
+    {
+      "id": "k5-5",
+      "lessonId": "k5",
+      "position": 5,
+      "prompt": "「八つ」の読み方はどれですか。",
+      "options": [
+        "むっつ",
+        "ここのつ",
+        "いつつ",
+        "やっつ"
+      ],
+      "answer": 3,
+      "explanation": "八つ đọc là やっつ, nghĩa là tám cái.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con số"
+    },
+    {
+      "id": "k5-6",
+      "lessonId": "k5",
+      "position": 6,
+      "prompt": "「今、四時です。」の「四時」の読み方はどれですか。",
+      "options": [
+        "しじ",
+        "よじ",
+        "よんじ",
+        "よつじ"
+      ],
+      "answer": 1,
+      "explanation": "Bốn giờ đọc là よじ, không đọc là しじ hay よんじ.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con số"
+    },
+    {
+      "id": "k5-7",
+      "lessonId": "k5",
+      "position": 7,
+      "prompt": "「十五」 là số nào?",
+      "options": [
+        "50",
+        "5",
+        "15",
+        "105"
+      ],
+      "answer": 2,
+      "explanation": "十 là mười, 五 là năm, nên 十五 là mười lăm.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con số"
+    },
+    {
+      "id": "k5-8",
+      "lessonId": "k5",
+      "position": 8,
+      "prompt": "「学生が五人います。」の「五人」の読み方はどれですか。",
+      "options": [
+        "ごにん",
+        "ごじん",
+        "ごひと",
+        "いつつ"
+      ],
+      "answer": 0,
+      "explanation": "Đếm người từ ba trở lên thì đọc số + にん: 五人 là ごにん.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con số"
+    },
+    {
+      "id": "k5-9",
+      "lessonId": "k5",
+      "position": 9,
+      "prompt": "「ここのつ」 viết bằng Kanji như thế nào?",
+      "options": [
+        "七つ",
+        "八つ",
+        "九つ",
+        "六つ"
+      ],
+      "answer": 2,
+      "explanation": "ここのつ là chín cái, viết là 九つ.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con số"
+    },
+    {
+      "id": "k5-10",
+      "lessonId": "k5",
+      "position": 10,
+      "prompt": "「六」 cộng 「四」 bằng bao nhiêu?",
+      "options": [
+        "八",
+        "九",
+        "七",
+        "十"
+      ],
+      "answer": 3,
+      "explanation": "六 là sáu, 四 là bốn; tổng là mười: 十.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Con số"
+    }
+  ]
+}

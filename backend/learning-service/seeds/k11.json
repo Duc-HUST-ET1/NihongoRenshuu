@@ -1,0 +1,239 @@
+{
+  "lesson": {
+    "id": "k11",
+    "title": "上・下・左・右 — Vị trí",
+    "skill": "Kanji",
+    "level": "N5",
+    "topic": "Vị trí",
+    "japanese": "上 下 中 外 前 後 左 右",
+    "reading": "うえ した なか そと まえ うし(ろ) ひだり みぎ",
+    "meaning": "trên, dưới, trong, ngoài, trước, sau, trái, phải",
+    "detail": "Nói vị trí theo mẫu: danh từ + の + từ chỉ vị trí. 机の上 là trên bàn, 駅の前 là trước nhà ga. 前 và 後 còn có trong 午前 (ごぜん, buổi sáng) và 午後 (ごご, buổi chiều).",
+    "words": [
+      {
+        "jp": "上",
+        "reading": "うえ",
+        "vi": "trên"
+      },
+      {
+        "jp": "下",
+        "reading": "した",
+        "vi": "dưới"
+      },
+      {
+        "jp": "中",
+        "reading": "なか",
+        "vi": "trong"
+      },
+      {
+        "jp": "外",
+        "reading": "そと",
+        "vi": "ngoài"
+      },
+      {
+        "jp": "前",
+        "reading": "まえ",
+        "vi": "trước"
+      },
+      {
+        "jp": "後ろ",
+        "reading": "うしろ",
+        "vi": "phía sau"
+      },
+      {
+        "jp": "左",
+        "reading": "ひだり",
+        "vi": "bên trái"
+      },
+      {
+        "jp": "右",
+        "reading": "みぎ",
+        "vi": "bên phải"
+      }
+    ],
+    "examples": [
+      {
+        "jp": "机の上に本があります。",
+        "reading": "つくえのうえにほんがあります。",
+        "vi": "Trên bàn có quyển sách."
+      },
+      {
+        "jp": "銀行は駅の右にあります。",
+        "reading": "ぎんこうはえきのみぎにあります。",
+        "vi": "Ngân hàng ở bên phải nhà ga."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "k11-1",
+      "lessonId": "k11",
+      "position": 1,
+      "prompt": "「机の上に本があります。」の「上」の読み方はどれですか。",
+      "options": [
+        "した",
+        "なか",
+        "うえ",
+        "よこ"
+      ],
+      "answer": 2,
+      "explanation": "上 đọc là うえ, nghĩa là trên.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Vị trí"
+    },
+    {
+      "id": "k11-2",
+      "lessonId": "k11",
+      "position": 2,
+      "prompt": "「いすの下に犬がいます。」の「下」の読み方はどれですか。",
+      "options": [
+        "した",
+        "うえ",
+        "そと",
+        "うしろ"
+      ],
+      "answer": 0,
+      "explanation": "下 đọc là した, nghĩa là dưới.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Vị trí"
+    },
+    {
+      "id": "k11-3",
+      "lessonId": "k11",
+      "position": 3,
+      "prompt": "「かばんの中に何がありますか。」の「中」の読み方はどれですか。",
+      "options": [
+        "そと",
+        "まえ",
+        "となり",
+        "なか"
+      ],
+      "answer": 3,
+      "explanation": "中 đọc là なか, nghĩa là trong.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Vị trí"
+    },
+    {
+      "id": "k11-4",
+      "lessonId": "k11",
+      "position": 4,
+      "prompt": "「左」の読み方はどれですか。",
+      "options": [
+        "みぎ",
+        "ひだり",
+        "ひがし",
+        "にし"
+      ],
+      "answer": 1,
+      "explanation": "左 đọc là ひだり, nghĩa là bên trái.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Vị trí"
+    },
+    {
+      "id": "k11-5",
+      "lessonId": "k11",
+      "position": 5,
+      "prompt": "「右」 có nghĩa là gì?",
+      "options": [
+        "Bên trái",
+        "Phía trước",
+        "Phía sau",
+        "Bên phải"
+      ],
+      "answer": 3,
+      "explanation": "右 (みぎ) là bên phải.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Vị trí"
+    },
+    {
+      "id": "k11-6",
+      "lessonId": "k11",
+      "position": 6,
+      "prompt": "「駅の前で会いましょう。」の「前」の読み方はどれですか。",
+      "options": [
+        "うしろ",
+        "まえ",
+        "なか",
+        "みぎ"
+      ],
+      "answer": 1,
+      "explanation": "前 đọc là まえ, nghĩa là phía trước.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Vị trí"
+    },
+    {
+      "id": "k11-7",
+      "lessonId": "k11",
+      "position": 7,
+      "prompt": "“Phía sau” viết như thế nào?",
+      "options": [
+        "前",
+        "外",
+        "後ろ",
+        "下"
+      ],
+      "answer": 2,
+      "explanation": "後ろ (うしろ) là phía sau.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Vị trí"
+    },
+    {
+      "id": "k11-8",
+      "lessonId": "k11",
+      "position": 8,
+      "prompt": "「外は寒いです。」の「外」の読み方はどれですか。",
+      "options": [
+        "そと",
+        "なか",
+        "うち",
+        "うえ"
+      ],
+      "answer": 0,
+      "explanation": "外 đọc là そと, nghĩa là bên ngoài.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Vị trí"
+    },
+    {
+      "id": "k11-9",
+      "lessonId": "k11",
+      "position": 9,
+      "prompt": "Câu nào có nghĩa “Con mèo ở dưới bàn.”?",
+      "options": [
+        "ねこは机の上にいます。",
+        "ねこは机の前にいます。",
+        "ねこは机の下にいます。",
+        "ねこは机の後ろにいます。"
+      ],
+      "answer": 2,
+      "explanation": "Dưới bàn là 机の下 (つくえのした).",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Vị trí"
+    },
+    {
+      "id": "k11-10",
+      "lessonId": "k11",
+      "position": 10,
+      "prompt": "「午後」の読み方はどれですか。",
+      "options": [
+        "ごぜん",
+        "ごこ",
+        "ごうご",
+        "ごご"
+      ],
+      "answer": 3,
+      "explanation": "午後 đọc là ごご, nghĩa là buổi chiều. ごぜん là 午前, buổi sáng.",
+      "level": "N5",
+      "skill": "Kanji",
+      "topic": "Vị trí"
+    }
+  ]
+}

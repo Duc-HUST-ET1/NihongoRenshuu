@@ -1,0 +1,249 @@
+{
+  "lesson": {
+    "id": "v9",
+    "title": "毎日の動詞 — Động từ hằng ngày",
+    "skill": "Từ vựng",
+    "level": "N5",
+    "topic": "Sinh hoạt",
+    "japanese": "毎日の生活",
+    "reading": "まいにちのせいかつ",
+    "meaning": "sinh hoạt hằng ngày",
+    "detail": "会います đi với に: 友だちに会います. 帰ります đi với へ hoặc に: うちへ帰ります. Giờ cụ thể cũng dùng に: 七時に起きます.",
+    "words": [
+      {
+        "jp": "起きます",
+        "reading": "おきます",
+        "vi": "thức dậy"
+      },
+      {
+        "jp": "寝ます",
+        "reading": "ねます",
+        "vi": "ngủ"
+      },
+      {
+        "jp": "働きます",
+        "reading": "はたらきます",
+        "vi": "làm việc"
+      },
+      {
+        "jp": "休みます",
+        "reading": "やすみます",
+        "vi": "nghỉ"
+      },
+      {
+        "jp": "帰ります",
+        "reading": "かえります",
+        "vi": "về"
+      },
+      {
+        "jp": "会います",
+        "reading": "あいます",
+        "vi": "gặp"
+      },
+      {
+        "jp": "買います",
+        "reading": "かいます",
+        "vi": "mua"
+      },
+      {
+        "jp": "飲みます",
+        "reading": "のみます",
+        "vi": "uống"
+      },
+      {
+        "jp": "勉強します",
+        "reading": "べんきょうします",
+        "vi": "học"
+      },
+      {
+        "jp": "散歩します",
+        "reading": "さんぽします",
+        "vi": "đi dạo"
+      }
+    ],
+    "examples": [
+      {
+        "jp": "毎朝六時に起きます。",
+        "reading": "まいあさろくじにおきます。",
+        "vi": "Mỗi sáng tôi dậy lúc sáu giờ."
+      },
+      {
+        "jp": "夜、公園を散歩します。",
+        "reading": "よる、こうえんをさんぽします。",
+        "vi": "Buổi tối tôi đi dạo trong công viên."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "v9-1",
+      "lessonId": "v9",
+      "position": 1,
+      "prompt": "「起きます（おきます）」 có nghĩa là gì?",
+      "options": [
+        "Đi ngủ",
+        "Làm việc",
+        "Thức dậy",
+        "Ra về"
+      ],
+      "answer": 2,
+      "explanation": "起きます là thức dậy; 寝ます là đi ngủ.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "v9-2",
+      "lessonId": "v9",
+      "position": 2,
+      "prompt": "“Làm việc” trong tiếng Nhật là từ nào?",
+      "options": [
+        "働きます（はたらきます）",
+        "休みます（やすみます）",
+        "勉強します（べんきょうします）",
+        "帰ります（かえります）"
+      ],
+      "answer": 0,
+      "explanation": "働きます (はたらきます) là làm việc.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "v9-3",
+      "lessonId": "v9",
+      "position": 3,
+      "prompt": "「帰ります」の読み方はどれですか。",
+      "options": [
+        "かいます",
+        "はたらきます",
+        "おきます",
+        "かえります"
+      ],
+      "answer": 3,
+      "explanation": "帰ります đọc là かえります, nghĩa là về.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "v9-4",
+      "lessonId": "v9",
+      "position": 4,
+      "prompt": "Chọn từ để câu 「毎晩十一時に（　）。」 có nghĩa “Mỗi tối tôi ngủ lúc 11 giờ.”",
+      "options": [
+        "起きます",
+        "寝ます",
+        "働きます",
+        "帰ります"
+      ],
+      "answer": 1,
+      "explanation": "寝ます (ねます) là ngủ.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "v9-5",
+      "lessonId": "v9",
+      "position": 5,
+      "prompt": "Chọn trợ từ đúng: 「駅で友だち（　）会います。」",
+      "options": [
+        "を",
+        "で",
+        "へ",
+        "に"
+      ],
+      "answer": 3,
+      "explanation": "会います đi với に: 友だちに会います.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "v9-6",
+      "lessonId": "v9",
+      "position": 6,
+      "prompt": "「散歩します（さんぽします）」 có nghĩa là gì?",
+      "options": [
+        "Học bài",
+        "Đi dạo",
+        "Mua sắm",
+        "Nghỉ ngơi"
+      ],
+      "answer": 1,
+      "explanation": "散歩します là đi dạo.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "v9-7",
+      "lessonId": "v9",
+      "position": 7,
+      "prompt": "「日曜日は働きません。」 Câu nào gần nghĩa nhất?",
+      "options": [
+        "日曜日は働きます。",
+        "日曜日は忙しいです。",
+        "日曜日は休みです。",
+        "日曜日は会社へ行きます。"
+      ],
+      "answer": 2,
+      "explanation": "Không làm việc vào Chủ nhật, tức là Chủ nhật được nghỉ.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "v9-8",
+      "lessonId": "v9",
+      "position": 8,
+      "prompt": "「会います」の読み方はどれですか。",
+      "options": [
+        "あいます",
+        "かいます",
+        "いいます",
+        "つかいます"
+      ],
+      "answer": 0,
+      "explanation": "会います đọc là あいます, nghĩa là gặp.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "v9-9",
+      "lessonId": "v9",
+      "position": 9,
+      "prompt": "Thứ tự nào hợp lý cho một ngày?",
+      "options": [
+        "寝ます → 帰ります → 働きます → 起きます",
+        "帰ります → 起きます → 寝ます → 働きます",
+        "起きます → 働きます → 帰ります → 寝ます",
+        "働きます → 寝ます → 帰ります → 起きます"
+      ],
+      "answer": 2,
+      "explanation": "Thức dậy, làm việc, về nhà rồi đi ngủ.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Sinh hoạt"
+    },
+    {
+      "id": "v9-10",
+      "lessonId": "v9",
+      "position": 10,
+      "prompt": "Chọn từ để câu 「図書館で日本語を（　）。」 có nghĩa “Tôi học tiếng Nhật ở thư viện.”",
+      "options": [
+        "散歩します",
+        "会います",
+        "休みます",
+        "勉強します"
+      ],
+      "answer": 3,
+      "explanation": "勉強します (べんきょうします) là học.",
+      "level": "N5",
+      "skill": "Từ vựng",
+      "topic": "Sinh hoạt"
+    }
+  ]
+}

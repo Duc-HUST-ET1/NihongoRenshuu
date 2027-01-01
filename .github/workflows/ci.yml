@@ -143,14 +143,23 @@ jobs:
       # Every commit keeps its own tag, which is what a rollback needs. `latest` moves.
       - name: Push each image as its commit ID and as latest
         run: |
+          # The registry sometimes refuses the first push to a new package, then accepts the same push.
+          push() {
+            for wait in 5 15 30 0; do
+              if docker push --quiet "$1"; then return; fi
+              echo "::warning::Could not push $1"
+              sleep "$wait"
+            done
+            return 1
+          }
           gunzip --stdout images.tar.gz | docker load
           images=$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep "^ghcr.io/.*:$GITHUB_SHA$")
           for image in $images; do
-            docker push "$image"
+            push "$image"
           done
           for image in $images; do
             docker tag "$image" "${image%:*}:latest"
-            docker push "${image%:*}:latest"
+            push "${image%:*}:latest"
           done
           {
             echo '### Published images'
